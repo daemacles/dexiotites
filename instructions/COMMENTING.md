@@ -194,7 +194,11 @@ configuration for each language a project uses (the masters are in that repo's
 | Kotlin | detekt 2.0, `detekt-comments.yml` | `./gradlew detekt` |
 | Rust | rustc, clippy and rustdoc lints, `rust-cargo-lints.toml` | `cargo clippy --all-targets -- -D missing_docs` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` |
 | Python | ruff (pydocstyle, Google convention), `ruff-docstrings.toml` | `ruff check --select D .` |
-| Lua | lua-language-server (LuaLS), `luarc-docs.json` | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` |
+| Lua | lua-language-server (LuaLS), `luarc-docs.json`; `check_lua_docs.py` for the functions LuaLS passes | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` and `python3 scripts/check_lua_docs.py .` |
+
+LuaLS checks only global functions and local functions assigned to a field of the module
+table. `check_lua_docs.py` checks every named function, so a script that returns a table of
+local functions is covered too.
 
 - **New projects:** the gate must pass before you finish any change.
 - **Projects that adopted the linter after code existed:** fix every finding in the files you

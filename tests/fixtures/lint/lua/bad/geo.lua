@@ -14,4 +14,12 @@ function GlobalHelper(x)
   return x
 end
 
-return M
+local function clamp(x)
+  return math.max(0, x)
+end
+
+local function scale(x, k)
+  return clamp(x) * k
+end
+
+return { geo = M, scale = scale }

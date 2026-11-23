@@ -32,12 +32,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 # Fast modules first: the audit stops at the first module that fails.
 MODULES = ["test_repo_hygiene", "test_sync_classify", "test_comment_diff_check", "test_comment_load",
-           "test_install", "test_lint_configs"]
+           "test_check_lua_docs", "test_install", "test_lint_configs"]
 
 INSTALL = "install.py"
 GUIDE = "instructions/COMMENTING.md"
 SECTION = "instructions/AGENTS-commenting-section.md"
 CHECKER = "skills/annotate-code/scripts/comment_diff_check.py"
+LUA_DOCS = "instructions/lint/check_lua_docs.py"
 
 # (id, description, file, text to find exactly once, replacement). A replacement of None
 # deletes the file; `needs` names a CLI tool without which the mutation is skipped.
@@ -105,6 +106,35 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old="rules = [PROJECT_RULE, *([JIM_RULE] if with_jim else [])]", new="rules = [PROJECT_RULE, JIM_RULE]"),
     dict(id="project-file-overwritten", why="a project's own instructions file reset to empty on a later run",
          file=INSTALL, old="    if not path.exists():\n        return [Change(PROJECT_FILE", new="    if True:\n        return [Change(PROJECT_FILE"),
+    dict(id="lua-checker-makes-project-python", why="the installed Lua checker script is counted as the project's Python, so a rerun adds ruff.toml",
+         file=INSTALL, old="suffixes = {Path(f).suffix for f in files if f not in dests}",
+         new="suffixes = {Path(f).suffix for f in files}"),
+    dict(id="lua-checker-installed-elsewhere", why="Lua checker installed where the guide's gate command does not look",
+         file=INSTALL, old='"check_lua_docs.py", "scripts/check_lua_docs.py")', new='"check_lua_docs.py", "tools/check_lua_docs.py")'),
+    dict(id="lua-checker-needs-no-luarc", why="a project with its own .luarc.json gets no Lua checker",
+         file=INSTALL, old='LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py")',
+         new='LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py", rivals=(".luarc.json",))'),
+    # ---- the Lua doc checker ----------------------------------------------------------
+    dict(id="lua-checker-misses-locals", why="Lua checker passes local functions, the gap it exists to close",
+         file=LUA_DOCS, old=r'r"^[ \t]*(?:local[ \t]+)?function[ \t]+(', new=r'r"^[ \t]*function[ \t]+('),
+    dict(id="lua-checker-misses-assigned", why="Lua checker passes `M.name = function`",
+         file=LUA_DOCS, old="[*_DECLARED.finditer(code), *_ASSIGNED.finditer(code)]", new="[*_DECLARED.finditer(code)]"),
+    dict(id="lua-checker-reads-strings-as-code", why="Lua checker reports a declaration that is inside a string",
+         file=LUA_DOCS, old="            blank(i + 1, end - 1)\n", new=""),
+    dict(id="lua-checker-reads-comments-as-code", why="Lua checker reports a declaration that is inside a comment",
+         file=LUA_DOCS, old="            blank(i, end)\n            i = end\n        elif ch in", new="            i = end\n        elif ch in"),
+    dict(id="lua-checker-no-header-rule", why="Lua checker passes a file with no header comment",
+         file=LUA_DOCS, old='if not head.startswith("---@meta") and (', new='if False and ('),
+    dict(id="lua-checker-no-param-rule", why="Lua checker passes a parameter with no ---@param line",
+         file=LUA_DOCS, old="and param not in documented:", new="and False:"),
+    dict(id="lua-checker-ignores-luarc", why="Lua checker scans folders the language server is told to skip",
+         file=LUA_DOCS, old="    skip = ignored_dirs(root)\n", new="    skip = []\n"),
+    dict(id="lua-checker-scans-ignored-files", why="Lua checker scans files git ignores, such as build output",
+         file=LUA_DOCS, old='"ls-files", "--cached", "--others", "--exclude-standard"]', new='"ls-files", "--cached", "--others"]'),
+    dict(id="lua-gate-loses-checker", why="the guide's Lua gate drops the checker command; the README keeps it",
+         file=GUIDE, old=" and `python3 scripts/check_lua_docs.py .` |", new=" |"),
+    dict(id="lua-fixture-loses-locals", why="the bad Lua sample no longer has the undocumented locals the checker exists for",
+         file="tests/fixtures/lint/lua/bad/geo.lua", old="local function clamp(x)", new="--- Limits.\n---@param x number Value.\nlocal function clamp(x)"),
     # ---- one file edited, another left out of step ------------------------------------
     dict(id="renumber-guide", why="guide section 8 becomes something else; citations now point wrong",
          file=GUIDE, old="## 8. Enforcement with doc linters (Tier 1)", new="## 8. Glossary"),

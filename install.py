@@ -21,7 +21,8 @@ What it puts in a project. All of it is plain files, so a fresh clone needs noth
                                        `--with-jim`, also the maintainer's personal defaults
     CLAUDE.md                          import lines for AGENTS.md and the files above, if missing
     doc-linter config                  per language found: Cargo.toml `[lints]` block (Rust),
-                                       ruff.toml (Python), .luarc.json (Lua),
+                                       ruff.toml (Python), .luarc.json and
+                                       scripts/check_lua_docs.py (Lua),
                                        config/detekt/detekt-comments.yml (Kotlin)
     .dexiotites.json                   manifest: source commit, options, hash of each copied file
 
@@ -97,14 +98,16 @@ class LintConfig:
     """A doc-linter config that is installed into a project as a file of its own.
 
     Adding an entry to `LINT_CONFIGS` is the installer's whole share of supporting a new
-    language. A linter that is configured inside a file the project owns cannot be an entry:
+    language. A language may have several entries, one per file to copy. A linter that is configured inside a file the project owns cannot be an entry:
     it needs its own planner that edits a marked block, as `plan_cargo_lints` does for Rust.
 
     Attributes:
         language: Name used in messages.
         suffixes: File suffixes (with the dot) whose presence means the project uses the language.
         template: The config's file name under `instructions/lint/`.
-        dest: Project-relative path the config is installed at.
+        dest: Project-relative path the config is installed at. A file at this path never
+            counts when the project's languages are detected, so an installed script does
+            not make the project one that uses the script's language.
         rivals: File names that, anywhere in the project, mean the project already configures
             this linter itself. The installer then installs nothing and asks for a manual merge.
         rival_markers: `(file name, text)` pairs; a file of that name containing the text is
@@ -127,6 +130,9 @@ LINT_CONFIGS = (
                rivals=("ruff.toml", ".ruff.toml"), rival_markers=(("pyproject.toml", "[tool.ruff"),)),
     LintConfig("Lua", (".lua",), "luarc-docs.json", ".luarc.json",
                rivals=(".luarc.json", ".luarc.jsonc")),
+    # The checker for the functions lua-language-server passes. It has no rivals: a project
+    # with its own `.luarc.json` still gets it.
+    LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py"),
     LintConfig("Kotlin", (".kt",), "detekt-comments.yml", "config/detekt/detekt-comments.yml",
                manual_step="the detekt Gradle plugin block is a manual edit; see 'Kotlin build "
                            "file' in the dexiotites README"),
@@ -341,7 +347,10 @@ def lint_files(source: Path, project: Path, files: list[str],
         A mapping of project-relative destination to source file, and notes for configs that
         need a manual merge or a manual build-file edit.
     """
-    suffixes = {Path(f).suffix for f in files}
+    # Files at an entry's destination are the installer's own, or stand in its way. Either
+    # way they say nothing about which languages the project is written in.
+    dests = {cfg.dest for cfg in LINT_CONFIGS}
+    suffixes = {Path(f).suffix for f in files if f not in dests}
     out: dict[str, Path] = {}
     notes: list[Change] = []
     for cfg in LINT_CONFIGS:

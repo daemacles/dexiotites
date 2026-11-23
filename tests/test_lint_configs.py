@@ -8,6 +8,10 @@ project to pass and the bad one to fail. A test is skipped when its tool isn't i
     Rust    cargo with clippy
     Python  ruff
     Lua     lua-language-server
+
+The Lua gate has a second command, `check_lua_docs.py`, which needs only Python and so always
+runs. Its test also pins down why it exists: it must report the functions the language server
+passes.
 """
 
 from __future__ import annotations
@@ -123,9 +127,30 @@ class TestDocLinterConfigs(unittest.TestCase):
             for case, should_pass in (("good", True), ("bad", False)):
                 proj = self._copy("lua", case, tmp)
                 shutil.copy(LINT / "luarc-docs.json", proj / ".luarc.json")
-                (gate,) = gate_commands("Lua")
+                (gate, _checker) = gate_commands("Lua")
                 res = _run(f"{gate} --logpath={Path(tmp) / 'log'}", proj)
                 self.assertEqual(res.returncode == 0, should_pass, f"{case}:\n{res.stdout}{res.stderr}")
+
+    def test_lua_checker(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for case, should_pass in (("good", True), ("bad", False)):
+                proj = self._copy("lua", case, tmp)
+                (proj / "scripts").mkdir()
+                shutil.copy(LINT / "check_lua_docs.py", proj / "scripts" / "check_lua_docs.py")
+                (_luals, gate) = gate_commands("Lua")
+                res = _run(gate, proj)
+                self.assertEqual(res.returncode == 0, should_pass, f"{case}:\n{res.stdout}{res.stderr}")
+                if not should_pass:
+                    # `clamp` is a local used only in the file, `scale` a local returned in a
+                    # table, `M.slant_range` a function declared as a field. lua-language-server
+                    # 3.19.2 reports none of the three.
+                    for finding in ("geo.lua:1: the file must start with a `--` header comment",
+                                    "function `M.slant_range` has no `---` doc comment",
+                                    "function `M.add` has no `---@param b` line",
+                                    "function `GlobalHelper` has no `---` doc comment",
+                                    "function `clamp` has no `---` doc comment",
+                                    "function `scale` has no `---` doc comment"):
+                        self.assertIn(finding, res.stdout)
 
 
 if __name__ == "__main__":

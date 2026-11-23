@@ -138,6 +138,8 @@ class TestFreshInstall(InstallTestCase):
         self.assertTrue(agents.rstrip().endswith("<!-- dexiotites:end -->"))
         self.assertEqual((proj / ".luarc.json").read_bytes(),
                          (self.source / "instructions/lint/luarc-docs.json").read_bytes())
+        self.assertEqual((proj / "scripts/check_lua_docs.py").read_bytes(),
+                         (self.source / "instructions/lint/check_lua_docs.py").read_bytes())
         self.assertFalse((proj / "ruff.toml").exists(), "no Python here: must not install ruff.toml")
         self.assertFalse((proj / "config").exists(), "no Kotlin here: must not install detekt config")
 
@@ -458,6 +460,8 @@ class TestLinterConfigs(InstallTestCase):
         self.assertFalse((proj / "ruff.toml").exists())
         self.assertEqual((proj / ".luarc.json").read_text(), files[".luarc.json"])
         self.assertEqual(res.stdout.count("by hand"), 2)
+        # The Lua checker script is no linter config: it is installed beside the project's own.
+        self.assertTrue((proj / "scripts/check_lua_docs.py").is_file())
         self.assertNotIn("ruff.toml", json.loads((proj / ".dexiotites.json").read_text())["files"])
 
     def test_no_lint_removes_what_was_installed_and_lint_restores_it(self) -> None:
@@ -466,11 +470,86 @@ class TestLinterConfigs(InstallTestCase):
         with_lint = snapshot(proj)
         self.assertEqual(self.install(proj, "--no-lint").returncode, 0)
         self.assertFalse((proj / ".luarc.json").exists())
+        self.assertFalse((proj / "scripts").exists())
         self.assertEqual((proj / "Cargo.toml").read_text(), CARGO)
         self.assertEqual(self.install(proj).returncode, 0)          # the choice is remembered
         self.assertFalse((proj / ".luarc.json").exists())
         self.assertEqual(self.install(proj, "--lint").returncode, 0)
         self.assertEqual(snapshot(proj), with_lint)
+
+
+class TestLuaChecker(InstallTestCase):
+    """The Lua doc checker, a Python script the installer copies into the project's own tree."""
+
+    LUA = {"world.lua": "-- A world script.\n\nlocal function step() end\n\nreturn { step = step }\n"}
+    GATE = "python3 scripts/check_lua_docs.py ."
+
+    def test_installed_checker_runs_with_the_guides_command(self) -> None:
+        proj = self.project(files=self.LUA)
+        self.assertEqual(self.install(proj).returncode, 0)
+        guide = (proj / "docs/COMMENTING.md").read_text()
+        self.assertIn(f"`{self.GATE}`", guide.split("\n## 8.", 1)[1].split("\n## ", 1)[0])
+        res = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("world.lua:3: function `step` has no `---` doc comment", res.stdout)
+        self.assertIn("scripts/check_lua_docs.py", git(proj, "show", "--name-only", "--format=", "HEAD"))
+
+    def test_installed_script_does_not_make_the_project_python(self) -> None:
+        proj = self.project(files=self.LUA)
+        self.assertEqual(self.install(proj).returncode, 0)
+        self.assertFalse((proj / "ruff.toml").exists())
+        before = snapshot(proj)
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(snapshot(proj), before, "the second run changed the project")
+        self.assertFalse((proj / "ruff.toml").exists(), "the installed script was taken for project code")
+        self.assertEqual(self.install(proj, "--check").returncode, 0)
+
+    def test_projects_own_checker_is_a_conflict_until_forced(self) -> None:
+        own = "print('hand-written')\n"
+        proj = self.project(files={**self.LUA, "scripts/check_lua_docs.py": own})
+        before = snapshot(proj)
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("scripts/check_lua_docs.py", res.stdout)
+        self.assertEqual(snapshot(proj), before, "a conflict must mean nothing is written")
+        # The project's script is in the way; it is not a sign that the project uses Python.
+        res = self.install(proj, "--force")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual((proj / "scripts/check_lua_docs.py").read_bytes(),
+                         (self.source / "instructions/lint/check_lua_docs.py").read_bytes())
+        self.assertFalse((proj / "ruff.toml").exists())
+
+    def test_edited_copy_blocks_the_update_and_other_scripts_are_untouched(self) -> None:
+        proj = self.project(files={**self.LUA, "scripts/run.sh": "#!/bin/sh\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        script = proj / "scripts/check_lua_docs.py"
+        script.write_text(script.read_text() + "# local edit\n")
+        git(proj, "commit", "-qam", "edit")
+        self.edit_source("instructions/lint/check_lua_docs.py", '"""Checks that', '"""Verifies that')
+        self.commit_source("v2")
+        before = snapshot(proj)
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertEqual(snapshot(proj), before)
+        self.assertEqual(self.install(proj, "--force").returncode, 0)
+        self.assertIn("Verifies that", script.read_text())
+        # Removing the checker leaves the project's own files in `scripts/` alone.
+        self.assertEqual(self.install(proj, "--no-lint").returncode, 0)
+        self.assertFalse(script.exists())
+        self.assertEqual((proj / "scripts/run.sh").read_text(), "#!/bin/sh\n")
+
+    def test_users_uncommitted_work_stays_out_of_the_commit(self) -> None:
+        proj = self.project(files=self.LUA)
+        (proj / "world.lua").write_text(self.LUA["world.lua"] + "-- work in progress\n")
+        (proj / "scripts").mkdir()
+        (proj / "scripts/mine.lua").write_text("-- Mine.\n")
+        self.assertEqual(self.install(proj).returncode, 0)
+        committed = git(proj, "show", "--name-only", "--format=", "HEAD").split()
+        self.assertIn("scripts/check_lua_docs.py", committed)
+        self.assertNotIn("world.lua", committed)
+        self.assertNotIn("scripts/mine.lua", committed)
+        self.assertIn(" M world.lua", git(proj, "status", "--porcelain"))
 
 
 class TestOtherWaysToRunIt(InstallTestCase):

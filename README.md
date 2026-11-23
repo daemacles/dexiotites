@@ -155,12 +155,18 @@ linter config it did not create; where one already exists it prints what to merg
 |---|---|---|---|
 | Rust | The tables from `instructions/lint/rust-cargo-lints.toml`, appended to the root `Cargo.toml` in a marked block. | A `Cargo.toml` that already has `[lints]` tables, or is a workspace root (see the config's header). | `cargo clippy --all-targets -- -D missing_docs` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` |
 | Python | `instructions/lint/ruff-docstrings.toml` as `ruff.toml`. | Any existing ruff config: merge the tables by hand (in `pyproject.toml`, prefix them with `tool.ruff.`). | `ruff check --select D .` |
-| Lua | `instructions/lint/luarc-docs.json` as `.luarc.json`. | An existing `.luarc.json`: merge the two `diagnostics.*` objects into it. | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` |
+| Lua | `instructions/lint/luarc-docs.json` as `.luarc.json`, and `instructions/lint/check_lua_docs.py` as `scripts/check_lua_docs.py`. | An existing `.luarc.json`: merge the two `diagnostics.*` objects into it. The checker script is installed either way. | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` and `python3 scripts/check_lua_docs.py .` |
 | Kotlin | `instructions/lint/detekt-comments.yml` as `config/detekt/detekt-comments.yml`. | The Gradle plugin block below. | `./gradlew detekt` |
 
 Clippy checks presence and `# Errors`/`# Panics`/`# Safety`/`SAFETY:`; rustdoc checks `[links]`.
 The Rust gate denies only the documentation lints, so clippy's style warnings never block it.
 The Lua gate exits with code 1 when anything is reported (tested with lua-language-server 3.19.2).
+It has two commands because the language server checks only global functions and local functions
+assigned to a field of the module table. It passes an undocumented `local function`, a local
+returned in a table, and `function M.name()`. `check_lua_docs.py` checks every named function for
+a description and one `---@param` line per parameter, and every file for a header. It skips the
+folders listed in `workspace.ignoreDir` of the project's `.luarc.json`, so both commands leave out
+the same files. It needs Python 3.9 or newer.
 
 **Kotlin build file (detekt 2.0).** The 2.0 line is required for Kotlin 2.2+ / Gradle 9 / AGP 9;
 at the time of writing it is an alpha, so the version is pinned. Add this by hand:
@@ -207,7 +213,7 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` after e
 | 4 | `instructions/lint/` | A doc-linter config that enforces documentation rules only, with a header saying what it matches in the guide. | `tests/test_lint_configs.py` |
 | 5 | `tests/fixtures/lint/<language>/good` and `bad` | A compliant and a non-compliant sample project, plus a test in `tests/test_lint_configs.py` that runs the gate on both. The bad one should break each rule the config enforces. | The test itself; `tests/mutation_audit.py` |
 | 6 | `instructions/COMMENTING.md` §8 | A table row: tool, config name, finish-gate command. The tests run this exact command. | `test_finish_gate_commands_agree_everywhere` (add the language to its list) |
-| 7 | `install.py` | One `LintConfig` entry in `LINT_CONFIGS`: suffixes, config name, where it is installed, and which file names mean a project already has its own config. | `tests/test_install.py` (copy `test_python_and_kotlin_configs`) |
+| 7 | `install.py` | One `LintConfig` entry in `LINT_CONFIGS`: suffixes, config name, where it is installed, and which file names mean a project already has its own config. A language whose linter leaves a gap may have a second entry for a checker script, as Lua has. | `tests/test_install.py` (copy `test_python_and_kotlin_configs`) |
 | 8 | `README.md` | The language and suffix wherever supported ones are listed, and a row in the [Doc linters](#doc-linters-tier-1) table. | Hygiene tests |
 
 - A language with no usable doc linter can stop after row 3: the guide and the retrofit skill
