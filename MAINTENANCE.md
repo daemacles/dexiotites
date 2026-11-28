@@ -17,6 +17,12 @@ one fault at a time and reports any that the suite fails to catch.
 
 ## 1. Editing or adding a `SKILL.md`
 
+- **A new skill folder is installed into every project.** `install.py` copies every folder in
+  `skills/` that has a `SKILL.md`, and an update brings it to projects that installed earlier.
+  Give it an entry in `SKILL_RULES` in `install.py` and a row in the matching `README.md` skills
+  table. The entry records two decisions: whether the skill is personal (installed only with
+  `--with-jim`), and which Claude-only tools it needs, which the installer prints as a note.
+  *(A hygiene test fails until the entry exists, so no skill reaches projects unreviewed.)*
 - **Plain-language activation (`description:`):** State *what* the skill does and *when* to use
   it in third person without assuming slash commands (`/foo`) are the only trigger.
   *(Prevents silent non-activation in description-routed agents like Antigravity.)*

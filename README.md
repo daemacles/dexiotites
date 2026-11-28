@@ -78,8 +78,8 @@ Pass `--dont-add` to install without committing. A later plain run commits what 
 | Installed in the project | Purpose |
 |---|---|
 | `docs/COMMENTING.md` | The full standard. |
-| `.agents/skills/annotate-code/` | The retrofit skill and its checker (Antigravity reads it here). |
-| `.claude/skills/annotate-code` | Symlink to the folder above, for Claude Code. |
+| `.agents/skills/<skill>/` | Every skill in [`skills/`](#skills), Antigravity reads them here: `annotate-code` (the retrofit skill and its checker) and `distill-spec`. The personal skills come only with `--with-jim`. A skill added to dexiotites later arrives on the next update. |
+| `.claude/skills/<skill>` | A symlink to each folder above, for Claude Code. |
 | `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`. Your own heading line (for example `## 6. Code Comments …`) is kept. |
 | `PROJECT_INSTRUCTIONS.md` | Starts empty. Put this project's own instructions for agents here. The installer creates it once and never changes it again. |
 | `.agents/rules/project-instructions.md` | Tells agents to read the file above. Antigravity loads every file in `.agents/rules/` by itself. |
@@ -93,8 +93,9 @@ Pass `--dont-add` to install without committing. A later plain run commits what 
 |---|---|
 | `--check` | Writes nothing. Exit code 0 if the project is current and committed, 1 if it is out of date, has conflicts, or has installed files that are not committed. |
 | `--dont-add` | Install or update the files, but do not `git add` or commit them. |
-| `--skill NAME` | Also install another skill from `skills/` (for example `--skill distill-spec`). Remembered for later runs. |
-| `--with-jim` | Also install the maintainer's personal defaults for working with an agent (`instructions/rules/jim-defaults.md`): teach terms of art, show a plan first, coach the prompt. Remembered. Leave it off unless you are Jim or want the same. |
+| `--no-skill NAME` | Leave out a skill, and remove it if it is installed (for example `--no-skill distill-spec`). Repeatable. Remembered for later runs. `annotate-code` cannot be left out: the `AGENTS.md` section points to it. |
+| `--skill NAME` | Install again a skill left out with `--no-skill`. Repeatable. |
+| `--with-jim` | Also install the maintainer's personal defaults for working with an agent (`instructions/rules/jim-defaults.md`): teach terms of art, show a plan first, coach the prompt. Also installs the [personal skills](#personal-workflow--maintenance-skills). Remembered. Leave it off unless you are Jim or want the same. |
 | `--no-lint` / `--lint` | Leave out (and remove) the doc-linter configs, or turn them back on. Remembered. |
 | `--force` | Replace conflicting files. Local edits in them are lost. |
 
@@ -303,9 +304,19 @@ Same tables, same order. The practical differences:
 
 ## Skills
 
+`install.py` installs every skill in this folder into a project. The personal ones need
+`--with-jim`, and `--no-skill` leaves out any other but `annotate-code`.
+
+**Some skills need Claude.** A skill that relies on tools only Claude has (connectors, the
+past-chats search, the Claude app's own folders) is still installed, and any agent can load it,
+but it may stop at the step that needs them. The installer prints a note naming those tools
+whenever it installs or updates such a skill; the External requirements column below says the
+same. `annotate-code` is the only skill that works in any agent.
+
 ### Portable / project skills
 
-Reusable across coding repositories and agent harnesses (Antigravity, Claude Code, Claude Desktop):
+Reusable across coding repositories and agent harnesses (Antigravity, Claude Code, Claude
+Desktop). Installed in every project:
 
 | Skill | What it does | External requirements |
 |---|---|---|
@@ -314,7 +325,8 @@ Reusable across coding repositories and agent harnesses (Antigravity, Claude Cod
 
 ### Personal workflow & maintenance skills
 
-Tailored to Jim's Claude Desktop setup, Google Doc prompting guide, and this repository:
+Tailored to Jim's Claude Desktop setup, Google Doc prompting guide, and this repository.
+Installed only with `--with-jim`; outside Claude, the last two do not work:
 
 | Skill | What it does | External requirements |
 |---|---|---|

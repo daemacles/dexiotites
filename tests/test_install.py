@@ -144,7 +144,8 @@ class TestFreshInstall(InstallTestCase):
         self.assertFalse((proj / "config").exists(), "no Kotlin here: must not install detekt config")
 
         manifest = json.loads((proj / ".dexiotites.json").read_text())
-        self.assertEqual(manifest["skills"], ["annotate-code"])
+        self.assertEqual(manifest["skills"], ["annotate-code", "distill-spec"])
+        self.assertNotIn("skills_excluded", manifest)
         for rel, digest in manifest["files"].items():
             self.assertEqual(hashlib.sha256((proj / rel).read_bytes()).hexdigest(), digest, rel)
         self.assertEqual(manifest["commit"], git(self.source, "rev-parse", "HEAD").strip())
@@ -221,16 +222,118 @@ class TestFreshInstall(InstallTestCase):
         self.assertEqual(res.returncode, 2)
         self.assertEqual(snapshot(self.source), before)
 
-    def test_unknown_skill_is_an_error_and_extra_skill_is_remembered(self) -> None:
+    def test_unknown_skill_is_an_error(self) -> None:
         proj = self.project()
-        self.assertEqual(self.install(proj, "--skill", "no-such-skill").returncode, 2)
+        for option in ("--skill", "--no-skill"):
+            res = self.install(proj, option, "no-such-skill")
+            self.assertEqual(res.returncode, 2, option)
+            self.assertIn("no such skill: no-such-skill", res.stdout + res.stderr)
         self.assertFalse((proj / "docs").exists())
-        self.assertEqual(self.install(proj, "--skill", "distill-spec").returncode, 0)
-        self.assertTrue((proj / ".agents/skills/distill-spec/SKILL.md").is_file())
-        self.assertTrue((proj / ".agents/skills/annotate-code/SKILL.md").is_file())
+
+
+class TestSkills(InstallTestCase):
+    """Which skills a project gets: all of `skills/`, less personal ones and left-out ones."""
+
+    PORTABLE = ["annotate-code", "distill-spec"]
+    PERSONAL = ["prompt-guide-update", "prompt-lint", "sync-skills-repo"]
+
+    def installed(self, proj: Path) -> list[str]:
+        return sorted(p.name for p in (proj / ".agents/skills").iterdir())
+
+    def linked(self, proj: Path) -> list[str]:
+        return sorted(p.name for p in (proj / ".claude/skills").iterdir())
+
+    def test_every_skill_but_the_personal_ones_by_default(self) -> None:
+        proj = self.project()
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.installed(proj), self.PORTABLE)
+        self.assertEqual(self.linked(proj), self.PORTABLE)
+        self.assertIn("note      .agents/skills/distill-spec/  (may not work outside Claude", res.stdout)
+        self.assertNotIn(".agents/skills/annotate-code/  (may not work", res.stdout)
+        # The note comes with installs and updates only, not with every run.
+        self.assertNotIn("may not work outside Claude", self.install(proj).stdout)
+        res = self.install(proj, "--skill", "prompt-lint")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("installed only with --with-jim", res.stdout + res.stderr)
+
+    def test_with_jim_adds_the_personal_skills(self) -> None:
+        proj = self.project()
+        res = self.install(proj, "--with-jim")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.installed(proj), sorted(self.PORTABLE + self.PERSONAL))
+        self.assertEqual(self.linked(proj), sorted(self.PORTABLE + self.PERSONAL))
+        for skill in ("distill-spec", *self.PERSONAL):
+            self.assertIn(f".agents/skills/{skill}/  (may not work outside Claude", res.stdout)
+        # The scripts in a skill keep their executable bit.
+        script = proj / ".agents/skills/sync-skills-repo/scripts/sync_classify.py"
+        self.assertTrue(os.access(script, os.X_OK))
         before = snapshot(proj)
-        self.assertEqual(self.install(proj).returncode, 0)      # bare rerun keeps both skills
+        self.assertEqual(self.install(proj).returncode, 0)      # remembered without the flag
         self.assertEqual(snapshot(proj), before)
+
+    def test_left_out_skill_is_removed_remembered_and_restorable(self) -> None:
+        proj = self.project(files={"lib.rs": "//! Crate.\n", ".claude/skills/mine/SKILL.md": "mine\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        res = self.install(proj, "--no-skill", "distill-spec")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.installed(proj), ["annotate-code"])
+        self.assertEqual(self.linked(proj), ["annotate-code", "mine"], "the project's own skill must stay")
+        manifest = json.loads((proj / ".dexiotites.json").read_text())
+        self.assertEqual((manifest["skills"], manifest["skills_excluded"]), (["annotate-code"], ["distill-spec"]))
+        self.assertEqual(git(proj, "status", "--porcelain"), "", "the removal must be committed")
+        self.assertNotIn(".claude/skills/distill-spec", git(proj, "ls-files"))
+
+        before = snapshot(proj)
+        self.assertEqual(self.install(proj).returncode, 0)      # a bare rerun keeps it out
+        self.assertEqual(snapshot(proj), before)
+        self.assertEqual(self.install(proj, "--with-jim").returncode, 0)
+        self.assertNotIn("distill-spec", self.installed(proj))  # and so does --with-jim
+        self.assertEqual(self.install(proj, "--skill", "distill-spec").returncode, 0)
+        self.assertIn("distill-spec", self.installed(proj))
+        self.assertNotIn("skills_excluded", json.loads((proj / ".dexiotites.json").read_text()))
+
+    def test_core_skill_cannot_be_left_out(self) -> None:
+        proj = self.project()
+        res = self.install(proj, "--no-skill", "annotate-code")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("cannot be left out", res.stdout + res.stderr)
+        self.assertFalse((proj / "docs").exists())
+
+    def test_new_skill_in_the_source_reaches_installed_projects(self) -> None:
+        proj = self.project()
+        self.assertEqual(self.install(proj).returncode, 0)
+        (self.source / "skills/new-thing").mkdir()
+        (self.source / "skills/new-thing/SKILL.md").write_text("---\nname: new-thing\n---\n")
+        self.commit_source("add a skill")
+        self.assertEqual(self.install(proj, "--check").returncode, 1)
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("new-thing", self.installed(proj))
+        # A skill with no SKILL_RULES entry is not presented as portable.
+        self.assertIn(".agents/skills/new-thing/  (may not work outside Claude", res.stdout)
+
+        shutil.rmtree(self.source / "skills/new-thing")
+        self.commit_source("drop it")
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertNotIn("new-thing", self.installed(proj))
+        self.assertFalse((proj / ".claude/skills/new-thing").is_symlink())
+
+    def test_old_manifest_with_a_skill_list_gets_every_skill(self) -> None:
+        proj = self.project()
+        self.assertEqual(self.install(proj).returncode, 0)
+        path = proj / ".dexiotites.json"
+        manifest = json.loads(path.read_text())
+        manifest["skills"] = ["annotate-code"]
+        path.write_text(json.dumps(manifest, indent=2) + "\n")
+        shutil.rmtree(proj / ".agents/skills/distill-spec")
+        (proj / ".claude/skills/distill-spec").unlink()
+        git(proj, "commit", "-qam", "an install from before every skill was installed")
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.installed(proj), self.PORTABLE)
+        self.assertEqual(json.loads(path.read_text())["skills"], self.PORTABLE)
 
 
 class TestAgentsAndClaudeFiles(InstallTestCase):

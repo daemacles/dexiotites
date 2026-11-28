@@ -12,7 +12,9 @@ Run without a clone, the script fetches one and reruns itself from it:
 What it puts in a project. All of it is plain files, so a fresh clone needs nothing else:
 
     docs/COMMENTING.md                 the full standard
-    .agents/skills/<skill>/            each requested skill (default: annotate-code)
+    .agents/skills/<skill>/            every skill in dexiotites' skills/ folder, except the
+                                       maintainer's personal ones (those need `--with-jim`)
+                                       and any left out with `--no-skill`
     .claude/skills/<skill>             symlink to the folder above, for Claude Code
     AGENTS.md                          the always-loaded rules, in a marked block
     PROJECT_INSTRUCTIONS.md            an empty file for the project's own instructions,
@@ -69,7 +71,9 @@ from pathlib import Path
 
 SOURCE_URL = "https://github.com/daemacles/dexiotites"
 MANIFEST = ".dexiotites.json"
-DEFAULT_SKILLS = ("annotate-code",)
+# The skill the commenting standard itself depends on: the `AGENTS.md` section points to it,
+# so it cannot be left out.
+CORE_SKILL = "annotate-code"
 PROJECT_FILE = "PROJECT_INSTRUCTIONS.md"
 # Rule files copied from `instructions/rules/` into the project's `.agents/rules/`, where
 # Antigravity loads every file by itself. The second is installed only with `--with-jim`.
@@ -98,8 +102,9 @@ class LintConfig:
     """A doc-linter config that is installed into a project as a file of its own.
 
     Adding an entry to `LINT_CONFIGS` is the installer's whole share of supporting a new
-    language. A language may have several entries, one per file to copy. A linter that is configured inside a file the project owns cannot be an entry:
-    it needs its own planner that edits a marked block, as `plan_cargo_lints` does for Rust.
+    language. A language may have several entries, one per file to copy. A linter that is
+    configured inside a file the project owns cannot be an entry: it needs its own planner that
+    edits a marked block, as `plan_cargo_lints` does for Rust.
 
     Attributes:
         language: Name used in messages.
@@ -137,6 +142,43 @@ LINT_CONFIGS = (
                manual_step="the detekt Gradle plugin block is a manual edit; see 'Kotlin build "
                            "file' in the dexiotites README"),
 )
+
+
+@dataclass(frozen=True)
+class SkillRule:
+    """How one skill from dexiotites' `skills/` folder is installed into projects.
+
+    Every skill is installed unless a rule says otherwise. Adding a skill folder to the repo
+    therefore needs an entry in `SKILL_RULES` too, and a hygiene test fails until it has one.
+
+    Attributes:
+        personal: The skill is written for the maintainer's own setup. It is installed only
+            with `--with-jim`.
+        needs: The Claude-only tools the skill relies on, as a phrase that completes "uses".
+            Printed as a note whenever the skill is installed or updated, because another
+            agent may load the skill and then fail at the step that needs them. Empty for a
+            skill that works in any agent.
+    """
+
+    personal: bool = False
+    needs: str = ""
+
+
+SKILL_RULES = {
+    CORE_SKILL: SkillRule(),
+    "distill-spec": SkillRule(needs="a subagent tool and Claude's past-chats search when they "
+                                    "are present, and asks you to do those steps when they are not"),
+    "prompt-lint": SkillRule(personal=True, needs="the Google Drive connector to read the prompting "
+                                                  "guide, and its embedded checklist without it"),
+    "prompt-guide-update": SkillRule(personal=True, needs="the Google Drive and Google Docs connectors, "
+                                                          "Claude's past-chats search and the "
+                                                          "google-workspace skill"),
+    "sync-skills-repo": SkillRule(personal=True, needs="the Claude app's synced skills folder "
+                                                       "~/.claude/skills/synced/"),
+}
+# For a skill folder with no entry yet. The note keeps it from being taken as portable.
+UNREVIEWED_SKILL = SkillRule(needs="tools that have not been reviewed: it has no entry in "
+                                   "dexiotites' SKILL_RULES, so it may rely on Claude-only tools")
 
 
 @dataclass(frozen=True)
@@ -434,9 +476,15 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
         if not dst.is_file():
             continue
         if _sha256(dst.read_bytes()) == recorded[rel]:
-            changes.append(Change(rel, "remove", "no longer shipped by dexiotites"))
+            changes.append(Change(rel, "remove", "no longer installed by dexiotites"))
         else:
-            changes.append(Change(rel, "note", "no longer shipped, but edited here: left in place"))
+            changes.append(Change(rel, "note", "no longer installed, but edited here: left in place"))
+    for skill in skills:
+        entry = next((c for c in changes if c.path == f".agents/skills/{skill}/SKILL.md"), None)
+        needs = SKILL_RULES.get(skill, UNREVIEWED_SKILL).needs
+        if needs and entry is not None and entry.status in ("create", "update"):
+            notes.append(Change(f".agents/skills/{skill}/", "note",
+                                f"may not work outside Claude: it uses {needs}"))
     return changes + notes
 
 
@@ -598,7 +646,8 @@ def plan_skill_links(project: Path, skills: list[str], harness: Harness) -> list
 
     Nothing is planned for a skill the harness can already reach there. That happens when its
     skills folder is itself a symlink to `.agents/skills`. A real folder or file in the way is
-    reported and left alone.
+    reported and left alone. A link the installer made for a skill that is no longer installed
+    is removed; any other entry in the harness's skills folder is the project's own.
     """
     if not harness.skills_dir:
         return []
@@ -623,7 +672,53 @@ def plan_skill_links(project: Path, skills: list[str], harness: Harness) -> list
                                   f".agents/skills/{skill}: left as is; {harness.name} may load a stale copy"))
         else:
             changes.append(Change(rel, "create", link=target))
+    folder = project / harness.skills_dir
+    if not shared and folder.is_dir() and not folder.is_symlink():
+        for link in sorted(folder.iterdir()):
+            made_here = os.path.relpath(f".agents/skills/{link.name}", harness.skills_dir)
+            if link.name not in skills and link.is_symlink() and os.readlink(link) == made_here:
+                changes.append(Change(f"{harness.skills_dir}/{link.name}", "remove",
+                                      "skill no longer installed"))
     return changes
+
+
+def choose_skills(source: Path, manifest: dict, add: list[str], drop: list[str],
+                  with_jim: bool) -> tuple[list[str], list[str]]:
+    """Work out which skills from the source's `skills/` folder a project gets.
+
+    A project gets every skill except the personal ones, which need `with_jim`, and the ones
+    it has left out. Left-out skills are remembered in the manifest, so a skill added to
+    dexiotites later reaches every project on its next update.
+
+    Args:
+        source: Root of the dexiotites checkout.
+        manifest: The project's current manifest (empty on a first install).
+        add: Skills to take off the left-out list, from `--skill`. A name in both lists is
+            taken off.
+        drop: Skills to leave out from now on, from `--no-skill`.
+        with_jim: Whether the maintainer's personal skills are installed.
+
+    Returns:
+        The skills to install, and the left-out list to record. Both are sorted.
+
+    Raises:
+        InstallError: if a named skill does not exist, `drop` names the core skill, or `add`
+            names a personal skill without `with_jim`.
+    """
+    available = sorted(p.name for p in (source / "skills").iterdir() if (p / "SKILL.md").is_file())
+    for name in [*add, *drop]:
+        if name not in available:
+            raise InstallError(f"no such skill: {name} (available: {', '.join(available)})")
+    if CORE_SKILL in drop:
+        raise InstallError(f"{CORE_SKILL} is part of the commenting standard and cannot be left out")
+    for name in add:
+        if SKILL_RULES.get(name, UNREVIEWED_SKILL).personal and not with_jim:
+            raise InstallError(f"{name} is written for the maintainer's setup and is installed "
+                               "only with --with-jim")
+    excluded = sorted((set(manifest.get("skills_excluded", [])) | set(drop)) - set(add))
+    skills = [s for s in available if s not in excluded
+              and (with_jim or not SKILL_RULES.get(s, UNREVIEWED_SKILL).personal)]
+    return skills, excluded
 
 
 def cargo_lints_text(source: Path, old: str, lint: bool) -> tuple[str | None, str]:
@@ -688,38 +783,36 @@ def plan_project_file(project: Path) -> list[Change]:
 
 
 def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | None,
-         force: bool = False, with_jim: bool = False) -> tuple[list[Change], dict]:
+         force: bool = False, with_jim: bool = False,
+         no_skills: list[str] | None = None) -> tuple[list[Change], dict]:
     """Compute every change needed to bring one project up to date with the source.
 
     Args:
         source: Root of the dexiotites checkout.
         project: Root of the target project.
-        skills: Skills to add to the set already recorded in the manifest (which starts as
-            `annotate-code`), or None to add none.
+        skills: Left-out skills to install again, from `--skill`, or None.
         lint: False to remove linter configs this script installed, True to install them,
             None to reuse the manifest's choice (default True).
         force: Turn conflicts into updates, replacing the conflicting content.
-        with_jim: Also install the maintainer's personal default instructions. Once set, the
-            manifest remembers it.
+        with_jim: Also install the maintainer's personal default instructions and personal
+            skills. Once set, the manifest remembers it.
+        no_skills: Skills to leave out from now on, from `--no-skill`, or None.
 
     Returns:
         The planned changes, and the manifest to write if any managed content changes.
 
     Raises:
-        InstallError: if the project is the source itself, or a requested skill does not exist.
+        InstallError: if the project is the source itself, or a skill named in `skills` or
+            `no_skills` cannot be installed or left out; `choose_skills` gives the reasons.
     """
     if project.resolve() == source.resolve():
         raise InstallError("refusing to install dexiotites into its own repository")
     manifest = load_manifest(project)
-    skills = sorted(set(manifest.get("skills", DEFAULT_SKILLS)) | set(skills or ()))
     lint = manifest.get("lint", True) if lint is None else lint
     with_jim = with_jim or bool(manifest.get("with_jim"))
+    skills, excluded = choose_skills(source, manifest, skills or [], no_skills or [], with_jim)
     rules = [PROJECT_RULE, *([JIM_RULE] if with_jim else [])]
     imports = ["AGENTS.md", PROJECT_FILE, *([f".agents/rules/{JIM_RULE}"] if with_jim else [])]
-    for skill in skills:
-        if not (source / "skills" / skill / "SKILL.md").is_file():
-            available = sorted(p.name for p in (source / "skills").iterdir() if p.is_dir())
-            raise InstallError(f"no such skill: {skill} (available: {', '.join(available)})")
 
     files = project_files(project)
     changes = plan_copies(source, project, manifest, skills, lint, files, rules)
@@ -740,11 +833,12 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
         "source": SOURCE_URL,
         "commit": source_commit(source),
         "skills": skills,
+        **({"skills_excluded": excluded} if excluded else {}),
         "lint": lint,
         **({"with_jim": True} if with_jim else {}),
         "files": dict(sorted(hashes.items())),
     }
-    old_view = {k: manifest.get(k) for k in ("skills", "lint", "files", "with_jim")}
+    old_view = {k: manifest.get(k) for k in ("skills", "skills_excluded", "lint", "files", "with_jim")}
     content_changed = any(c.status in ("create", "update", "remove") for c in changes)
     if content_changed or old_view != {k: new_manifest.get(k) for k in old_view}:
         data = (json.dumps(new_manifest, indent=2) + "\n").encode("utf-8")
@@ -885,7 +979,8 @@ def run(source: Path, project: Path, args: argparse.Namespace) -> int:
     if not is_repo_root:
         print("  warning: not the root of a git repository; annotate-code's checker needs git")
     lint = False if args.no_lint else (True if args.lint else None)
-    changes, manifest = plan(source, project, args.skill, lint, args.force, args.with_jim)
+    changes, manifest = plan(source, project, args.skill, lint, args.force, args.with_jim,
+                             args.no_skill)
 
     conflicts = [c for c in changes if c.status == "conflict"]
     pending = [c for c in changes if c.status in ("create", "update", "remove")]
@@ -957,12 +1052,15 @@ def main(argv: list[str] | None = None) -> int:
                     help="write nothing; exit 1 if a project is out of date or has conflicts")
     ap.add_argument("--force", action="store_true",
                     help="replace files that conflict (local edits in them are lost)")
-    ap.add_argument("--skill", action="append", metavar="NAME",
-                    help="extra skill to install besides annotate-code, e.g. distill-spec; "
+    ap.add_argument("--no-skill", action="append", metavar="NAME",
+                    help="leave out a skill, e.g. distill-spec, and remove it if installed; "
                          "repeatable, and remembered for later runs")
+    ap.add_argument("--skill", action="append", metavar="NAME",
+                    help="install again a skill left out with --no-skill; repeatable")
     ap.add_argument("--with-jim", action="store_true",
                     help="also install the maintainer's personal default instructions for "
-                         "agents (terms of art, plan first, prompt coaching); remembered")
+                         "agents (terms of art, plan first, prompt coaching) and his personal "
+                         "skills; remembered")
     ap.add_argument("--dont-add", action="store_true",
                     help="install or update the files but do not `git add` or commit them")
     ap.add_argument("--no-lint", action="store_true",

@@ -151,6 +151,22 @@ class TestRepoHygiene(unittest.TestCase):
             "Skills listed under `## Skills` in README.md must match `skills/*/` directories",
         )
 
+    def test_readme_personal_table_matches_the_installer(self) -> None:
+        """The README's personal-skills table lists exactly the skills `--with-jim` installs.
+
+        The installer reads `SKILL_RULES`; a reader of the README reads the table. When they
+        disagree, a user gets skills the README told them were for the maintainer only.
+        """
+        sys.path.insert(0, str(REPO_ROOT))
+        try:
+            import install
+        finally:
+            sys.path.remove(str(REPO_ROOT))
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        personal_section = readme.split("\n### Personal workflow", 1)[1].split("\n### ", 1)[0]
+        listed = set(re.findall(r"^\|\s*`([a-z0-9-]+)`\s*\|", personal_section, re.MULTILINE))
+        self.assertEqual(listed, {n for n, r in install.SKILL_RULES.items() if r.personal})
+
     def test_readme_skills_tables_list_external_requirements(self) -> None:
         """Every README skills table has a filled-in External requirements column.
 
@@ -334,8 +350,17 @@ class TestRepoHygiene(unittest.TestCase):
                          "the AGENTS.md section must have exactly one heading (its first line)")
         self.assertRegex(install.BEGIN, install.BEGIN_RE)
         self.assertTrue(install.TOML_BEGIN.startswith("# dexiotites:begin doc lints"))
-        for skill in install.DEFAULT_SKILLS:
-            self.assertTrue((SKILLS_DIR / skill / "SKILL.md").is_file(), f"default skill {skill} is missing")
+        self.assertTrue((SKILLS_DIR / install.CORE_SKILL / "SKILL.md").is_file(),
+                        f"core skill {install.CORE_SKILL} is missing")
+        folders = {p.name for p in SKILLS_DIR.iterdir() if (p / "SKILL.md").is_file()}
+        self.assertEqual(set(install.SKILL_RULES), folders,
+                         "install.SKILL_RULES needs one entry per skill folder: decide whether the "
+                         "skill is personal and which Claude-only tools it needs")
+        self.assertEqual(install.SKILL_RULES[install.CORE_SKILL].needs, "",
+                         "the core skill must work in any agent")
+        for name, rule in install.SKILL_RULES.items():
+            if rule.personal:
+                self.assertTrue(rule.needs, f"{name} is personal, so it should say what it needs")
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         for cfg in install.LINT_CONFIGS:
             self.assertTrue((LINT_DIR / cfg.template).is_file(), f"LINT_CONFIGS names missing {cfg.template}")
