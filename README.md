@@ -78,7 +78,7 @@ Pass `--dont-add` to install without committing. A later plain run commits what 
 | Installed in the project | Purpose |
 |---|---|
 | `docs/COMMENTING.md` | The full standard. |
-| `.agents/skills/<skill>/` | Every skill in [`skills/`](#skills), Antigravity reads them here: `annotate-code` (the retrofit skill and its checker) and `distill-spec`. The personal skills come only with `--with-jim`. A skill added to dexiotites later arrives on the next update. |
+| `.agents/skills/<skill>/` | Every skill in [`skills/`](#skills), Antigravity reads them here: `annotate-code` (the retrofit skill and its checker), `distill-spec` and `write-retrospective`. The personal skills come only with `--with-jim`. A skill added to dexiotites later arrives on the next update. |
 | `.claude/skills/<skill>` | A symlink to each folder above, for Claude Code. |
 | `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`. Your own heading line (for example `## 6. Code Comments …`) is kept. |
 | `PROJECT_INSTRUCTIONS.md` | Starts empty. Put this project's own instructions for agents here. The installer creates it once and never changes it again. |
@@ -311,7 +311,7 @@ Same tables, same order. The practical differences:
 past-chats search, the Claude app's own folders) is still installed, and any agent can load it,
 but it may stop at the step that needs them. The installer prints a note naming those tools
 whenever it installs or updates such a skill; the External requirements column below says the
-same. `annotate-code` is the only skill that works in any agent.
+same. `annotate-code` and `write-retrospective` are the only skills that work in any agent.
 
 ### Portable / project skills
 
@@ -322,6 +322,7 @@ Desktop). Installed in every project:
 |---|---|---|
 | `annotate-code` | Comment-only retrofit of existing code (Kotlin, Rust, Python, Lua) to `COMMENTING.md`, verified by `scripts/comment_diff_check.py` and the project's doc linter, then checked against the guide's voice rules with `scripts/comment_load.py` and a read-through. | The project's `COMMENTING.md`; git, with target files committed (the checker compares against `HEAD`); Python 3.9+. The project's build command and doc linter (detekt, `cargo clippy`/`cargo doc`, ruff, or lua-language-server; see [Doc linters](#doc-linters-tier-1)) when the project has them. |
 | `distill-spec` | Distills a finished working conversation into a standalone RFC-2119 functional spec (with cold-read subagent check and optional evaluation harness). | Subagent tool for the cold-read test (optional; falls back to asking you to paste the spec into a fresh chat). Past-chats tool or session transcript to re-read summarized turns (optional; unreachable turns are marked as gaps). |
+| `write-retrospective` | Writes the next part of a project's `docs/RETROSPECTIVE.md`: a readable synthesis of a span of work, for the user to reread as external memory, with what worked and what did not, lessons, the options compared and the patterns behind the project's goals. | Git, to commit the part (optional; without it the part is only saved). Session transcripts (optional; work known only through summaries is named as such). |
 
 ### Personal workflow & maintenance skills
 

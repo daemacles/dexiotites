@@ -144,7 +144,7 @@ class TestFreshInstall(InstallTestCase):
         self.assertFalse((proj / "config").exists(), "no Kotlin here: must not install detekt config")
 
         manifest = json.loads((proj / ".dexiotites.json").read_text())
-        self.assertEqual(manifest["skills"], ["annotate-code", "distill-spec"])
+        self.assertEqual(manifest["skills"], ["annotate-code", "distill-spec", "write-retrospective"])
         self.assertNotIn("skills_excluded", manifest)
         for rel, digest in manifest["files"].items():
             self.assertEqual(hashlib.sha256((proj / rel).read_bytes()).hexdigest(), digest, rel)
@@ -234,7 +234,7 @@ class TestFreshInstall(InstallTestCase):
 class TestSkills(InstallTestCase):
     """Which skills a project gets: all of `skills/`, less personal ones and left-out ones."""
 
-    PORTABLE = ["annotate-code", "distill-spec"]
+    PORTABLE = ["annotate-code", "distill-spec", "write-retrospective"]
     PERSONAL = ["prompt-guide-update", "prompt-lint", "sync-skills-repo"]
 
     def installed(self, proj: Path) -> list[str]:
@@ -251,6 +251,7 @@ class TestSkills(InstallTestCase):
         self.assertEqual(self.linked(proj), self.PORTABLE)
         self.assertIn("note      .agents/skills/distill-spec/  (may not work outside Claude", res.stdout)
         self.assertNotIn(".agents/skills/annotate-code/  (may not work", res.stdout)
+        self.assertNotIn(".agents/skills/write-retrospective/  (may not work", res.stdout)
         # The note comes with installs and updates only, not with every run.
         self.assertNotIn("may not work outside Claude", self.install(proj).stdout)
         res = self.install(proj, "--skill", "prompt-lint")
@@ -277,10 +278,10 @@ class TestSkills(InstallTestCase):
         self.assertEqual(self.install(proj).returncode, 0)
         res = self.install(proj, "--no-skill", "distill-spec")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertEqual(self.installed(proj), ["annotate-code"])
-        self.assertEqual(self.linked(proj), ["annotate-code", "mine"], "the project's own skill must stay")
+        self.assertEqual(self.installed(proj), ["annotate-code", "write-retrospective"])
+        self.assertEqual(self.linked(proj), ["annotate-code", "mine", "write-retrospective"], "the project's own skill must stay")
         manifest = json.loads((proj / ".dexiotites.json").read_text())
-        self.assertEqual((manifest["skills"], manifest["skills_excluded"]), (["annotate-code"], ["distill-spec"]))
+        self.assertEqual((manifest["skills"], manifest["skills_excluded"]), (["annotate-code", "write-retrospective"], ["distill-spec"]))
         self.assertEqual(git(proj, "status", "--porcelain"), "", "the removal must be committed")
         self.assertNotIn(".claude/skills/distill-spec", git(proj, "ls-files"))
 
