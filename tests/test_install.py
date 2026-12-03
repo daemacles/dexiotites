@@ -954,6 +954,8 @@ class TestProjectAndPersonalInstructions(InstallTestCase):
         self.assertIn("@PROJECT_INSTRUCTIONS.md", (proj / "CLAUDE.md").read_text())
         rule = (proj / ".agents/rules/project-instructions.md").read_text()
         self.assertIn("`PROJECT_INSTRUCTIONS.md`", rule)
+        # Antigravity drops a rule file that does not open with trigger frontmatter.
+        self.assertTrue(rule.startswith("---\ntrigger: always_on\n"), rule[:60])
         self.assertFalse((proj / ".agents/rules/jim-defaults.md").exists(), "personal defaults are opt-in")
         self.assertNotIn("jim", (proj / "CLAUDE.md").read_text())
 

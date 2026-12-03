@@ -86,7 +86,7 @@ Pass `--dont-add` to install without committing. A later plain run commits what 
 | `.claude/skills/<skill>` | A symlink to each folder above, for Claude Code. |
 | `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`: one section per installed guide. Your own heading line for the first (for example `## 6. Code Comments …`) is kept. |
 | `PROJECT_INSTRUCTIONS.md` | Starts empty. Put this project's own instructions for agents here. The installer creates it once and never changes it again. |
-| `.agents/rules/project-instructions.md` | Tells agents to read the file above. Antigravity loads every file in `.agents/rules/` by itself. |
+| `.agents/rules/project-instructions.md` | Tells agents to read the file above. Antigravity loads a file in `.agents/rules/` only when it starts with frontmatter naming a `trigger`; this one is `always_on`. See [Rule triggers](#rule-triggers). |
 | `CLAUDE.md` | Gets import lines for `AGENTS.md` and `PROJECT_INSTRUCTIONS.md` if it lacks them, so Claude Code loads both. |
 | Doc-linter config | For each language found; see [Doc linters](#doc-linters-tier-1). |
 | `.dexiotites.json` | Manifest: the dexiotites commit installed, options, and a hash of each copied file. Commit it. |
@@ -214,6 +214,27 @@ that is expected, and each finding is a real path to replace. It needs Python 3.
 
 **Thresholds are defaults.** The numbers in the three guides come from one project. Each guide
 has a section, "Where the numbers come from", that lists them and says to re-measure.
+
+### Rule triggers
+
+Antigravity reads `AGENTS.md` whole on every turn. A file in `.agents/rules/` is different: it
+must begin with YAML frontmatter that names a `trigger`, or Antigravity drops it without a
+message. The trigger is one of four values:
+
+| `trigger` | When the rule is loaded | Use it for |
+|---|---|---|
+| `always_on` | In full, on every turn | A standing rule that applies whatever the task is |
+| `model_decision` | Only its path and `description` are shown; the agent opens it when the task matches | A detailed guide for one kind of task. The `description` is required |
+| `glob` | When the agent works on files matching `globs` | Rules for one file type or folder |
+| `manual` | Only when the user mentions it with `@` | Rarely needed instructions |
+
+Both rule files dexiotites installs are `always_on`. The pointer to `PROJECT_INSTRUCTIONS.md`
+applies before any task. The personal defaults of `--with-jim` shape every reply, and no task
+description could predict when they are needed. A rule that must hold throughout the work
+cannot wait for a trigger; the same reasoning keeps the core rules in `AGENTS.md`.
+
+Other harnesses do not use this frontmatter. Claude Code reaches the personal defaults through
+an import line in `CLAUDE.md`, where the four frontmatter lines are read as ordinary text.
 
 ### Feeding lessons back
 

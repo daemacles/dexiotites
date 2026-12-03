@@ -112,6 +112,13 @@ one fault at a time and reports any that the suite fails to catch.
   tracked files. Write example paths with placeholders (`/home/<name>/…`), or
   `check_portable_paths.py` will fail on dexiotites' own text.
 
+- **Every file in `instructions/rules/` starts with trigger frontmatter:** Antigravity drops a
+  rule file that lacks it, with no message. Choose `always_on` for a standing rule that applies
+  whatever the task is, and keep the file short. Choose `model_decision` for a detailed guide to
+  one kind of task, and write its `description` as the trigger: what the task looks like, in
+  the words a request would use. Values are snake_case. *(A test checks the frontmatter. For
+  two installs, both rule files shipped without it and Antigravity never loaded them.)*
+
 ## 3. Editing the installer (`install.py`) or what it installs
 
 - **Safety properties are tests:** a second run changes nothing; any conflict means nothing is

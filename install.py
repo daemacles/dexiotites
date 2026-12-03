@@ -80,8 +80,9 @@ MANIFEST = ".dexiotites.json"
 # so it cannot be left out.
 CORE_SKILL = "annotate-code"
 PROJECT_FILE = "PROJECT_INSTRUCTIONS.md"
-# Rule files copied from `instructions/rules/` into the project's `.agents/rules/`, where
-# Antigravity loads every file by itself. The second is installed only with `--with-jim`.
+# Rule files copied from `instructions/rules/` into the project's `.agents/rules/`. Antigravity
+# loads a file there only if it starts with frontmatter that names a valid `trigger`; it drops
+# any other file without a message. The second is installed only with `--with-jim`.
 PROJECT_RULE = "project-instructions.md"
 JIM_RULE = "jim-defaults.md"
 TEMPLATE = Path("instructions") / "AGENTS-commenting-section.md"

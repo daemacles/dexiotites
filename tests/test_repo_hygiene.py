@@ -354,6 +354,33 @@ class TestRepoHygiene(unittest.TestCase):
             if rel.startswith("AGENTS-"):
                 self.assertGreaterEqual(cited, 7, f"{rel} should cite a guide section for each rule")
 
+    def test_rule_files_declare_a_trigger_antigravity_accepts(self) -> None:
+        """Every shipped rule file starts with frontmatter naming a valid trigger.
+
+        Antigravity silently discards a file in `.agents/rules/` without one. The rules are
+        from https://antigravity.google/docs/rules/: `trigger` is one of four snake_case
+        values; `model_decision` needs a `description`; `glob` needs `globs`; a file over
+        24,000 bytes is truncated.
+        """
+        rule_files = sorted((REPO_ROOT / "instructions" / "rules").glob("*.md"))
+        self.assertGreater(len(rule_files), 0)
+        for path in rule_files:
+            text = path.read_text(encoding="utf-8")
+            fm = _parse_frontmatter(text)
+            self.assertIsNotNone(fm, f"{path.name} must start with YAML frontmatter (--- ... ---)")
+            assert fm is not None
+            trigger = fm.get("trigger")
+            self.assertIn(trigger, ("always_on", "model_decision", "glob", "manual"),
+                          f"{path.name}: trigger {trigger!r} is not one Antigravity accepts")
+            self.assertGreaterEqual(len(fm.get("description", "")), 20,
+                                    f"{path.name}: a description is required for model_decision "
+                                    "and is the fallback text for always_on")
+            if trigger == "glob":
+                self.assertTrue(fm.get("globs") or fm.get("glob"), f"{path.name}: a glob rule needs globs")
+            self.assertLess(len(text.encode("utf-8")), 24_000, f"{path.name} would be truncated")
+            body = text.split("\n---\n", 1)[1]
+            self.assertTrue(body.strip(), f"{path.name} has frontmatter and no rule")
+
     def test_agents_sections_stay_short_and_say_when_to_read_the_guide(self) -> None:
         """Each section installed into AGENTS.md has a read trigger and at most eight rules.
 
