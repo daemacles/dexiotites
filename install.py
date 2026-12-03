@@ -185,6 +185,8 @@ SKILL_RULES = {
     "distill-spec": SkillRule(needs="a subagent tool and Claude's past-chats search when they "
                                     "are present, and asks you to do those steps when they are not"),
     "write-retrospective": SkillRule(),
+    "distill-lessons": SkillRule(),
+    "fix-escaped-defect": SkillRule(),
     "prompt-lint": SkillRule(personal=True, needs="the Google Drive connector to read the prompting "
                                                   "guide, and its embedded checklist without it"),
     "prompt-guide-update": SkillRule(personal=True, needs="the Google Drive and Google Docs connectors, "

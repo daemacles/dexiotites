@@ -72,6 +72,22 @@ one fault at a time and reports any that the suite fails to catch.
   follow the rule as written. A rule that fails either case is opt-in.
   *(A draft made "project-agnostic" inside one project kept that project's machinery as an
   unstated precondition: only its names had been removed.)*
+- **Taking in a findings report:** lessons arrive from a project as `docs/BASELINE-FINDINGS.md`,
+  written by the `distill-lessons` skill. The report describes; this repo decides. For each
+  finding:
+  1. Read its *Needs* field and apply the counter-anchor test above. That settles universal,
+     opt-in, or not taken.
+  2. Check its *Relation* against the current guides, not the baseline commit the report
+     names: the rule may have changed since.
+  3. Take a *contradicts* finding as a question about the baseline rule. Narrow or remove the
+     rule if the evidence holds; do not add an exception beside it.
+  4. Write the rule in this repo's words, without the project's names. Its numbers go in the
+     guide's "Where the numbers come from" table, with the conditions the finding gives.
+  5. A finding observed once is recorded with that limit, or held until a second project
+     reports it.
+
+  Use the *unused* list to look for kernel rules that could give up their slot. Tell the user
+  which findings were not taken and why.
 - **Cold read before a guide drafted elsewhere ships:** text written in another project's
   session is reviewed here, against `install.py` and this file, by a reader with none of that
   session's history. Ask the reader to follow the `AGENTS.md` section alone in an ordinary

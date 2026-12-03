@@ -215,6 +215,23 @@ that is expected, and each finding is a real path to replace. It needs Python 3.
 **Thresholds are defaults.** The numbers in the three guides come from one project. Each guide
 has a section, "Where the numbers come from", that lists them and says to re-measure.
 
+### Feeding lessons back
+
+A project that has worked with the standards for a while learns things they do not say. The
+route back has two halves, done by two different sessions:
+
+1. **In the project,** an agent runs the `distill-lessons` skill. It compares the project's
+   practice with the installed baseline and writes findings to `docs/BASELINE-FINDINGS.md`. It
+   keeps the project's names and numbers, says what each practice needs, and does not say where
+   anything belongs.
+2. **In dexiotites,** a session with none of the project's history takes the report in. It
+   decides what is universal, what is opt-in and what stays local, and writes the text.
+   `MAINTENANCE.md` section 2 has the checks.
+
+The split exists because a session inside one project cannot judge what is general. A first
+attempt to write general guides from inside a project removed the project's names and kept its
+machinery as an unstated requirement.
+
 ### Running annotate-code
 
 | Where | How |
@@ -340,7 +357,8 @@ Same tables, same order. The practical differences:
 past-chats search, the Claude app's own folders) is still installed, and any agent can load it,
 but it may stop at the step that needs them. The installer prints a note naming those tools
 whenever it installs or updates such a skill; the External requirements column below says the
-same. `annotate-code` and `write-retrospective` are the only skills that work in any agent.
+same. Four skills work in any agent: `annotate-code`, `write-retrospective`, `distill-lessons`
+and `fix-escaped-defect`.
 
 ### Portable / project skills
 
@@ -352,6 +370,9 @@ Desktop). Installed in every project:
 | `annotate-code` | Comment-only retrofit of existing code (Kotlin, Rust, Python, Lua) to `COMMENTING.md`, verified by `scripts/comment_diff_check.py` and the project's doc linter, then checked against the guide's voice rules with `scripts/comment_load.py` and a read-through. | The project's `COMMENTING.md`; git, with target files committed (the checker compares against `HEAD`); Python 3.9+. The project's build command and doc linter (detekt, `cargo clippy`/`cargo doc`, ruff, or lua-language-server; see [Doc linters](#doc-linters-tier-1)) when the project has them. |
 | `distill-spec` | Distills a finished working conversation into a standalone RFC-2119 functional spec (with cold-read subagent check and optional evaluation harness). | Subagent tool for the cold-read test (optional; falls back to asking you to paste the spec into a fresh chat). Past-chats tool or session transcript to re-read summarized turns (optional; unreachable turns are marked as gaps). |
 | `write-retrospective` | Writes the next part of a project's `docs/RETROSPECTIVE.md`: a readable synthesis of a span of work, for the user to reread as external memory, with what worked and what did not, lessons, the options compared and the patterns behind the project's goals. | Git, to commit the part (optional; without it the part is only saved). Session transcripts (optional; work known only through summaries is named as such). |
+
+| `distill-lessons` | Compares how a project came to work against the dexiotites standards installed in it, and writes the differences to `docs/BASELINE-FINDINGS.md` as findings for the dexiotites maintainer: evidence, conditions, what a project needs in order to follow each, and its relation to the installed guides. It reports and does not decide; [Feeding lessons back](#feeding-lessons-back) describes the other half. | The project's `.dexiotites.json` and installed guides (without them, every finding is marked new). Git, to commit the report (optional). |
+| `fix-escaped-defect` | Handles a bug that got past the project's checks, in a fixed order: reproduce it, classify where it entered and which check missed it, add a check for that class of bug and see it fail, then fix. Carries out `SOFTWARE-ENGINEERING.md` section 7. | The project's own test, build and lint commands. Git, for the record in the commit message (optional). |
 
 ### Personal workflow & maintenance skills
 

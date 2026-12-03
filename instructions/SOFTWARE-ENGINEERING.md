@@ -93,7 +93,9 @@ information away.
   as a rule for other projects, apply it to a project unlike this one: a different language,
   a different size, none of this project's tooling. Removing this project's names from a rule
   does not make it general. A rule that needs this project's machinery to follow is a local
-  rule, and is labelled as one.
+  rule, and is labelled as one. To pass lessons back to dexiotites, use the `distill-lessons`
+  skill: it reports what the project learned and leaves the generalizing to a reader outside
+  the project.
 - **State outcomes, not mechanisms.** A spec says what must be observable from outside. It
   leaves the choice of modules, libraries and private names to the implementation, so that a
   refactoring never makes the spec false.
@@ -123,6 +125,8 @@ Fixing only the bug leaves the gap it came through.
 3. **Then fix the defect**, and confirm that the new check passes.
 
 If the cause was an unclear or missing requirement, correct the spec before the code.
+
+The `fix-escaped-defect` skill has the full procedure, when the project has it installed.
 
 ## 8. Human acceptance
 

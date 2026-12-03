@@ -5,6 +5,6 @@ Full guide with reasons and examples: **`docs/SOFTWARE-ENGINEERING.md`**. Read i
 - **Stay inside the task:** change and format only the files the task needs. Never run a formatter over the whole project. Report other problems instead of fixing them (§4).
 - **Truth lives in files:** a decision or fact that a later session needs goes in a tracked file, not only in the chat. Specs describe the present; history goes in a separate log (§5).
 - **Portable files:** no home-directory paths, hostnames, hardware names or secrets in tracked files. Machine-specific settings go in a git-ignored local config with a checked-in example (§6).
-- **Escaped defects:** when a bug got past the checks, first add the check that catches that kind of bug and see it fail, then fix the bug (§7).
+- **Escaped defects:** when a bug got past the checks, first add the check that catches that kind of bug and see it fail, then fix the bug. The `fix-escaped-defect` skill has the steps (§7).
 - **Human acceptance:** never record a person's approval yourself. Report the work as ready for review (§8).
 - **Gate:** before finishing, run `python3 scripts/check_portable_paths.py .` and fix every finding (§9).

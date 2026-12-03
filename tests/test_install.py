@@ -37,6 +37,12 @@ COMMIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@examp
               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
 
 
+# The skills a project gets without `--with-jim`, sorted. A new skill in `skills/` is added here
+# by hand, so that a skill never becomes installed-everywhere without a test noticing.
+PORTABLE_SKILLS = ["annotate-code", "distill-lessons", "distill-spec", "fix-escaped-defect",
+                   "write-retrospective"]
+
+
 def git(cwd: Path, *args: str) -> str:
     """Run a git command in a folder and return its output; raises CalledProcessError on failure."""
     return subprocess.run(["git", *GIT_ID, "-C", str(cwd), *args], check=True,
@@ -144,7 +150,7 @@ class TestFreshInstall(InstallTestCase):
         self.assertFalse((proj / "config").exists(), "no Kotlin here: must not install detekt config")
 
         manifest = json.loads((proj / ".dexiotites.json").read_text())
-        self.assertEqual(manifest["skills"], ["annotate-code", "distill-spec", "write-retrospective"])
+        self.assertEqual(manifest["skills"], PORTABLE_SKILLS)
         self.assertNotIn("skills_excluded", manifest)
         for rel, digest in manifest["files"].items():
             self.assertEqual(hashlib.sha256((proj / rel).read_bytes()).hexdigest(), digest, rel)
@@ -349,7 +355,7 @@ class TestEngineeringGuides(InstallTestCase):
 class TestSkills(InstallTestCase):
     """Which skills a project gets: all of `skills/`, less personal ones and left-out ones."""
 
-    PORTABLE = ["annotate-code", "distill-spec", "write-retrospective"]
+    PORTABLE = PORTABLE_SKILLS
     PERSONAL = ["prompt-guide-update", "prompt-lint", "sync-skills-repo"]
 
     def installed(self, proj: Path) -> list[str]:
@@ -393,10 +399,11 @@ class TestSkills(InstallTestCase):
         self.assertEqual(self.install(proj).returncode, 0)
         res = self.install(proj, "--no-skill", "distill-spec")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertEqual(self.installed(proj), ["annotate-code", "write-retrospective"])
-        self.assertEqual(self.linked(proj), ["annotate-code", "mine", "write-retrospective"], "the project's own skill must stay")
+        kept = [s for s in PORTABLE_SKILLS if s != "distill-spec"]
+        self.assertEqual(self.installed(proj), kept)
+        self.assertEqual(self.linked(proj), sorted([*kept, "mine"]), "the project's own skill must stay")
         manifest = json.loads((proj / ".dexiotites.json").read_text())
-        self.assertEqual((manifest["skills"], manifest["skills_excluded"]), (["annotate-code", "write-retrospective"], ["distill-spec"]))
+        self.assertEqual((manifest["skills"], manifest["skills_excluded"]), (kept, ["distill-spec"]))
         self.assertEqual(git(proj, "status", "--porcelain"), "", "the removal must be committed")
         self.assertNotIn(".claude/skills/distill-spec", git(proj, "ls-files"))
 
