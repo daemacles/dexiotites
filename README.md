@@ -5,11 +5,13 @@ into coding projects, plus mirrors of the personal Claude workflow skills built 
 
 | Path | Contents |
 |---|---|
-| `install.py` | Installs or updates the commenting standard in a project with one command. See [Install or update](#install-or-update-one-command). |
+| `install.py` | Installs or updates the standards in a project with one command. See [Install or update](#install-or-update-one-command). |
 | `instructions/COMMENTING.md` | Commenting standard for AI coding agents: purpose-first comments, sourced rationale, comment-only retrofits. Ends with exemplar codebases and references. |
+| `instructions/SOFTWARE-ENGINEERING.md` | Engineering practice for AI coding agents, for every project: checks decide when work is done, fix the cause, stay inside the task, keep the truth in files. See [Engineering guides](#engineering-guides). |
+| `instructions/AGENTIC-ENGINEERING.md`, `instructions/AGENT-HARNESSES.md` | Opt-in guides for projects that agents build from written specs, and for projects that build agent tooling. Installed with `--with-agentic`. |
 | `instructions/rules/` | Rule files the installer copies into a project's `.agents/rules/`: the pointer to `PROJECT_INSTRUCTIONS.md`, and the opt-in personal defaults. |
-| `instructions/AGENTS-commenting-section.md` | Short section the installer places in a project's `AGENTS.md` so every agent session loads the core rules. |
-| `instructions/lint/` | Doc-linter configs that enforce the mechanical part of the standard (Kotlin, Rust, Python, Lua). See [Doc linters](#doc-linters-tier-1). |
+| `instructions/AGENTS-commenting-section.md`, `instructions/AGENTS-engineering-section.md` | Short sections the installer places in a project's `AGENTS.md` so every agent session loads the core rules of each guide. `instructions/AGENTS-agentic-section.md` joins them with `--with-agentic`. |
+| `instructions/lint/` | Doc-linter configs that enforce the mechanical part of the commenting standard (Kotlin, Rust, Python, Lua), and the engineering guide's gate script. See [Doc linters](#doc-linters-tier-1). |
 | `skills/` | One folder per skill (see [Skills](#skills)). |
 | `MAINTENANCE.md` | Authoring and review checklist for updating skills, instructions, and verifiers (especially with smaller models). |
 | `tests/` | Unit and repository-hygiene tests (run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v`). |
@@ -77,10 +79,12 @@ Pass `--dont-add` to install without committing. A later plain run commits what 
 
 | Installed in the project | Purpose |
 |---|---|
-| `docs/COMMENTING.md` | The full standard. |
+| `docs/COMMENTING.md` | The full commenting standard. |
+| `docs/SOFTWARE-ENGINEERING.md` | The engineering-practice guide; see [Engineering guides](#engineering-guides). With `--with-agentic`, also `docs/AGENTIC-ENGINEERING.md` and `docs/AGENT-HARNESSES.md`. |
+| `scripts/check_portable_paths.py` | The engineering guide's finish gate, from `instructions/lint/check_portable_paths.py`. Installed in every project. |
 | `.agents/skills/<skill>/` | Every skill in [`skills/`](#skills), Antigravity reads them here: `annotate-code` (the retrofit skill and its checker), `distill-spec` and `write-retrospective`. The personal skills come only with `--with-jim`. A skill added to dexiotites later arrives on the next update. |
 | `.claude/skills/<skill>` | A symlink to each folder above, for Claude Code. |
-| `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`. Your own heading line (for example `## 6. Code Comments …`) is kept. |
+| `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`: one section per installed guide. Your own heading line for the first (for example `## 6. Code Comments …`) is kept. |
 | `PROJECT_INSTRUCTIONS.md` | Starts empty. Put this project's own instructions for agents here. The installer creates it once and never changes it again. |
 | `.agents/rules/project-instructions.md` | Tells agents to read the file above. Antigravity loads every file in `.agents/rules/` by itself. |
 | `CLAUDE.md` | Gets import lines for `AGENTS.md` and `PROJECT_INSTRUCTIONS.md` if it lacks them, so Claude Code loads both. |
@@ -96,7 +100,8 @@ Pass `--dont-add` to install without committing. A later plain run commits what 
 | `--no-skill NAME` | Leave out a skill, and remove it if it is installed (for example `--no-skill distill-spec`). Repeatable. Remembered for later runs. `annotate-code` cannot be left out: the `AGENTS.md` section points to it. |
 | `--skill NAME` | Install again a skill left out with `--no-skill`. Repeatable. |
 | `--with-jim` | Also install the maintainer's personal defaults for working with an agent (`instructions/rules/jim-defaults.md`): teach terms of art, show a plan first, coach the prompt. Also installs the [personal skills](#personal-workflow--maintenance-skills). Remembered. Leave it off unless you are Jim or want the same. |
-| `--no-lint` / `--lint` | Leave out (and remove) the doc-linter configs, or turn them back on. Remembered. |
+| `--with-agentic` | Also install the two [opt-in engineering guides](#engineering-guides) and their `AGENTS.md` section. Remembered. Use it for a project that agents build from written specs, or that builds agent tooling. |
+| `--no-lint` / `--lint` | Leave out (and remove) the doc-linter configs and the gate script, or turn them back on. Remembered. |
 | `--force` | Replace conflicting files. Local edits in them are lost. |
 
 **Conflicts.** The installer only replaces content it can prove came from dexiotites: files
@@ -185,6 +190,30 @@ detekt {
     // baseline = file("detekt-baseline.xml")
 }
 ```
+
+### Engineering guides
+
+The second standard is about how an agent works, not what it writes in comments. It has the
+same two layers as the commenting standard: a short section in `AGENTS.md` that every session
+loads, and a guide in `docs/` that the section cites by section number.
+
+| Guide | Installed | What it covers |
+|---|---|---|
+| `SOFTWARE-ENGINEERING.md` | In every project | Rules any project can follow: run the checks after the last edit and report them, never weaken a check to get a pass, change and format only the task's files, keep decisions in tracked files, close the gap before fixing an escaped defect, never self-certify human acceptance. |
+| `AGENTIC-ENGINEERING.md` | With `--with-agentic` | Projects that agents build from written specs: traceable requirements, fresh-context audits, task slicing, held-out tests, judged criteria, and the project layout these need. |
+| `AGENT-HARNESSES.md` | With `--with-agentic` | Projects that build or tune agent tooling: tool design, run telemetry, standing prompt rules, benchmark discipline. |
+
+The two opt-in guides presume infrastructure most projects lack, so an agent in an ordinary
+project could not follow them. That is why they are not installed by default.
+
+**Finish gate.** `python3 scripts/check_portable_paths.py .` fails when a tracked text file
+holds a home-directory path such as `/home/<name>/…`. Placeholders pass. A path that is correct
+as written takes the comment `portable-paths: allow` on its line, or the file is listed in
+`.portable-paths-ignore`. The gate may fail right after installing into an existing project;
+that is expected, and each finding is a real path to replace. It needs Python 3.9 or newer.
+
+**Thresholds are defaults.** The numbers in the three guides come from one project. Each guide
+has a section, "Where the numbers come from", that lists them and says to re-measure.
 
 ### Running annotate-code
 

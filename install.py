@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install or update the dexiotites commenting standard in one or more projects.
+"""Install or update the dexiotites standards in one or more projects.
 
 One command does a first install and every later update:
 
@@ -11,12 +11,16 @@ Run without a clone, the script fetches one and reruns itself from it:
 
 What it puts in a project. All of it is plain files, so a fresh clone needs nothing else:
 
-    docs/COMMENTING.md                 the full standard
+    docs/COMMENTING.md                 the commenting standard
+    docs/SOFTWARE-ENGINEERING.md       the engineering-practice guide; with `--with-agentic`,
+                                       also docs/AGENTIC-ENGINEERING.md and
+                                       docs/AGENT-HARNESSES.md
     .agents/skills/<skill>/            every skill in dexiotites' skills/ folder, except the
                                        maintainer's personal ones (those need `--with-jim`)
                                        and any left out with `--no-skill`
     .claude/skills/<skill>             symlink to the folder above, for Claude Code
-    AGENTS.md                          the always-loaded rules, in a marked block
+    AGENTS.md                          the always-loaded rules, in a marked block: one
+                                       section per guide
     PROJECT_INSTRUCTIONS.md            an empty file for the project's own instructions,
                                        created once and never touched again
     .agents/rules/                     a rule that tells agents to read that file; with
@@ -26,6 +30,7 @@ What it puts in a project. All of it is plain files, so a fresh clone needs noth
                                        ruff.toml (Python), .luarc.json and
                                        scripts/check_lua_docs.py (Lua),
                                        config/detekt/detekt-comments.yml (Kotlin)
+    scripts/check_portable_paths.py    the engineering guide's finish gate, in every project
     .dexiotites.json                   manifest: source commit, options, hash of each copied file
 
 It then commits those paths, and only those. The message is
@@ -80,6 +85,13 @@ PROJECT_FILE = "PROJECT_INSTRUCTIONS.md"
 PROJECT_RULE = "project-instructions.md"
 JIM_RULE = "jim-defaults.md"
 TEMPLATE = Path("instructions") / "AGENTS-commenting-section.md"
+# The guides copied into a project's `docs/` folder, and the `AGENTS.md` section that goes
+# with each set. The first set is installed everywhere, the second only with `--with-agentic`.
+# The commenting section is not listed: it is `TEMPLATE`, and always comes first in the block.
+CORE_GUIDES = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md")
+CORE_SECTION = Path("instructions") / "AGENTS-engineering-section.md"
+AGENTIC_GUIDES = ("AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md")
+AGENTIC_SECTION = Path("instructions") / "AGENTS-agentic-section.md"
 
 BEGIN = ("<!-- dexiotites:begin (managed by dexiotites install.py: rerun it to update; "
          "edits inside this block are overwritten) -->")
@@ -109,6 +121,7 @@ class LintConfig:
     Attributes:
         language: Name used in messages.
         suffixes: File suffixes (with the dot) whose presence means the project uses the language.
+            Empty for a check that applies to every project, whatever its languages.
         template: The config's file name under `instructions/lint/`.
         dest: Project-relative path the config is installed at. A file at this path never
             counts when the project's languages are detected, so an installed script does
@@ -138,6 +151,9 @@ LINT_CONFIGS = (
     # The checker for the functions lua-language-server passes. It has no rivals: a project
     # with its own `.luarc.json` still gets it.
     LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py"),
+    # The finish gate of the engineering guide. It is no doc linter, but it is installed,
+    # updated and switched off with `--no-lint` the same way, so it is an entry here.
+    LintConfig("Every project", (), "check_portable_paths.py", "scripts/check_portable_paths.py"),
     LintConfig("Kotlin", (".kt",), "detekt-comments.yml", "config/detekt/detekt-comments.yml",
                manual_step="the detekt Gradle plugin block is a manual edit; see 'Kotlin build "
                            "file' in the dexiotites README"),
@@ -376,8 +392,8 @@ def lint_files(source: Path, project: Path, files: list[str],
                recorded: dict) -> tuple[dict[str, Path], list[Change]]:
     """Choose which standalone linter configs to copy, by the languages the project uses.
 
-    The candidates are the `LINT_CONFIGS` entries. One is copied when its language is present
-    and the project has no config of that kind. An existing config counts as absent when this
+    The candidates are the `LINT_CONFIGS` entries. One is copied when its language is present,
+    or it names no language, and the project has no config of that kind. An existing config counts as absent when this
     script installed it, which the manifest records.
 
     Args:
@@ -397,7 +413,7 @@ def lint_files(source: Path, project: Path, files: list[str],
     out: dict[str, Path] = {}
     notes: list[Change] = []
     for cfg in LINT_CONFIGS:
-        if not suffixes.intersection(cfg.suffixes):
+        if cfg.suffixes and not suffixes.intersection(cfg.suffixes):
             continue
         theirs = [f for f in files if Path(f).name in cfg.rivals
                   and not (f == cfg.dest and f in recorded)]
@@ -422,7 +438,8 @@ def _read_text(path: Path) -> str:
 
 
 def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
-                lint: bool, files: list[str], rules: list[str]) -> list[Change]:
+                lint: bool, files: list[str], rules: list[str],
+                guides: tuple[str, ...] = CORE_GUIDES) -> list[Change]:
     """Plan every verbatim file copy, and removal of copies dexiotites no longer ships.
 
     Args:
@@ -433,13 +450,14 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
         lint: Whether to install standalone linter configs.
         files: The project's own files, from `project_files`.
         rules: Names of the rule files to install, from `instructions/rules/`.
+        guides: Names of the guides to install into `docs/`, from `instructions/`.
 
     Returns:
         One `Change` per shipped file (status `create`, `update`, `unchanged` or `conflict`),
         per obsolete file (`remove`, or `note` if it was edited), plus lint notes.
     """
     recorded: dict = manifest.get("files", {})
-    shipped: dict[str, Path] = {"docs/COMMENTING.md": source / "instructions" / "COMMENTING.md"}
+    shipped: dict[str, Path] = {f"docs/{guide}": source / "instructions" / guide for guide in guides}
     for rule in rules:
         shipped[f".agents/rules/{rule}"] = source / "instructions" / "rules" / rule
     for skill in skills:
@@ -514,7 +532,8 @@ def shipped_bodies(source: Path) -> set[str]:
     return bodies
 
 
-def agents_md_text(source: Path, old: str, where: str = "AGENTS.md") -> tuple[str, str, bool]:
+def agents_md_text(source: Path, old: str, where: str = "AGENTS.md",
+                   sections: tuple[Path, ...] = (CORE_SECTION,)) -> tuple[str, str, bool]:
     """Return the text of an AGENTS.md with the marked rules block in place and up to date.
 
     Three starting states are handled:
@@ -524,11 +543,14 @@ def agents_md_text(source: Path, old: str, where: str = "AGENTS.md") -> tuple[st
     - Neither: the block is appended.
 
     The project's own heading line is kept, so numbering such as "## 6. Code Comments" survives.
+    The block holds the commenting section first, then each of `sections` in order, with a
+    blank line between them.
 
     Args:
         source: Root of the dexiotites checkout.
         old: Current text of the file; empty if it does not exist.
         where: Name of the file, for error messages.
+        sections: Source-relative paths of the sections that follow the commenting section.
 
     Returns:
         The new text, a note describing what was done (may be empty), and whether replacing
@@ -565,7 +587,10 @@ def agents_md_text(source: Path, old: str, where: str = "AGENTS.md") -> tuple[st
             start = stop = len(lines)
             inner = []
     heading = inner[0] if inner and HEADING_RE.match(inner[0]) else template[0]
-    block = [BEGIN, heading, *template[1:], END]
+    block = [BEGIN, heading, *template[1:]]
+    for section in sections:
+        block += ["", *(source / section).read_text(encoding="utf-8").strip().splitlines()]
+    block.append(END)
 
     before, after = lines[:start], lines[stop:]
     while before and not before[-1].strip():
@@ -576,20 +601,26 @@ def agents_md_text(source: Path, old: str, where: str = "AGENTS.md") -> tuple[st
     return "\n".join(parts) + "\n", detail, conflict
 
 
-def plan_agents_md(source: Path, project: Path) -> Change:
+def plan_agents_md(source: Path, project: Path,
+                   sections: tuple[Path, ...] = (CORE_SECTION,)) -> Change:
     """Plan the marked rules block in the project's AGENTS.md; see `agents_md_text`.
+
+    Args:
+        source: Root of the dexiotites checkout.
+        project: Root of the target project.
+        sections: Source-relative paths of the sections that follow the commenting section.
 
     Raises:
         InstallError: if the working copy's markers are malformed.
     """
     path = project / "AGENTS.md"
     old = path.read_text(encoding="utf-8") if path.exists() else ""
-    new, detail, conflict = agents_md_text(source, old, str(path))
+    new, detail, conflict = agents_md_text(source, old, str(path), sections)
     status = "unchanged" if new == old else "conflict" if conflict else "update" if old else "create"
     change = Change("AGENTS.md", status, detail if new != old else "", content=new.encode("utf-8"))
 
     def committed_edit(head: str) -> str | None:
-        text, _, head_conflict = agents_md_text(source, head)
+        text, _, head_conflict = agents_md_text(source, head, sections=sections)
         return None if head_conflict else text
 
     return _set_staged(project, change, committed_edit)
@@ -785,7 +816,7 @@ def plan_project_file(project: Path) -> list[Change]:
 
 def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | None,
          force: bool = False, with_jim: bool = False,
-         no_skills: list[str] | None = None) -> tuple[list[Change], dict]:
+         no_skills: list[str] | None = None, with_agentic: bool = False) -> tuple[list[Change], dict]:
     """Compute every change needed to bring one project up to date with the source.
 
     Args:
@@ -798,6 +829,8 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
         with_jim: Also install the maintainer's personal default instructions and personal
             skills. Once set, the manifest remembers it.
         no_skills: Skills to leave out from now on, from `--no-skill`, or None.
+        with_agentic: Also install the two guides for agent-run projects and their
+            `AGENTS.md` section. Once set, the manifest remembers it.
 
     Returns:
         The planned changes, and the manifest to write if any managed content changes.
@@ -811,14 +844,17 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     manifest = load_manifest(project)
     lint = manifest.get("lint", True) if lint is None else lint
     with_jim = with_jim or bool(manifest.get("with_jim"))
+    with_agentic = with_agentic or bool(manifest.get("with_agentic"))
+    guides = (*CORE_GUIDES, *(AGENTIC_GUIDES if with_agentic else ()))
+    sections = (CORE_SECTION, *((AGENTIC_SECTION,) if with_agentic else ()))
     skills, excluded = choose_skills(source, manifest, skills or [], no_skills or [], with_jim)
     rules = [PROJECT_RULE, *([JIM_RULE] if with_jim else [])]
     imports = ["AGENTS.md", PROJECT_FILE, *([f".agents/rules/{JIM_RULE}"] if with_jim else [])]
 
     files = project_files(project)
-    changes = plan_copies(source, project, manifest, skills, lint, files, rules)
+    changes = plan_copies(source, project, manifest, skills, lint, files, rules, guides)
     changes.extend(plan_project_file(project))
-    changes.append(plan_agents_md(source, project))
+    changes.append(plan_agents_md(source, project, sections))
     for harness in HARNESSES:
         changes.extend(plan_rules_file(project, harness, imports))
         changes.extend(plan_skill_links(project, skills, harness))
@@ -837,9 +873,11 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
         **({"skills_excluded": excluded} if excluded else {}),
         "lint": lint,
         **({"with_jim": True} if with_jim else {}),
+        **({"with_agentic": True} if with_agentic else {}),
         "files": dict(sorted(hashes.items())),
     }
-    old_view = {k: manifest.get(k) for k in ("skills", "skills_excluded", "lint", "files", "with_jim")}
+    old_view = {k: manifest.get(k) for k in ("skills", "skills_excluded", "lint", "files", "with_jim",
+                                             "with_agentic")}
     content_changed = any(c.status in ("create", "update", "remove") for c in changes)
     if content_changed or old_view != {k: new_manifest.get(k) for k in old_view}:
         data = (json.dumps(new_manifest, indent=2) + "\n").encode("utf-8")
@@ -981,7 +1019,7 @@ def run(source: Path, project: Path, args: argparse.Namespace) -> int:
         print("  warning: not the root of a git repository; annotate-code's checker needs git")
     lint = False if args.no_lint else (True if args.lint else None)
     changes, manifest = plan(source, project, args.skill, lint, args.force, args.with_jim,
-                             args.no_skill)
+                             args.no_skill, args.with_agentic)
 
     conflicts = [c for c in changes if c.status == "conflict"]
     pending = [c for c in changes if c.status in ("create", "update", "remove")]
@@ -1062,11 +1100,16 @@ def main(argv: list[str] | None = None) -> int:
                     help="also install the maintainer's personal default instructions for "
                          "agents (terms of art, plan first, prompt coaching) and his personal "
                          "skills; remembered")
+    ap.add_argument("--with-agentic", action="store_true",
+                    help="also install the guides for projects that agents build from written "
+                         "specs, or that build agent tooling (AGENTIC-ENGINEERING.md, "
+                         "AGENT-HARNESSES.md), and their AGENTS.md section; remembered")
     ap.add_argument("--dont-add", action="store_true",
                     help="install or update the files but do not `git add` or commit them")
     ap.add_argument("--no-lint", action="store_true",
-                    help="no doc-linter configs (removes ones this script installed); remembered")
-    ap.add_argument("--lint", action="store_true", help="turn doc-linter configs back on")
+                    help="no doc-linter configs and no gate scripts (removes ones this script "
+                         "installed); remembered")
+    ap.add_argument("--lint", action="store_true", help="turn doc-linter configs and gate scripts back on")
     args = ap.parse_args(argv)
 
     worst = 0

@@ -29,6 +29,12 @@ This repository holds reusable instructions (`instructions/`) and agent skills (
 4. **`skills/.sync-base.json` is written only by `sync_classify.py --record`.** It records the
    account version each repo copy was last synced from; never edit it by hand.
 
+## Engineering Practice (Checks Decide)
+Full guide: **`instructions/SOFTWARE-ENGINEERING.md`**. It applies to work in this repo too. Core rules:
+- **Checks decide:** the test gate above runs after your last edit; report its result. Never weaken a test to get a pass.
+- **Stay inside the task:** change and format only the files the task needs.
+- **Portable files:** no home-directory paths, hostnames or secrets in tracked files. Gate: `python3 instructions/lint/check_portable_paths.py .` (the test suite runs it).
+
 ## Code Comments (Purpose-First Documentation)
 Full standard with examples: **`instructions/COMMENTING.md`**. Read it before writing or editing Python/script code in this repo. Core rules:
 - **Reader:** an experienced engineer who should not have to read function bodies to understand purpose. No explanations of language features; no analogies to other languages.

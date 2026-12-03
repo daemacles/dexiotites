@@ -238,18 +238,21 @@ class TestRepoHygiene(unittest.TestCase):
             for ext in supported:
                 self.assertIn(f"`{ext}`", text, f"{name} does not list supported extension {ext}")
 
+    # Files in instructions/lint/ that enforce a guide other than COMMENTING.md.
+    LINT_FILE_GUIDES = {"check_portable_paths.py": "SOFTWARE-ENGINEERING.md"}
+
     def test_lint_configs_are_documented_and_tested(self) -> None:
-        """Each file in instructions/lint/ is referenced by the README, the guide, and the lint tests."""
+        """Each file in instructions/lint/ is referenced by the README, its guide, and the lint tests.
+
+        A file's guide is COMMENTING.md unless `LINT_FILE_GUIDES` names another.
+        """
         configs = sorted(p.name for p in LINT_DIR.iterdir() if p.is_file())
         self.assertGreater(len(configs), 0)
-        texts = {
-            "README.md": (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
-            "instructions/COMMENTING.md": (REPO_ROOT / "instructions" / "COMMENTING.md").read_text(encoding="utf-8"),
-            "tests/test_lint_configs.py": (REPO_ROOT / "tests" / "test_lint_configs.py").read_text(encoding="utf-8"),
-        }
         for cfg in configs:
-            for name, text in texts.items():
-                self.assertIn(cfg, text, f"{name} does not mention instructions/lint/{cfg}")
+            guide = self.LINT_FILE_GUIDES.get(cfg, "COMMENTING.md")
+            for rel in ("README.md", f"instructions/{guide}", "tests/test_lint_configs.py"):
+                text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+                self.assertIn(cfg, text, f"{rel} does not mention instructions/lint/{cfg}")
 
     def test_toml_files_parse(self) -> None:
         """The shipped TOML configs parse. Skipped where Python has no TOML parser."""
@@ -297,6 +300,90 @@ class TestRepoHygiene(unittest.TestCase):
             for number in map(int, cite.findall(text)):
                 self.assertIn(number, self.GUIDE_SECTIONS,
                               f"{rel} cites COMMENTING.md section {number}; add it to GUIDE_SECTIONS")
+
+    # The engineering guides: file, the section template that cites it, and a word that each
+    # numbered section's title must keep. The templates are installed into every project's
+    # AGENTS.md, so a renumbered guide would leave stale citations there.
+    ENGINEERING_GUIDES = {
+        "SOFTWARE-ENGINEERING.md": {1: "Who this is for", 2: "Checks decide", 3: "Fix the cause",
+                                    4: "Stay inside", 5: "truth in files", 6: "portable",
+                                    7: "defect escapes", 8: "Human acceptance", 9: "Enforcement",
+                                    10: "numbers"},
+        "AGENTIC-ENGINEERING.md": {1: "Premises", 2: "Specifications", 3: "Architecture",
+                                   4: "Verification", 5: "Defect Escape", 6: "Prohibited", 7: "Numbers"},
+        "AGENT-HARNESSES.md": {1: "Audit the Harness", 2: "Ergonomics", 3: "Telemetry",
+                               4: "Standing-Rule", 5: "Benchmarking", 6: "Numbers"},
+    }
+    ENGINEERING_CITERS = ("AGENTS-engineering-section.md", "AGENTS-agentic-section.md",
+                          "SOFTWARE-ENGINEERING.md", "AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md",
+                          "lint/check_portable_paths.py")
+
+    def test_engineering_guide_sections_keep_their_meaning(self) -> None:
+        """Every section an engineering text cites by number exists, under the same subject.
+
+        A citation is `§N`, `§N.M` or `section N`. Inside a guide, it belongs to the guide named
+        earlier on the same line, or to the guide itself. In any other file, it belongs to the
+        guide named most recently before it.
+        """
+        instructions = REPO_ROOT / "instructions"
+        headings = {}
+        for guide, expected in self.ENGINEERING_GUIDES.items():
+            text = (instructions / guide).read_text(encoding="utf-8")
+            titles = {int(n): t for n, t in re.findall(r"^## (\d+)\. (.+)$", text, re.MULTILINE)}
+            self.assertEqual(sorted(titles), sorted(expected), f"{guide}: numbered sections changed")
+            for number, word in expected.items():
+                self.assertIn(word.lower(), titles[number].lower(),
+                              f"{guide} section {number} is now '{titles[number]}', but it is cited "
+                              f"as the one about '{word}'. Add new sections at the end.")
+            headings[guide] = set(map(str, titles)) | set(re.findall(r"^### (\d+\.\d+) ", text, re.MULTILINE))
+        token = re.compile(r"(" + "|".join(map(re.escape, headings)) + r")|§(\d+(?:\.\d+)?)|[Ss]ection (\d+)\b")
+        for rel in self.ENGINEERING_CITERS:
+            current = None
+            cited = 0
+            for line in (instructions / rel).read_text(encoding="utf-8").splitlines():
+                if rel in headings:
+                    current = rel
+                for guide, para, word in token.findall(line):
+                    if guide:
+                        current = guide
+                        continue
+                    self.assertIsNotNone(current, f"{rel} cites a section before naming a guide")
+                    self.assertIn(para or word, headings[current],
+                                  f"{rel} cites {current} §{para or word}: {line.strip()[:80]}")
+                    cited += 1
+            if rel.startswith("AGENTS-"):
+                self.assertGreaterEqual(cited, 7, f"{rel} should cite a guide section for each rule")
+
+    def test_engineering_gate_command_agrees_everywhere(self) -> None:
+        """The gate command of SOFTWARE-ENGINEERING.md section 9 is the one every other text gives."""
+        instructions = REPO_ROOT / "instructions"
+        guide = (instructions / "SOFTWARE-ENGINEERING.md").read_text(encoding="utf-8")
+        section = guide.split("\n## 9.", 1)[1].split("\n## ", 1)[0]
+        commands = re.findall(r"\| `(python3 [^`]+)` \|", section)
+        self.assertEqual(len(commands), 1, "section 9 should give exactly one gate command")
+        for rel in ("README.md", "AGENTS.md", "instructions/AGENTS-engineering-section.md",
+                    "instructions/lint/check_portable_paths.py"):
+            text = (REPO_ROOT / rel).read_text(encoding="utf-8").replace("check_portable_paths.py [DIR]",
+                                                                         "check_portable_paths.py .")
+            if rel == "AGENTS.md":      # this repo runs its own copy, which is not under scripts/
+                text = text.replace("instructions/lint/", "scripts/")
+            self.assertIn(commands[0], text, f"{rel} gives a different engineering gate")
+
+    def test_repo_passes_its_own_engineering_gate(self) -> None:
+        """This repo's tracked files meet the portable-paths gate it ships to projects."""
+        res = subprocess.run([sys.executable, str(LINT_DIR / "check_portable_paths.py"), "."],
+                             cwd=REPO_ROOT, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_installed_guides_do_not_point_into_this_repo(self) -> None:
+        """A guide or section installed into projects names files by their installed path."""
+        for rel in ("SOFTWARE-ENGINEERING.md", "AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md",
+                    "AGENTS-engineering-section.md", "AGENTS-agentic-section.md"):
+            text = (REPO_ROOT / "instructions" / rel).read_text(encoding="utf-8")
+            self.assertNotIn("instructions/", text, f"{rel} names a path that exists only in dexiotites")
+            for doc in re.findall(r"`docs/([A-Z-]+\.md)`", text):
+                self.assertTrue(doc == "RETROSPECTIVE.md" or (REPO_ROOT / "instructions" / doc).is_file(),
+                                f"{rel} names docs/{doc}, which the installer does not ship")
 
     def test_finish_gate_commands_agree_everywhere(self) -> None:
         """The gate commands in COMMENTING.md section 8 are the ones the README and configs give."""

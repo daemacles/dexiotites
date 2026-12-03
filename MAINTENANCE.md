@@ -3,7 +3,7 @@
 This checklist guards against semantic and cross-agent regressions that lower-tier models
 commonly miss. Mechanical invariants (embedded-file byte parity, `#!` executable bits, valid
 `SKILL.md` frontmatter, `README.md` skill-table coverage and external-requirements column,
-guide section numbers, finish-gate commands, file paths and links named in the docs, trailing
+guide section numbers and the citations of them, finish-gate commands, file paths and links named in the docs, trailing
 newlines, and clean skill folders with no `__pycache__`) are enforced automatically by
 `tests/test_repo_hygiene.py`. `tests/mutation_audit.py` checks the tests themselves: it plants
 one fault at a time and reports any that the suite fails to catch.
@@ -60,6 +60,24 @@ one fault at a time and reports any that the suite fails to catch.
   effects, errors, calling contract), state *"omit when pure, infallible, and unrestricted"* so
   literal models do not emit `"Side effects: none"` noise, and specify behavior for `override` /
   trait implementations and unit test files.
+
+- **Three engineering guides, one owner per rule:** `SOFTWARE-ENGINEERING.md` is installed in
+  every project, so it may hold only rules that any project can follow with no special
+  infrastructure. A rule that needs requirements files, held-out tests, judges or a harness
+  goes in `AGENTIC-ENGINEERING.md` or `AGENT-HARNESSES.md`, which cite the universal guide
+  instead of repeating it.
+- **Section ↔ guide cross-check:** each rule in `AGENTS-engineering-section.md` and
+  `AGENTS-agentic-section.md` must be followable without opening the guide, and must cite the
+  guide section it summarizes. Keep each section to about eight rules: they are loaded in every
+  session, and `AGENT-HARNESSES.md` §4.1 explains what a long rule list costs.
+- **Labels already taken:** "Tier 1" means the doc-linter gate of `COMMENTING.md` §8. The
+  engineering guides name their verification methods and triage passes instead of numbering
+  them as tiers.
+- **Numbers need a source:** a threshold in a guide either cites its source or is listed in
+  that guide's "Where the numbers come from" section as a project-derived default.
+- **Installed text must pass the installed gate:** the guides and scripts land in projects as
+  tracked files. Write example paths with placeholders (`/home/<name>/…`), or
+  `check_portable_paths.py` will fail on dexiotites' own text.
 
 ## 3. Editing the installer (`install.py`) or what it installs
 

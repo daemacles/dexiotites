@@ -9,6 +9,9 @@ project to pass and the bad one to fail. A test is skipped when its tool isn't i
     Python  ruff
     Lua     lua-language-server
 
+The engineering guide has a gate of its own, `check_portable_paths.py`, whose command is read
+from SOFTWARE-ENGINEERING.md section 9 and needs only Python.
+
 The Lua gate has a second command, `check_lua_docs.py`, which needs only Python and so always
 runs. Its test also pins down why it exists: it must report the functions the language server
 passes.
@@ -51,6 +54,15 @@ def gate_commands(language: str) -> list[str]:
         if len(cells) >= 4 and cells[1].strip() == language:
             return re.findall(r"`([^`]+)`", cells[3])
     raise AssertionError(f"COMMENTING.md section 8 has no gate row for {language}")
+
+
+def engineering_gate() -> str:
+    """Return the finish-gate command SOFTWARE-ENGINEERING.md section 9 gives."""
+    guide = (REPO_ROOT / "instructions" / "SOFTWARE-ENGINEERING.md").read_text(encoding="utf-8")
+    section = guide.split("\n## 9.", 1)[1].split("\n## ", 1)[0]
+    commands = re.findall(r"\| `(python3 [^`]+)` \|", section)
+    assert len(commands) == 1, f"expected one gate command in section 9, found {commands}"
+    return commands[0]
 
 
 def _detekt_cmd() -> list[str] | None:
@@ -130,6 +142,19 @@ class TestDocLinterConfigs(unittest.TestCase):
                 (gate, _checker) = gate_commands("Lua")
                 res = _run(f"{gate} --logpath={Path(tmp) / 'log'}", proj)
                 self.assertEqual(res.returncode == 0, should_pass, f"{case}:\n{res.stdout}{res.stderr}")
+
+    def test_portable_paths_gate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for case, text, should_pass in (("good", 'DATA = "~/data"  # or /home/<name>/data\n', True),
+                                            ("bad", 'DATA = "/home/dana/data"\n', False)):
+                proj = Path(tmp) / case
+                (proj / "scripts").mkdir(parents=True)
+                shutil.copy(LINT / "check_portable_paths.py", proj / "scripts" / "check_portable_paths.py")
+                (proj / "settings.py").write_text(text)
+                res = _run(engineering_gate(), proj)
+                self.assertEqual(res.returncode == 0, should_pass, f"{case}:\n{res.stdout}{res.stderr}")
+                if not should_pass:
+                    self.assertIn("settings.py:1: home-directory path `/home/dana`", res.stdout)
 
     def test_lua_checker(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

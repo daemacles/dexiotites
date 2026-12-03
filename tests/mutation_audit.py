@@ -32,13 +32,15 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 # Fast modules first: the audit stops at the first module that fails.
 MODULES = ["test_repo_hygiene", "test_sync_classify", "test_comment_diff_check", "test_comment_load",
-           "test_check_lua_docs", "test_install", "test_lint_configs"]
+           "test_check_lua_docs", "test_check_portable_paths", "test_install", "test_lint_configs"]
 
 INSTALL = "install.py"
 GUIDE = "instructions/COMMENTING.md"
 SECTION = "instructions/AGENTS-commenting-section.md"
 CHECKER = "skills/annotate-code/scripts/comment_diff_check.py"
 LUA_DOCS = "instructions/lint/check_lua_docs.py"
+PATHS = "instructions/lint/check_portable_paths.py"
+ENG_GUIDE = "instructions/SOFTWARE-ENGINEERING.md"
 
 # (id, description, file, text to find exactly once, replacement). A replacement of None
 # deletes the file; `needs` names a CLI tool without which the mutation is skipped.
@@ -85,7 +87,7 @@ MUTATIONS: list[dict] = [
     dict(id="install-into-self", why="installer run against the dexiotites repo itself",
          file=INSTALL, old="    if project.resolve() == source.resolve():", new="    if False:"),
     dict(id="guide-installed-elsewhere", why="guide installed where the instructions do not point",
-         file=INSTALL, old='{"docs/COMMENTING.md": source', new='{"doc/COMMENTING.md": source'),
+         file=INSTALL, old='{f"docs/{guide}": source', new='{f"doc/{guide}": source'),
     dict(id="forget-excluded-skills", why="a bare rerun reinstalls a skill left out with --no-skill",
          file=INSTALL, old='set(manifest.get("skills_excluded", []))', new="set()"),
     dict(id="personal-skills-for-everyone", why="the maintainer's personal skills installed without --with-jim",
@@ -129,6 +131,44 @@ MUTATIONS: list[dict] = [
     dict(id="lua-checker-needs-no-luarc", why="a project with its own .luarc.json gets no Lua checker",
          file=INSTALL, old='LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py")',
          new='LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py", rivals=(".luarc.json",))'),
+    # ---- the engineering guides -------------------------------------------------------
+    dict(id="engineering-section-not-installed", why="the engineering rules never reach a project's AGENTS.md",
+         file=INSTALL, old="        block += [\"\", *(source / section).read_text", new="        [\"\", *(source / section).read_text"),
+    dict(id="agentic-guides-for-everyone", why="the opt-in guides are installed without --with-agentic",
+         file=INSTALL, old="guides = (*CORE_GUIDES, *(AGENTIC_GUIDES if with_agentic else ()))",
+         new="guides = (*CORE_GUIDES, *AGENTIC_GUIDES)"),
+    dict(id="agentic-section-without-guides", why="--with-agentic adds the section but not the guides it names",
+         file=INSTALL, old="guides = (*CORE_GUIDES, *(AGENTIC_GUIDES if with_agentic else ()))", new="guides = CORE_GUIDES"),
+    dict(id="forget-with-agentic", why="a bare rerun drops the opt-in guides",
+         file=INSTALL, old='with_agentic = with_agentic or bool(manifest.get("with_agentic"))', new="with_agentic = bool(with_agentic)"),
+    dict(id="gate-script-only-with-a-language", why="the engineering gate script is not installed in every project",
+         file=INSTALL, old='LintConfig("Every project", (), "check_portable_paths.py"', new='LintConfig("Every project", (".py",), "check_portable_paths.py"'),
+    dict(id="gate-script-installed-elsewhere", why="the engineering gate script is installed where the guide's command does not look",
+         file=INSTALL, old='"check_portable_paths.py", "scripts/check_portable_paths.py")', new='"check_portable_paths.py", "tools/check_portable_paths.py")'),
+    dict(id="engineering-gate-renamed-in-guide", why="the guide's gate command differs from the one in the AGENTS.md section",
+         file=ENG_GUIDE, old="| `python3 scripts/check_portable_paths.py .` |", new="| `python3 scripts/check_portable_paths.py --all .` |"),
+    dict(id="engineering-section-cites-missing-section", why="the AGENTS.md section cites a guide section that does not exist",
+         file="instructions/AGENTS-engineering-section.md", old="(§7)", new="(§17)"),
+    dict(id="engineering-guide-renumbered", why="a section of the universal guide moves while installed sections still cite its number",
+         file=ENG_GUIDE, old="## 7. When a defect escapes", new="## 7. Human acceptance, early"),
+    dict(id="agentic-section-cites-missing-section", why="the opt-in section cites a subsection that does not exist",
+         file="instructions/AGENTS-agentic-section.md", old="(§2.3)", new="(§2.9)"),
+    dict(id="guide-fails-its-own-gate", why="a guide's example path would fail the gate in every project that installs it",
+         file=ENG_GUIDE, old="`/home/<name>/data`", new="`/home/dana/data`"),
+    dict(id="guide-points-into-dexiotites", why="an installed guide names a path that exists only in this repo",
+         file=ENG_GUIDE, old="`docs/AGENT-HARNESSES.md`: agent tool design", new="`instructions/AGENT-HARNESSES.md`: agent tool design"),
+    dict(id="paths-checker-misses-macos", why="the gate passes a macOS home-directory path",
+         file=PATHS, old="(/home/|/Users/|", new="(/home/|"),
+    dict(id="paths-checker-flags-placeholders", why="the gate reports placeholder paths, which no edit can clear",
+         file=PATHS, old="if match.group(2).lower() not in _PLACEHOLDERS:", new="if True:"),
+    dict(id="paths-checker-flags-urls", why="the gate reports /home/ inside a web address",
+         file=PATHS, old=r"(?<![\w.}\\-])(/home/", new="(/home/"),
+    dict(id="paths-checker-no-allow-mark", why="the allow mark stops working, so a correct path cannot be accepted",
+         file=PATHS, old="        if ALLOW_MARK in line:\n            continue\n", new=""),
+    dict(id="paths-checker-no-ignore-file", why="the ignore file stops working",
+         file=PATHS, old="    skip = ignore_patterns(root)\n", new="    skip = []\n"),
+    dict(id="paths-checker-reads-ignored-files", why="the gate reads files git ignores, such as build output",
+         file=PATHS, old='"ls-files", "--cached", "--others", "--exclude-standard"]', new='"ls-files", "--cached", "--others"]'),
     # ---- the Lua doc checker ----------------------------------------------------------
     dict(id="lua-checker-misses-locals", why="Lua checker passes local functions, the gap it exists to close",
          file=LUA_DOCS, old=r'r"^[ \t]*(?:local[ \t]+)?function[ \t]+(', new=r'r"^[ \t]*function[ \t]+('),

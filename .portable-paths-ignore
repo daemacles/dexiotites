@@ -1,0 +1,3 @@
+# Files the portable-paths gate leaves out. The tests hold home-directory paths on purpose,
+# as inputs that the checker must report.
+tests/

@@ -231,6 +231,121 @@ class TestFreshInstall(InstallTestCase):
         self.assertFalse((proj / "docs").exists())
 
 
+class TestEngineeringGuides(InstallTestCase):
+    """The engineering guides: one for every project, two more with `--with-agentic`."""
+
+    GATE = "python3 scripts/check_portable_paths.py ."
+    OPT_IN = ("docs/AGENTIC-ENGINEERING.md", "docs/AGENT-HARNESSES.md")
+
+    def block(self, proj: Path) -> str:
+        """Return the text between the dexiotites markers in the project's AGENTS.md."""
+        text = (proj / "AGENTS.md").read_text()
+        return text.split("<!-- dexiotites:begin", 1)[1].split("<!-- dexiotites:end -->", 1)[0]
+
+    def test_universal_guide_section_and_gate_in_every_project(self) -> None:
+        proj = self.project()
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual((proj / "docs/SOFTWARE-ENGINEERING.md").read_bytes(),
+                         (self.source / "instructions/SOFTWARE-ENGINEERING.md").read_bytes())
+        for rel in self.OPT_IN:
+            self.assertFalse((proj / rel).exists(), f"{rel} needs --with-agentic")
+        block = self.block(proj)
+        self.assertLess(block.index("## Code Comments"), block.index("## Engineering Practice"))
+        self.assertNotIn("## Agent-Run Engineering", block)
+        self.assertIn(f"`{self.GATE}`", block)
+        # Every file a section names is installed, and the installed project passes the gate.
+        for doc in set(re.findall(r"`(docs/[A-Z-]+\.md)`", block)):
+            self.assertTrue((proj / doc).is_file(), f"AGENTS.md names {doc}, which is not installed")
+        gate = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        committed = git(proj, "show", "--name-only", "--format=", "HEAD").split()
+        for rel in ("docs/SOFTWARE-ENGINEERING.md", "scripts/check_portable_paths.py", "AGENTS.md"):
+            self.assertIn(rel, committed)
+
+    def test_gate_reports_a_home_directory_path_in_the_project(self) -> None:
+        proj = self.project(files={"lib.rs": "//! Crate.\n", "run.sh": "cd /home/dana/work\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        gate = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
+        self.assertEqual(gate.returncode, 1, gate.stdout + gate.stderr)
+        self.assertIn("run.sh:1: home-directory path `/home/dana`", gate.stdout)
+
+    def test_with_agentic_adds_both_guides_and_is_remembered(self) -> None:
+        proj = self.project()
+        self.assertEqual(self.install(proj).returncode, 0)
+        res = self.install(proj, "--with-agentic")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        for rel in self.OPT_IN:
+            self.assertEqual((proj / rel).read_bytes(),
+                             (self.source / "instructions" / Path(rel).name).read_bytes())
+        block = self.block(proj)
+        self.assertLess(block.index("## Engineering Practice"), block.index("## Agent-Run Engineering"))
+        for doc in set(re.findall(r"`(docs/[A-Z-]+\.md)`", block)):
+            self.assertTrue((proj / doc).is_file(), f"AGENTS.md names {doc}, which is not installed")
+        self.assertTrue(json.loads((proj / ".dexiotites.json").read_text())["with_agentic"])
+        gate = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        before = snapshot(proj)
+        self.assertEqual(self.install(proj).returncode, 0)      # remembered without the flag
+        self.assertEqual(snapshot(proj), before)
+        self.assertEqual(self.install(proj, "--check").returncode, 0)
+
+    def test_install_from_before_the_guides_gains_them_on_update(self) -> None:
+        proj = self.project()
+        self.assertEqual(self.install(proj).returncode, 0)
+        # Put the project back to what an older installer left: the commenting section alone.
+        text = (proj / "AGENTS.md").read_text()
+        start = text.index("\n## Engineering Practice")
+        (proj / "AGENTS.md").write_text(text[:start].rstrip("\n") + "\n<!-- dexiotites:end -->\n")
+        (proj / "docs/SOFTWARE-ENGINEERING.md").unlink()
+        (proj / "scripts/check_portable_paths.py").unlink()
+        manifest = json.loads((proj / ".dexiotites.json").read_text())
+        for rel in ("docs/SOFTWARE-ENGINEERING.md", "scripts/check_portable_paths.py"):
+            del manifest["files"][rel]
+        (proj / ".dexiotites.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        git(proj, "add", "-A")
+        git(proj, "commit", "-qm", "an install from before the engineering guides")
+        self.assertEqual(self.install(proj, "--check").returncode, 1)
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("## Engineering Practice", self.block(proj))
+        self.assertTrue((proj / "docs/SOFTWARE-ENGINEERING.md").is_file())
+        self.assertTrue((proj / "scripts/check_portable_paths.py").is_file())
+
+    def test_projects_own_guide_of_the_same_name_is_a_conflict(self) -> None:
+        own = "# Our engineering notes\n"
+        proj = self.project(files={"lib.rs": "//! Crate.\n", "docs/SOFTWARE-ENGINEERING.md": own})
+        before = snapshot(proj)
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("docs/SOFTWARE-ENGINEERING.md", res.stdout)
+        self.assertEqual(snapshot(proj), before, "a conflict must mean nothing is written")
+        self.assertEqual(self.install(proj, "--force").returncode, 0)
+        self.assertNotEqual((proj / "docs/SOFTWARE-ENGINEERING.md").read_text(), own)
+
+    def test_no_lint_removes_the_gate_script_and_keeps_the_guide(self) -> None:
+        proj = self.project()
+        self.assertEqual(self.install(proj).returncode, 0)
+        self.assertEqual(self.install(proj, "--no-lint").returncode, 0)
+        self.assertFalse((proj / "scripts").exists())
+        self.assertTrue((proj / "docs/SOFTWARE-ENGINEERING.md").is_file())
+
+    def test_users_edits_outside_the_block_survive_a_section_update(self) -> None:
+        proj = self.project()
+        self.assertEqual(self.install(proj).returncode, 0)
+        path = proj / "AGENTS.md"
+        path.write_text("# Our project\n\n" + path.read_text() + "\n## Our own rules\n- Be kind.\n")
+        git(proj, "commit", "-qam", "our own text around the block")
+        self.edit_source("instructions/AGENTS-engineering-section.md", "- **Gate:**", "- **Finish gate:**")
+        self.commit_source("v2")
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        text = path.read_text()
+        self.assertTrue(text.startswith("# Our project\n"))
+        self.assertTrue(text.endswith("## Our own rules\n- Be kind.\n"))
+        self.assertIn("- **Finish gate:**", self.block(proj))
+
+
 class TestSkills(InstallTestCase):
     """Which skills a project gets: all of `skills/`, less personal ones and left-out ones."""
 
