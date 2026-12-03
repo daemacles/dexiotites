@@ -1,11 +1,19 @@
 {
   "annotate-code": {
-    "account_updated_at": "2026-11-17T09:32:08.760533Z",
-    "sha256": "a8af10d07ba614b4230234f599aebd550dfe5c6b0f3fb79df43a06b362de1e50"
+    "account_updated_at": "2026-11-17T10:16:53.055775Z",
+    "sha256": "90dee4bf2530a95ae0615be9dfb763d1db148a358703823cb4553604eb7f5160"
+  },
+  "distill-lessons": {
+    "account_updated_at": "2026-12-03T20:46:16.068967Z",
+    "sha256": "0520094f59a6f569d28ac022857dde748f377f82a34881d08583d56fe149f4fa"
   },
   "distill-spec": {
     "account_updated_at": "2026-11-15T10:18:21.999929Z",
     "sha256": "577a8b54d4b10ab9aa48a289de88b29dcbfe3409cd85398802d36c0eb461ff82"
+  },
+  "fix-escaped-defect": {
+    "account_updated_at": "2026-12-03T20:46:21.873315Z",
+    "sha256": "6af358d3e20a5fba8766730482e0c6ec2ad9552c3f6b5485ef5da2702e07280a"
   },
   "prompt-guide-update": {
     "account_updated_at": "2026-11-15T10:18:13.731642Z",
@@ -16,7 +24,11 @@
     "sha256": "083f0a11017446471a454c1fad3b49c094410ac29b00fabb30d9a5fc3026d324"
   },
   "sync-skills-repo": {
-    "account_updated_at": "2026-11-15T17:54:38.654645Z",
-    "sha256": "17d88d665ed21430b63ef1d79c711163eccd762c1f479d7c4f4a1aa4c7634ae7"
+    "account_updated_at": "2026-11-17T10:17:01.184108Z",
+    "sha256": "99e4d6ede36ec5e5fc36925b6f0a098f50b4bbe145c978d5ed4a9f06124fe596"
+  },
+  "write-retrospective": {
+    "account_updated_at": "2026-11-30T07:32:00.835457Z",
+    "sha256": "384d37617fca74c8d2062322d4896d4a175fd34d683a5a1c653f1499b2e3760f"
   }
 }
