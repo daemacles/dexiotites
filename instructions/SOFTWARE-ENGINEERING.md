@@ -69,6 +69,9 @@ information away.
 - Format only the files you changed. Never run a formatter over the whole project: it buries
   your change among unrelated lines and collides with other people's work.
 - When a task names the files you may write, treat every other file as read-only.
+- When two parts of the task pull against each other, say so before you choose. Name the
+  conflict and either ask, or state which part you followed and why. Settling it silently
+  hides a decision that belonged to the person who set the task.
 
 ## 5. Keep the truth in files
 
@@ -82,6 +85,15 @@ information away.
   instruction file, ask whether a capable engineer starting cold would choose differently
   without it. If not, the sentence is noise that hides the real constraints. Measured facts
   about the environment and hard limits always stay.
+- **A number keeps its source.** A threshold, limit or measurement written into a spec or an
+  instruction file says where it came from and under what conditions it was measured. A
+  number without them reads as a law, and nobody can tell when it has stopped being true.
+  State the principle as the rule, and give the number as a default.
+- **A general rule is tested on an unlike case.** Before you write a lesson from this project
+  as a rule for other projects, apply it to a project unlike this one: a different language,
+  a different size, none of this project's tooling. Removing this project's names from a rule
+  does not make it general. A rule that needs this project's machinery to follow is a local
+  rule, and is labelled as one.
 - **State outcomes, not mechanisms.** A spec says what must be observable from outside. It
   leaves the choice of modules, libraries and private names to the implementation, so that a
   refactoring never makes the spec false.

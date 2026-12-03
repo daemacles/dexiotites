@@ -62,19 +62,36 @@ one fault at a time and reports any that the suite fails to catch.
   trait implementations and unit test files.
 
 - **Three engineering guides, one owner per rule:** `SOFTWARE-ENGINEERING.md` is installed in
-  every project, so it may hold only rules that any project can follow with no special
-  infrastructure. A rule that needs requirements files, held-out tests, judges or a harness
-  goes in `AGENTIC-ENGINEERING.md` or `AGENT-HARNESSES.md`, which cite the universal guide
-  instead of repeating it.
+  every project, so it may hold only rules that need nothing beyond git, source files and the
+  project's existing test and lint commands. A rule that needs requirements files, held-out
+  tests, judges or a harness goes in `AGENTIC-ENGINEERING.md` or `AGENT-HARNESSES.md`, which
+  cite the universal guide instead of repeating it.
+- **Counter-anchor test for a universal rule:** before a rule enters `SOFTWARE-ENGINEERING.md`
+  or its `AGENTS.md` section, apply it to two projects unlike the one it came from: a mobile
+  app with no agent tooling, and a script of three files. An agent there must be able to
+  follow the rule as written. A rule that fails either case is opt-in.
+  *(A draft made "project-agnostic" inside one project kept that project's machinery as an
+  unstated precondition: only its names had been removed.)*
+- **Cold read before a guide drafted elsewhere ships:** text written in another project's
+  session is reviewed here, against `install.py` and this file, by a reader with none of that
+  session's history. Ask the reader to follow the `AGENTS.md` section alone in an ordinary
+  project and report every rule it could not act on.
 - **Section ↔ guide cross-check:** each rule in `AGENTS-engineering-section.md` and
   `AGENTS-agentic-section.md` must be followable without opening the guide, and must cite the
-  guide section it summarizes. Keep each section to about eight rules: they are loaded in every
-  session, and `AGENT-HARNESSES.md` §4.1 explains what a long rule list costs.
+  guide section it summarizes. A section selects; it does not compress. It holds the rules an
+  agent needs most often, eight at most, and says when to read the guide for the rest. It is
+  not a summary of every chapter. Sections are loaded in every session, and
+  `AGENT-HARNESSES.md` §4.1 explains what a long rule list costs. *(A test caps the count.)*
 - **Labels already taken:** "Tier 1" means the doc-linter gate of `COMMENTING.md` §8. The
   engineering guides name their verification methods and triage passes instead of numbering
   them as tiers.
 - **Numbers need a source:** a threshold in a guide either cites its source or is listed in
-  that guide's "Where the numbers come from" section as a project-derived default.
+  that guide's "Where the numbers come from" table as a project-derived default. The prose
+  names the limit; the table holds its value, so each number is stated once.
+- **The guides follow the Voice rules they ship:** `COMMENTING.md` §10 applies to guide prose
+  too. Say what a thing is before naming it, give a term of art after the plain words, keep
+  asides out of sentences, and turn a sentence that needs more than two code names into a
+  list.
 - **Installed text must pass the installed gate:** the guides and scripts land in projects as
   tracked files. Write example paths with placeholders (`/home/<name>/…`), or
   `check_portable_paths.py` will fail on dexiotites' own text.

@@ -354,6 +354,20 @@ class TestRepoHygiene(unittest.TestCase):
             if rel.startswith("AGENTS-"):
                 self.assertGreaterEqual(cited, 7, f"{rel} should cite a guide section for each rule")
 
+    def test_agents_sections_stay_short_and_say_when_to_read_the_guide(self) -> None:
+        """Each section installed into AGENTS.md has a read trigger and at most eight rules.
+
+        The sections are loaded in every session of every project. A long one costs adherence
+        to all of its rules, so a new rule has to displace an old one.
+        """
+        for path in sorted((REPO_ROOT / "instructions").glob("AGENTS-*-section.md")):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            self.assertTrue(lines[0].startswith("## "), f"{path.name} must start with an H2 heading")
+            self.assertRegex(lines[1], r"\bRead\b.*\bbefore\b", f"{path.name}: line 2 must say when to read the guide")
+            rules = [line for line in lines if line.startswith("- ")]
+            self.assertLessEqual(len(rules), 8, f"{path.name} has {len(rules)} rules; the limit is 8")
+            self.assertEqual(len(rules), len(lines) - 2, f"{path.name}: every line after line 2 is one rule")
+
     def test_engineering_gate_command_agrees_everywhere(self) -> None:
         """The gate command of SOFTWARE-ENGINEERING.md section 9 is the one every other text gives."""
         instructions = REPO_ROOT / "instructions"
