@@ -30,7 +30,8 @@ What it puts in a project. All of it is plain files, so a fresh clone needs noth
                                        ruff.toml (Python), .luarc.json and
                                        scripts/check_lua_docs.py (Lua),
                                        config/detekt/detekt-comments.yml (Kotlin)
-    scripts/check_portable_paths.py    the engineering guide's finish gate, in every project
+    scripts/check_portable_paths.py    the engineering guide's finish gate, in every project:
+    scripts/check_markdown_width.py    no home-directory paths, and Markdown wrapped at 80
     .dexiotites.json                   manifest: source commit, options, hash of each copied file
 
 It then commits those paths, and only those. The message is
@@ -152,9 +153,10 @@ LINT_CONFIGS = (
     # The checker for the functions lua-language-server passes. It has no rivals: a project
     # with its own `.luarc.json` still gets it.
     LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py"),
-    # The finish gate of the engineering guide. It is no doc linter, but it is installed,
-    # updated and switched off with `--no-lint` the same way, so it is an entry here.
+    # The finish gate of the engineering guide: two scripts. They are no doc linters, but they
+    # are installed, updated and switched off with `--no-lint` the same way.
     LintConfig("Every project", (), "check_portable_paths.py", "scripts/check_portable_paths.py"),
+    LintConfig("Every project", (), "check_markdown_width.py", "scripts/check_markdown_width.py"),
     LintConfig("Kotlin", (".kt",), "detekt-comments.yml", "config/detekt/detekt-comments.yml",
                manual_step="the detekt Gradle plugin block is a manual edit; see 'Kotlin build "
                            "file' in the dexiotites README"),

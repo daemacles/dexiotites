@@ -9,8 +9,9 @@ project to pass and the bad one to fail. A test is skipped when its tool isn't i
     Python  ruff
     Lua     lua-language-server
 
-The engineering guide has a gate of its own, `check_portable_paths.py`, whose command is read
-from SOFTWARE-ENGINEERING.md section 9 and needs only Python.
+The engineering guide has two gate scripts of its own, `check_portable_paths.py` and
+`check_markdown_width.py`. Their commands are read from SOFTWARE-ENGINEERING.md section 9 and
+need only Python.
 
 The Lua gate has a second command, `check_lua_docs.py`, which needs only Python and so always
 runs. Its test also pins down why it exists: it must report the functions the language server
@@ -56,13 +57,13 @@ def gate_commands(language: str) -> list[str]:
     raise AssertionError(f"COMMENTING.md section 8 has no gate row for {language}")
 
 
-def engineering_gate() -> str:
-    """Return the finish-gate command SOFTWARE-ENGINEERING.md section 9 gives."""
+def engineering_gates() -> dict[str, str]:
+    """Return the finish-gate commands of SOFTWARE-ENGINEERING.md section 9, by script name."""
     guide = (REPO_ROOT / "instructions" / "SOFTWARE-ENGINEERING.md").read_text(encoding="utf-8")
     section = guide.split("\n## 9.", 1)[1].split("\n## ", 1)[0]
-    commands = re.findall(r"\| `(python3 [^`]+)` \|", section)
-    assert len(commands) == 1, f"expected one gate command in section 9, found {commands}"
-    return commands[0]
+    commands = re.findall(r"\| `(python3 scripts/(\S+) [^`]*)` \|", section)
+    assert len(commands) == 2, f"expected two gate commands in section 9, found {commands}"
+    return {script: command for command, script in commands}
 
 
 def _detekt_cmd() -> list[str] | None:
@@ -151,10 +152,30 @@ class TestDocLinterConfigs(unittest.TestCase):
                 (proj / "scripts").mkdir(parents=True)
                 shutil.copy(LINT / "check_portable_paths.py", proj / "scripts" / "check_portable_paths.py")
                 (proj / "settings.py").write_text(text)
-                res = _run(engineering_gate(), proj)
+                res = _run(engineering_gates()["check_portable_paths.py"], proj)
                 self.assertEqual(res.returncode == 0, should_pass, f"{case}:\n{res.stdout}{res.stderr}")
                 if not should_pass:
                     self.assertIn("settings.py:1: home-directory path `/home/dana`", res.stdout)
+
+    def test_markdown_width_gate(self) -> None:
+        long_line = "This sentence is prose, and it runs on well past the eightieth column of the page.\n"
+        table = "| A cell | " + "a long cell " * 8 + "|\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            for case, text, should_pass in (("good", "# Notes\n\n" + table + "\nShort prose.\n", True),
+                                            ("bad", "# Notes\n\n" + long_line, False)):
+                proj = Path(tmp) / case
+                (proj / "scripts").mkdir(parents=True)
+                shutil.copy(LINT / "check_markdown_width.py", proj / "scripts" / "check_markdown_width.py")
+                (proj / "NOTES.md").write_text(text)
+                gate = engineering_gates()["check_markdown_width.py"]
+                res = _run(gate, proj)
+                self.assertEqual(res.returncode == 0, should_pass, f"{case}:\n{res.stdout}{res.stderr}")
+                if not should_pass:
+                    self.assertIn("NOTES.md:3: line is 82 columns; the limit is 80", res.stdout)
+                    # The fix mode named in the guide's section 11 clears the finding.
+                    fix = _run(gate.replace("check_markdown_width.py ", "check_markdown_width.py --fix "), proj)
+                    self.assertEqual(fix.returncode, 0, fix.stdout + fix.stderr)
+                    self.assertEqual(_run(gate, proj).returncode, 0)
 
     def test_lua_checker(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -241,6 +241,7 @@ class TestEngineeringGuides(InstallTestCase):
     """The engineering guides: one for every project, two more with `--with-agentic`."""
 
     GATE = "python3 scripts/check_portable_paths.py ."
+    MD_GATE = "python3 scripts/check_markdown_width.py ."
     OPT_IN = ("docs/AGENTIC-ENGINEERING.md", "docs/AGENT-HARNESSES.md")
 
     def block(self, proj: Path) -> str:
@@ -263,10 +264,13 @@ class TestEngineeringGuides(InstallTestCase):
         # Every file a section names is installed, and the installed project passes the gate.
         for doc in set(re.findall(r"`(docs/[A-Z-]+\.md)`", block)):
             self.assertTrue((proj / doc).is_file(), f"AGENTS.md names {doc}, which is not installed")
-        gate = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
-        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        for command in (self.GATE, self.MD_GATE):
+            self.assertIn(f"`{command}`", " ".join(block.split()))
+            gate = subprocess.run(command, cwd=proj, shell=True, capture_output=True, text=True)
+            self.assertEqual(gate.returncode, 0, f"{command}:\n{gate.stdout}{gate.stderr}")
         committed = git(proj, "show", "--name-only", "--format=", "HEAD").split()
-        for rel in ("docs/SOFTWARE-ENGINEERING.md", "scripts/check_portable_paths.py", "AGENTS.md"):
+        for rel in ("docs/SOFTWARE-ENGINEERING.md", "scripts/check_portable_paths.py",
+                    "scripts/check_markdown_width.py", "AGENTS.md"):
             self.assertIn(rel, committed)
 
     def test_gate_reports_a_home_directory_path_in_the_project(self) -> None:
@@ -289,8 +293,9 @@ class TestEngineeringGuides(InstallTestCase):
         for doc in set(re.findall(r"`(docs/[A-Z-]+\.md)`", block)):
             self.assertTrue((proj / doc).is_file(), f"AGENTS.md names {doc}, which is not installed")
         self.assertTrue(json.loads((proj / ".dexiotites.json").read_text())["with_agentic"])
-        gate = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
-        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        for command in (self.GATE, self.MD_GATE):
+            gate = subprocess.run(command, cwd=proj, shell=True, capture_output=True, text=True)
+            self.assertEqual(gate.returncode, 0, f"{command}:\n{gate.stdout}{gate.stderr}")
         before = snapshot(proj)
         self.assertEqual(self.install(proj).returncode, 0)      # remembered without the flag
         self.assertEqual(snapshot(proj), before)

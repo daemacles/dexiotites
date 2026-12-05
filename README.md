@@ -1,7 +1,8 @@
 # dexiotites
 
-Reusable artifacts from the *LLM learnings* project: instructions and portable skills to install
-into coding projects, plus mirrors of the personal Claude workflow skills built along the way.
+Reusable artifacts from the *LLM learnings* project: instructions and portable
+skills to install into coding projects, plus mirrors of the personal Claude
+workflow skills built along the way.
 
 | Path | Contents |
 |---|---|
@@ -18,37 +19,45 @@ into coding projects, plus mirrors of the personal Claude workflow skills built 
 | `tests/` | Unit and repository-hygiene tests (run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v`). |
 | `docs/` | Reserved for specs and design notes. |
 
-Adding a language or an agent harness: see [Extending to a new language or harness](#extending-to-a-new-language-or-harness).
-Released under the [MIT License](LICENSE).
+Adding a language or an agent harness: see [Extending to a new language or
+harness](#extending-to-a-new-language-or-harness). Released under the [MIT
+License](LICENSE).
 
 **Prompting guide:** the living guide to working with LLMs is a Google Doc,
-[Prompting Guide: Working with Claude](https://docs.google.com/document/d/1RlEDKMVg3FysnslHnX-OeYwoRcQ_tGh_FbuuCB_UjD8/edit)
-(also holds the paste-ready `<prompt_coaching>` standing instructions tab; snapshot a copy into
-`instructions/` if you want local offline agents to read it directly). The `prompt-lint` and
-`prompt-guide-update` skills read and update it.
+[Prompting Guide: Working with
+Claude](https://docs.google.com/document/d/1RlEDKMVg3FysnslHnX-OeYwoRcQ_tGh_FbuuCB_UjD8/edit)
+(also holds the paste-ready `<prompt_coaching>` standing instructions tab;
+snapshot a copy into `instructions/` if you want local offline agents to read it
+directly). The `prompt-lint` and `prompt-guide-update` skills read and update
+it.
 
 ---
 
 ## Commenting standard
 
 The standard has four parts, from most to least judgment:
-1. `COMMENTING.md`: the full rules and examples, installed as `docs/COMMENTING.md`.
-2. A short section in `AGENTS.md`: always loaded, so new code gets commented as it is written.
-3. The `annotate-code` skill: retrofits comments into existing code, changing comments only.
-4. A doc linter (Tier 1): mechanically checks that public declarations are documented and
-   that documented parameters match the code. Supported languages: Kotlin, Rust, Python, Lua.
+1. `COMMENTING.md`: the full rules and examples, installed as
+   `docs/COMMENTING.md`.
+2. A short section in `AGENTS.md`: always loaded, so new code gets commented as
+   it is written.
+3. The `annotate-code` skill: retrofits comments into existing code, changing
+   comments only.
+4. A doc linter (Tier 1): mechanically checks that public declarations are
+   documented and that documented parameters match the code. Supported
+   languages: Kotlin, Rust, Python, Lua.
 
 How each agent finds them:
-- **Antigravity** reads `AGENTS.md` and discovers skills in `.agents/skills/<name>/` (workspace)
-  or `~/.gemini/config/skills/<name>/` (global, every workspace).
-- **Claude Code** reads `CLAUDE.md`, not `AGENTS.md`. A `@AGENTS.md` line at the top of
-  `CLAUDE.md` imports it. Claude Code skills live in `.claude/skills/`; symlinking to
-  `.agents/skills/` lets one copy serve both agents.
+- **Antigravity** reads `AGENTS.md` and discovers skills in
+  `.agents/skills/<name>/` (workspace) or `~/.gemini/config/skills/<name>/`
+  (global, every workspace).
+- **Claude Code** reads `CLAUDE.md`, not `AGENTS.md`. A `@AGENTS.md` line at the
+  top of `CLAUDE.md` imports it. Claude Code skills live in `.claude/skills/`;
+  symlinking to `.agents/skills/` lets one copy serve both agents.
 
 ### Install or update (one command)
 
-`install.py` sets up everything below in a project, and the same command updates it later.
-From a clone of this repo:
+`install.py` sets up everything below in a project, and the same command updates
+it later. From a clone of this repo:
 
 ```bash
 python3 /path/to/dexiotites/install.py                             # the project in the current directory
@@ -61,28 +70,31 @@ With no clone at hand, this fetches one into a temporary folder and runs it:
 curl -fsSL https://raw.githubusercontent.com/daemacles/dexiotites/main/install.py | python3 -
 ```
 
-Nothing else is needed. Everything is installed as plain files inside the project and
-committed, so fresh clones, CI and cloud agent sessions get it with no extra step. Requires
-Python 3.9+ and git.
+Nothing else is needed. Everything is installed as plain files inside the
+project and committed, so fresh clones, CI and cloud agent sessions get it with
+no extra step. Requires Python 3.9+ and git.
 
-**The commit.** The installer commits the paths in the table below to the current branch, with
-the message `dexiotites installed to remote @ 83665a` (or `updated`; the hash is the first six
-characters of the dexiotites commit installed). The commit holds the installer's changes and
-nothing else:
-- Files you have modified, staged or left untracked are not included and stay as they were.
-- Where it edits a file of yours (`AGENTS.md`, `CLAUDE.md`, `Cargo.toml`), it commits its edit
-  applied to the last committed version of that file. Uncommitted work of your own in the same
-  file stays uncommitted.
-- A `Cargo.toml` that has never been committed is edited but not committed; the installer
-  says so.
+**The commit.** The installer commits the paths in the table below to the
+current branch, with the message `dexiotites installed to remote @ 83665a` (or
+`updated`; the hash is the first six characters of the dexiotites commit
+installed). The commit holds the installer's changes and nothing else:
+- Files you have modified, staged or left untracked are not included and stay as
+  they were.
+- Where it edits a file of yours (`AGENTS.md`, `CLAUDE.md`, `Cargo.toml`), it
+  commits its edit applied to the last committed version of that file.
+  Uncommitted work of your own in the same file stays uncommitted.
+- A `Cargo.toml` that has never been committed is edited but not committed; the
+  installer says so.
 
-Pass `--dont-add` to install without committing. A later plain run commits what is in place.
+Pass `--dont-add` to install without committing. A later plain run commits what
+is in place.
 
 | Installed in the project | Purpose |
 |---|---|
 | `docs/COMMENTING.md` | The full commenting standard. |
 | `docs/SOFTWARE-ENGINEERING.md` | The engineering-practice guide; see [Engineering guides](#engineering-guides). With `--with-agentic`, also `docs/AGENTIC-ENGINEERING.md` and `docs/AGENT-HARNESSES.md`. |
 | `scripts/check_portable_paths.py` | The engineering guide's finish gate, from `instructions/lint/check_portable_paths.py`. Installed in every project. |
+| `scripts/check_markdown_width.py` | The second finish gate, from `instructions/lint/check_markdown_width.py`: Markdown prose wrapped at 80 columns, with a `--fix` mode. Installed in every project. |
 | `.agents/skills/<skill>/` | Every skill in [`skills/`](#skills), Antigravity reads them here: `annotate-code` (the retrofit skill and its checker), `distill-spec` and `write-retrospective`. The personal skills come only with `--with-jim`. A skill added to dexiotites later arrives on the next update. |
 | `.claude/skills/<skill>` | A symlink to each folder above, for Claude Code. |
 | `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`: one section per installed guide. Your own heading line for the first (for example `## 6. Code Comments …`) is kept. |
@@ -105,58 +117,69 @@ Pass `--dont-add` to install without committing. A later plain run commits what 
 | `--no-lint` / `--lint` | Leave out (and remove) the doc-linter configs and the gate script, or turn them back on. Remembered. |
 | `--force` | Replace conflicting files. Local edits in them are lost. |
 
-**Conflicts.** The installer only replaces content it can prove came from dexiotites: files
-unchanged since the last install, files identical to any version this repo has shipped (so
-older hand-made installs upgrade cleanly), and the marked block in `AGENTS.md`. If anything
-else is in the way (a copy edited in the project, or an unrelated file with the same name), it
-lists the conflicts, **writes nothing**, and exits with code 1. `--force` replaces the
-conflicting files, and whatever was edited into them is lost, so first copy out anything worth
-keeping. Agents: on exit code 1, stop and show the user the conflict list; do not add `--force`
-on your own.
+**Conflicts.** The installer only replaces content it can prove came from
+dexiotites: files unchanged since the last install, files identical to any
+version this repo has shipped (so older hand-made installs upgrade cleanly), and
+the marked block in `AGENTS.md`. If anything else is in the way (a copy edited
+in the project, or an unrelated file with the same name), it lists the
+conflicts, **writes nothing**, and exits with code 1. `--force` replaces the
+conflicting files, and whatever was edited into them is lost, so first copy out
+anything worth keeping. Agents: on exit code 1, stop and show the user the
+conflict list; do not add `--force` on your own.
 
-Exit code 2 means the files were installed but git refused the commit (no identity configured,
-or a commit hook failed). Fix the cause and rerun; nothing is installed twice.
+Exit code 2 means the files were installed but git refused the commit (no
+identity configured, or a commit hook failed). Fix the cause and rerun; nothing
+is installed twice.
 
-**Do not edit the installed copies in a project.** Rules for one project only go in that
-project's `PROJECT_INSTRUCTIONS.md`. Rules for every project go in the masters in
-this repo; then rerun the installer in each project. `--check` in a project tells you whether
-it is behind.
+**Do not edit the installed copies in a project.** Rules for one project only go
+in that project's `PROJECT_INSTRUCTIONS.md`. Rules for every project go in the
+masters in this repo; then rerun the installer in each project. `--check` in a
+project tells you whether it is behind.
 
-**After a first install in a project that already has code,** expect the doc-linter gate to
-fail on the existing files. That is the linter doing its job, not a broken install: clear it
-file by file with the `annotate-code` skill ([Retrofitting existing code](#retrofitting-existing-code)).
+**After a first install in a project that already has code,** expect the
+doc-linter gate to fail on the existing files. That is the linter doing its job,
+not a broken install: clear it file by file with the `annotate-code` skill
+([Retrofitting existing code](#retrofitting-existing-code)).
 
-**As a git submodule (optional, not recommended).** The installer also runs from a submodule:
+**As a git submodule (optional, not recommended).** The installer also runs from
+a submodule:
 `git submodule add https://github.com/daemacles/dexiotites .dexiotites && python3 .dexiotites/install.py`,
-and later `git submodule update --remote .dexiotites && python3 .dexiotites/install.py`. The
-installer does not commit the submodule itself (`.gitmodules` and the `.dexiotites` entry); do
-that yourself. The installed files are still plain copies, so clones that never fetch the submodule keep working.
-The submodule adds this repo's own agent files, tests and personal skills to the project
-tree, where Claude Code can pick them up and where project-wide searches and linters see them,
-so prefer the plain command above.
+and later
+`git submodule update --remote .dexiotites && python3 .dexiotites/install.py`.
+The installer does not commit the submodule itself (`.gitmodules` and the
+`.dexiotites` entry); do that yourself. The installed files are still plain
+copies, so clones that never fetch the submodule keep working. The submodule
+adds this repo's own agent files, tests and personal skills to the project tree,
+where Claude Code can pick them up and where project-wide searches and linters
+see them, so prefer the plain command above.
 
-For personal projects on your own machine, Antigravity can also load `annotate-code` and
-`distill-spec` globally: copy or symlink each skill folder into `~/.gemini/config/skills/`.
+For personal projects on your own machine, Antigravity can also load
+`annotate-code` and `distill-spec` globally: copy or symlink each skill folder
+into `~/.gemini/config/skills/`.
 
 ### Retrofitting existing code
 
-1. Commit or stash any work in progress. The checker compares files against `HEAD` and refuses
-   to start if target files are untracked or have uncommitted code changes.
+1. Commit or stash any work in progress. The checker compares files against
+   `HEAD` and refuses to start if target files are untracked or have uncommitted
+   code changes.
 2. Run the skill on a small scope first, one file or one package (see below).
-3. Review the diff. Read the summary for anything marked `RATIONALE-UNKNOWN` (questions only you
-   can answer) and for suspected bugs, which the skill reports but never fixes.
+3. Review the diff. Read the summary for anything marked `RATIONALE-UNKNOWN`
+   (questions only you can answer) and for suspected bugs, which the skill
+   reports but never fixes.
 4. Build the project, then commit.
 
 ### Doc linters (Tier 1)
 
-Each linter enforces only documentation rules, so adopting it doesn't bring in a style policy.
-`docs/COMMENTING.md` §8 lists the finish-gate commands agents run. In a **new project** the gate
-must be clean. In a project that **already has code**, findings in existing files don't block
-work: agents fix findings in the files they change (Kotlin projects can record today's findings
-in a baseline instead).
+Each linter enforces only documentation rules, so adopting it doesn't bring in a
+style policy. `docs/COMMENTING.md` §8 lists the finish-gate commands agents run.
+In a **new project** the gate must be clean. In a project that **already has
+code**, findings in existing files don't block work: agents fix findings in the
+files they change (Kotlin projects can record today's findings in a baseline
+instead).
 
-The installer adds the config for each language it finds in the project. It never edits a
-linter config it did not create; where one already exists it prints what to merge by hand.
+The installer adds the config for each language it finds in the project. It
+never edits a linter config it did not create; where one already exists it
+prints what to merge by hand.
 
 | Language | Installed automatically | Left to you | Finish gate |
 |---|---|---|---|
@@ -165,18 +188,21 @@ linter config it did not create; where one already exists it prints what to merg
 | Lua | `instructions/lint/luarc-docs.json` as `.luarc.json`, and `instructions/lint/check_lua_docs.py` as `scripts/check_lua_docs.py`. | An existing `.luarc.json`: merge the two `diagnostics.*` objects into it. The checker script is installed either way. | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` and `python3 scripts/check_lua_docs.py .` |
 | Kotlin | `instructions/lint/detekt-comments.yml` as `config/detekt/detekt-comments.yml`. | The Gradle plugin block below. | `./gradlew detekt` |
 
-Clippy checks presence and `# Errors`/`# Panics`/`# Safety`/`SAFETY:`; rustdoc checks `[links]`.
-The Rust gate denies only the documentation lints, so clippy's style warnings never block it.
-The Lua gate exits with code 1 when anything is reported (tested with lua-language-server 3.19.2).
-It has two commands because the language server checks only global functions and local functions
-assigned to a field of the module table. It passes an undocumented `local function`, a local
-returned in a table, and `function M.name()`. `check_lua_docs.py` checks every named function for
-a description and one `---@param` line per parameter, and every file for a header. It skips the
-folders listed in `workspace.ignoreDir` of the project's `.luarc.json`, so both commands leave out
-the same files. It needs Python 3.9 or newer.
+Clippy checks presence and `# Errors`/`# Panics`/`# Safety`/`SAFETY:`; rustdoc
+checks `[links]`. The Rust gate denies only the documentation lints, so clippy's
+style warnings never block it. The Lua gate exits with code 1 when anything is
+reported (tested with lua-language-server 3.19.2). It has two commands because
+the language server checks only global functions and local functions assigned to
+a field of the module table. It passes an undocumented `local function`, a local
+returned in a table, and `function M.name()`. `check_lua_docs.py` checks every
+named function for a description and one `---@param` line per parameter, and
+every file for a header. It skips the folders listed in `workspace.ignoreDir` of
+the project's `.luarc.json`, so both commands leave out the same files. It needs
+Python 3.9 or newer.
 
-**Kotlin build file (detekt 2.0).** The 2.0 line is required for Kotlin 2.2+ / Gradle 9 / AGP 9;
-at the time of writing it is an alpha, so the version is pinned. Add this by hand:
+**Kotlin build file (detekt 2.0).** The 2.0 line is required for Kotlin 2.2+ /
+Gradle 9 / AGP 9; at the time of writing it is an alpha, so the version is
+pinned. Add this by hand:
 
 ```kotlin
 // In each module's build.gradle.kts that has Kotlin sources (the app module on Android):
@@ -194,9 +220,10 @@ detekt {
 
 ### Engineering guides
 
-The second standard is about how an agent works, not what it writes in comments. It has the
-same two layers as the commenting standard: a short section in `AGENTS.md` that every session
-loads, and a guide in `docs/` that the section cites by section number.
+The second standard is about how an agent works, not what it writes in comments.
+It has the same two layers as the commenting standard: a short section in
+`AGENTS.md` that every session loads, and a guide in `docs/` that the section
+cites by section number.
 
 | Guide | Installed | What it covers |
 |---|---|---|
@@ -204,23 +231,36 @@ loads, and a guide in `docs/` that the section cites by section number.
 | `AGENTIC-ENGINEERING.md` | With `--with-agentic` | Projects that agents build from written specs: traceable requirements, fresh-context audits, task slicing, held-out tests, judged criteria, and the project layout these need. |
 | `AGENT-HARNESSES.md` | With `--with-agentic` | Projects that build or tune agent tooling: tool design, run telemetry, standing prompt rules, benchmark discipline. |
 
-The two opt-in guides presume infrastructure most projects lack, so an agent in an ordinary
-project could not follow them. That is why they are not installed by default.
+The two opt-in guides presume infrastructure most projects lack, so an agent in
+an ordinary project could not follow them. That is why they are not installed by
+default.
 
-**Finish gate.** `python3 scripts/check_portable_paths.py .` fails when a tracked text file
-holds a home-directory path such as `/home/<name>/…`. Placeholders pass. A path that is correct
-as written takes the comment `portable-paths: allow` on its line, or the file is listed in
-`.portable-paths-ignore`. The gate may fail right after installing into an existing project;
-that is expected, and each finding is a real path to replace. It needs Python 3.9 or newer.
+**Finish gate.** `python3 scripts/check_portable_paths.py .` fails when a
+tracked text file holds a home-directory path such as `/home/<name>/…`.
+Placeholders pass. A path that is correct as written takes the comment
+`portable-paths: allow` on its line, or the file is listed in
+`.portable-paths-ignore`. The gate may fail right after installing into an
+existing project; that is expected, and each finding is a real path to replace.
+It needs Python 3.9 or newer.
 
-**Thresholds are defaults.** The numbers in the three guides come from one project. Each guide
-has a section, "Where the numbers come from", that lists them and says to re-measure.
+**Markdown gate.** `python3 scripts/check_markdown_width.py .` fails when a line
+of Markdown prose is longer than 80 columns and could be wrapped. It leaves
+alone what wrapping would break: table rows, fenced code, headings, link
+definitions, lines of HTML, frontmatter, and a line with no space to break at.
+It does not check files the installer owns, or files listed in
+`.markdown-width-ignore`. Add `--fix` to rewrap what it reports; `--width N`
+sets another limit. A project with long lines adopts the rule in one commit of
+its own, made with `--fix`.
+
+**Thresholds are defaults.** The numbers in the three guides come from one
+project. Each guide has a section, "Where the numbers come from", that lists
+them and says to re-measure.
 
 ### Rule triggers
 
-Antigravity reads `AGENTS.md` whole on every turn. A file in `.agents/rules/` is different: it
-must begin with YAML frontmatter that names a `trigger`, or Antigravity drops it without a
-message. The trigger is one of four values:
+Antigravity reads `AGENTS.md` whole on every turn. A file in `.agents/rules/` is
+different: it must begin with YAML frontmatter that names a `trigger`, or
+Antigravity drops it without a message. The trigger is one of four values:
 
 | `trigger` | When the rule is loaded | Use it for |
 |---|---|---|
@@ -229,30 +269,32 @@ message. The trigger is one of four values:
 | `glob` | When the agent works on files matching `globs` | Rules for one file type or folder |
 | `manual` | Only when the user mentions it with `@` | Rarely needed instructions |
 
-Both rule files dexiotites installs are `always_on`. The pointer to `PROJECT_INSTRUCTIONS.md`
-applies before any task. The personal defaults of `--with-jim` shape every reply, and no task
-description could predict when they are needed. A rule that must hold throughout the work
-cannot wait for a trigger; the same reasoning keeps the core rules in `AGENTS.md`.
+Both rule files dexiotites installs are `always_on`. The pointer to
+`PROJECT_INSTRUCTIONS.md` applies before any task. The personal defaults of
+`--with-jim` shape every reply, and no task description could predict when they
+are needed. A rule that must hold throughout the work cannot wait for a trigger;
+the same reasoning keeps the core rules in `AGENTS.md`.
 
-Other harnesses do not use this frontmatter. Claude Code reaches the personal defaults through
-an import line in `CLAUDE.md`, where the four frontmatter lines are read as ordinary text.
+Other harnesses do not use this frontmatter. Claude Code reaches the personal
+defaults through an import line in `CLAUDE.md`, where the four frontmatter lines
+are read as ordinary text.
 
 ### Feeding lessons back
 
-A project that has worked with the standards for a while learns things they do not say. The
-route back has two halves, done by two different sessions:
+A project that has worked with the standards for a while learns things they do
+not say. The route back has two halves, done by two different sessions:
 
-1. **In the project,** an agent runs the `distill-lessons` skill. It compares the project's
-   practice with the installed baseline and writes findings to `docs/BASELINE-FINDINGS.md`. It
-   keeps the project's names and numbers, says what each practice needs, and does not say where
-   anything belongs.
-2. **In dexiotites,** a session with none of the project's history takes the report in. It
-   decides what is universal, what is opt-in and what stays local, and writes the text.
-   `MAINTENANCE.md` section 2 has the checks.
+1. **In the project,** an agent runs the `distill-lessons` skill. It compares
+   the project's practice with the installed baseline and writes findings to
+   `docs/BASELINE-FINDINGS.md`. It keeps the project's names and numbers, says
+   what each practice needs, and does not say where anything belongs.
+2. **In dexiotites,** a session with none of the project's history takes the
+   report in. It decides what is universal, what is opt-in and what stays local,
+   and writes the text. `MAINTENANCE.md` section 2 has the checks.
 
-The split exists because a session inside one project cannot judge what is general. A first
-attempt to write general guides from inside a project removed the project's names and kept its
-machinery as an unstated requirement.
+The split exists because a session inside one project cannot judge what is
+general. A first attempt to write general guides from inside a project removed
+the project's names and kept its machinery as an unstated requirement.
 
 ### Running annotate-code
 
@@ -265,12 +307,14 @@ machinery as an unstated requirement.
 
 ## Extending to a new language or harness
 
-Both kinds of extension work the same way: add the new thing in a short list of known places,
-then let the test suite name whatever was left out. The list is the same whether an agent or a
-person makes the edits. What differs is who has to bring the knowledge the repo cannot hold,
-so the two workflows are described separately below.
+Both kinds of extension work the same way: add the new thing in a short list of
+known places, then let the test suite name whatever was left out. The list is
+the same whether an agent or a person makes the edits. What differs is who has
+to bring the knowledge the repo cannot hold, so the two workflows are described
+separately below.
 
-Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` after each row.
+Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` after
+each row.
 
 ### What a new language touches
 
@@ -285,25 +329,30 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` after e
 | 7 | `install.py` | One `LintConfig` entry in `LINT_CONFIGS`: suffixes, config name, where it is installed, and which file names mean a project already has its own config. A language whose linter leaves a gap may have a second entry for a checker script, as Lua has. | `tests/test_install.py` (copy `test_python_and_kotlin_configs`) |
 | 8 | `README.md` | The language and suffix wherever supported ones are listed, and a row in the [Doc linters](#doc-linters-tier-1) table. | Hygiene tests |
 
-- A language with no usable doc linter can stop after row 3: the guide and the retrofit skill
-  work without Tier 1.
-- A linter configured inside a file the project owns (as Rust's is, in `Cargo.toml`) cannot be a
-  `LintConfig` entry. It needs a planner that maintains a marked block; copy `plan_cargo_lints`.
-- Rows 2 and 3 change a skill. The maintainer's Claude account holds the primary copy of each
-  skill, so after a contribution lands, `sync-skills-repo` reports that skill as `repo-ahead` and
-  the maintainer merges it into the account. Contributors only edit the repo.
+- A language with no usable doc linter can stop after row 3: the guide and the
+  retrofit skill work without Tier 1.
+- A linter configured inside a file the project owns (as Rust's is, in
+  `Cargo.toml`) cannot be a `LintConfig` entry. It needs a planner that
+  maintains a marked block; copy `plan_cargo_lints`.
+- Rows 2 and 3 change a skill. The maintainer's Claude account holds the primary
+  copy of each skill, so after a contribution lands, `sync-skills-repo` reports
+  that skill as `repo-ahead` and the maintainer merges it into the account.
+  Contributors only edit the repo.
 
 ### What a new harness touches
 
-A harness is the program that runs the agent (Claude Code, Antigravity, and so on). The
-installer puts the real content in `AGENTS.md` and `.agents/skills/<name>/`. A harness that
-reads both by itself needs no code at all. For any other, first establish four facts **from the
-harness's current documentation** (these change often, and a model's recollection of them is
+A harness is the program that runs the agent (Claude Code, Antigravity, and so
+on). The installer puts the real content in `AGENTS.md` and
+`.agents/skills/<name>/`. A harness that reads both by itself needs no code at
+all. For any other, first establish four facts **from the harness's current
+documentation** (these change often, and a model's recollection of them is
 frequently out of date):
 
-1. Which file does it load into every session, and does it read `AGENTS.md` itself?
+1. Which file does it load into every session, and does it read `AGENTS.md`
+   itself?
 2. If not, can its always-loaded file import another file, and with what syntax?
-3. Where does it discover skills (folders containing a `SKILL.md`)? Does it read `.agents/skills/`?
+3. Where does it discover skills (folders containing a `SKILL.md`)? Does it read
+   `.agents/skills/`?
 4. Does it follow symlinks in that folder?
 
 | Where | What to add | What checks it |
@@ -312,15 +361,17 @@ frequently out of date):
 | `README.md` | The harness under "How each agent finds them", the files it adds to the installed-files table, and a row in [Running annotate-code](#running-annotate-code). | Hygiene test (every `HARNESSES` name appears) |
 | `skills/*/SKILL.md` | Nothing, usually. Re-read `MAINTENANCE.md` §1 with the new harness in mind: skills must activate from their description alone, and must not assume tools only one harness has. | Review only |
 
-If the harness has no skills mechanism or does not follow symlinks, skip the skills folder. The
-`AGENTS.md` section names the skill's path, so an agent can still read
-`.agents/skills/annotate-code/SKILL.md` as an ordinary file and follow it.
+If the harness has no skills mechanism or does not follow symlinks, skip the
+skills folder. The `AGENTS.md` section names the skill's path, so an agent can
+still read `.agents/skills/annotate-code/SKILL.md` as an ordinary file and
+follow it.
 
 ### (a) Having an agent do the work
 
-The repo already steers an agent: `AGENTS.md` sends it to `MAINTENANCE.md` and the test gate, and
-the tables above are its checklist. Your part is the knowledge it cannot get from the repo, and
-the review of what no test can judge. Paste one of these, filled in:
+The repo already steers an agent: `AGENTS.md` sends it to `MAINTENANCE.md` and
+the test gate, and the tables above are its checklist. Your part is the
+knowledge it cannot get from the repo, and the review of what no test can judge.
+Paste one of these, filled in:
 
 ```text
 Add <language> support to dexiotites. Follow README.md, "Extending to a new language or
@@ -347,45 +398,51 @@ If any fact is "unknown", stop and tell me what to test by hand before writing c
 ```
 
 Then review, in this order:
-1. The new §6 subsection against the convention you linked: is it the language's real practice?
-2. The bad fixture: does it break every rule the config enforces, and does the gate report each one?
+1. The new §6 subsection against the convention you linked: is it the language's
+   real practice?
+2. The bad fixture: does it break every rule the config enforces, and does the
+   gate report each one?
 3. `python3 tests/mutation_audit.py`: no survivors.
-4. `python3 install.py --check <a real project in that language or harness>`: the plan it prints
-   is what you expect, and nothing of the project's own would be replaced.
+4. `python3 install.py --check <a real project in that language or harness>`:
+   the plan it prints is what you expect, and nothing of the project's own would
+   be replaced.
 
 ### (b) Doing the work by hand
 
 Same tables, same order. The practical differences:
 
-- **Start from the fixtures** (row 5 before row 4): write the good and bad sample projects, then
-  tune the linter config until the gate passes one and fails the other. It is the fastest way
-  to learn what the linter can enforce.
-- **Edit the checker as a normal Python file**, with its tests open, then paste the finished
-  file over the embedded block in `SKILL.md`. The hygiene test fails until the two match byte
-  for byte.
-- **Python you add follows this repo's own standard** (`instructions/COMMENTING.md`); the gate is
-  `ruff check --select D .`, and the test suite runs it when ruff is installed.
-- **Finish with** `python3 tests/mutation_audit.py`, and add a mutation for each new rule you
-  made the tests enforce, so a later edit cannot quietly undo it.
+- **Start from the fixtures** (row 5 before row 4): write the good and bad
+  sample projects, then tune the linter config until the gate passes one and
+  fails the other. It is the fastest way to learn what the linter can enforce.
+- **Edit the checker as a normal Python file**, with its tests open, then paste
+  the finished file over the embedded block in `SKILL.md`. The hygiene test
+  fails until the two match byte for byte.
+- **Python you add follows this repo's own standard**
+  (`instructions/COMMENTING.md`); the gate is `ruff check --select D .`, and the
+  test suite runs it when ruff is installed.
+- **Finish with** `python3 tests/mutation_audit.py`, and add a mutation for each
+  new rule you made the tests enforce, so a later edit cannot quietly undo it.
 
 ---
 
 ## Skills
 
-`install.py` installs every skill in this folder into a project. The personal ones need
-`--with-jim`, and `--no-skill` leaves out any other but `annotate-code`.
+`install.py` installs every skill in this folder into a project. The personal
+ones need `--with-jim`, and `--no-skill` leaves out any other but
+`annotate-code`.
 
-**Some skills need Claude.** A skill that relies on tools only Claude has (connectors, the
-past-chats search, the Claude app's own folders) is still installed, and any agent can load it,
-but it may stop at the step that needs them. The installer prints a note naming those tools
-whenever it installs or updates such a skill; the External requirements column below says the
-same. Four skills work in any agent: `annotate-code`, `write-retrospective`, `distill-lessons`
-and `fix-escaped-defect`.
+**Some skills need Claude.** A skill that relies on tools only Claude has
+(connectors, the past-chats search, the Claude app's own folders) is still
+installed, and any agent can load it, but it may stop at the step that needs
+them. The installer prints a note naming those tools whenever it installs or
+updates such a skill; the External requirements column below says the same. Four
+skills work in any agent: `annotate-code`, `write-retrospective`,
+`distill-lessons` and `fix-escaped-defect`.
 
 ### Portable / project skills
 
-Reusable across coding repositories and agent harnesses (Antigravity, Claude Code, Claude
-Desktop). Installed in every project:
+Reusable across coding repositories and agent harnesses (Antigravity, Claude
+Code, Claude Desktop). Installed in every project:
 
 | Skill | What it does | External requirements |
 |---|---|---|
@@ -398,8 +455,9 @@ Desktop). Installed in every project:
 
 ### Personal workflow & maintenance skills
 
-Tailored to Jim's Claude Desktop setup, Google Doc prompting guide, and this repository.
-Installed only with `--with-jim`; outside Claude, the last two do not work:
+Tailored to Jim's Claude Desktop setup, Google Doc prompting guide, and this
+repository. Installed only with `--with-jim`; outside Claude, the last two do
+not work:
 
 | Skill | What it does | External requirements |
 |---|---|---|
@@ -409,30 +467,35 @@ Installed only with `--with-jim`; outside Claude, the last two do not work:
 
 ### Keeping the copies current
 
-- **Account vs. repo ownership:** `instructions/` and `tests/` are mastered directly in this git
-  repo. For `skills/`, the account copies in the Claude app are the primary source, synced here
-  by `sync-skills-repo`. `skills/.sync-base.json` records which account version each repo copy
-  was last synced from (its merge base), so the sync can tell "only the account changed" (copy)
-  from "the repo was edited" (stop and offer a merge). After a merge, the skill stays flagged
-  until the account copy is updated to match.
-- **Embedded files:** a skill can carry a helper file inside its `SKILL.md` as a fenced block
-  preceded by `<!-- embedded-file: <path> -->`. `sync-skills-repo` extracts each block to
-  `skills/<name>/<path>` (preserving `+x` on `#!` scripts). `annotate-code` embeds
-  `comment_diff_check.py` and `sync-skills-repo` embeds `sync_classify.py`; **always edit each
-  script and its embedded block together**, and verify with `python3 -m unittest discover -s tests`.
+- **Account vs. repo ownership:** `instructions/` and `tests/` are mastered
+  directly in this git repo. For `skills/`, the account copies in the Claude app
+  are the primary source, synced here by `sync-skills-repo`.
+  `skills/.sync-base.json` records which account version each repo copy was last
+  synced from (its merge base), so the sync can tell "only the account changed"
+  (copy) from "the repo was edited" (stop and offer a merge). After a merge, the
+  skill stays flagged until the account copy is updated to match.
+- **Embedded files:** a skill can carry a helper file inside its `SKILL.md` as a
+  fenced block preceded by `<!-- embedded-file: <path> -->`. `sync-skills-repo`
+  extracts each block to `skills/<name>/<path>` (preserving `+x` on `#!`
+  scripts). `annotate-code` embeds `comment_diff_check.py` and
+  `sync-skills-repo` embeds `sync_classify.py`; **always edit each script and
+  its embedded block together**, and verify with
+  `python3 -m unittest discover -s tests`.
 - **New skills:** add each new account skill here by running `sync-skills-repo`.
-- **Contributions to a skill:** edit the copy in this repo. The next `sync-skills-repo` run
-  reports it as `repo-ahead`, and the maintainer merges it into the account copy.
-- **Repo to projects:** a project's copies come from `install.py` and are never edited in the
-  project. After changing `instructions/` or `skills/annotate-code/` here, rerun the installer
-  in each project that uses them; `python3 install.py --check <project> ...` reports which are
-  behind. So a change to a skill travels: Claude account, then this repo (`sync-skills-repo`),
-  then projects (`install.py`).
+- **Contributions to a skill:** edit the copy in this repo. The next
+  `sync-skills-repo` run reports it as `repo-ahead`, and the maintainer merges
+  it into the account copy.
+- **Repo to projects:** a project's copies come from `install.py` and are never
+  edited in the project. After changing `instructions/` or
+  `skills/annotate-code/` here, rerun the installer in each project that uses
+  them; `python3 install.py --check <project> ...` reports which are behind. So
+  a change to a skill travels: Claude account, then this repo
+  (`sync-skills-repo`), then projects (`install.py`).
 
 ---
 
 ## License
 
-[MIT](LICENSE). Files the installer copies into a project (the guide, the skill and its
-checker, the linter configs) are covered by the same license; `.dexiotites.json` in the project
-records the repository they came from.
+[MIT](LICENSE). Files the installer copies into a project (the guide, the skill
+and its checker, the linter configs) are covered by the same license;
+`.dexiotites.json` in the project records the repository they came from.

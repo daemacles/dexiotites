@@ -1,168 +1,216 @@
 # dexiotites: decisions, evidence and open threads
 
-This file holds what the repo's other files do not: why things are built as they are, the
-evidence that changed a decision, and what is still open. It was first written on 2026-12-04
-from two working sessions, so that those sessions could be closed. Everything here was true at
-commit `8b6b46e` on `main`, and E18 with its open threads at the commit that added it.
+This file holds what the repo's other files do not: why things are built as they
+are, the evidence that changed a decision, and what is still open. It was first
+written on 2026-12-04 from two working sessions, so that those sessions could be
+closed. Everything here was true at commit `8b6b46e` on `main`, and E18 with its
+open threads at the commit that added it.
 
-`README.md`, `MAINTENANCE.md` and `AGENTS.md` are binding and more current than this file.
-When they disagree with it, they are right and this file needs a correction.
+`README.md`, `MAINTENANCE.md` and `AGENTS.md` are binding and more current than
+this file. When they disagree with it, they are right and this file needs a
+correction.
 
-Add to this file when a decision is made for a reason the code does not show, or when a
-result surprises you. Give each new evidence entry the next E-number, and never renumber.
+Add to this file when a decision is made for a reason the code does not show, or
+when a result surprises you. Give each new evidence entry the next E-number, and
+never renumber.
 
-"Jim" is the maintainer. GneissFind and turtle are two of his projects, used as test cases:
-an Android app in Kotlin with a Python pipeline, and a Rust program scripted in Lua.
+"Jim" is the maintainer. GneissFind and turtle are two of his projects, used as
+test cases: an Android app in Kotlin with a Python pipeline, and a Rust program
+scripted in Lua.
 
 ## 1. Decisions and why
 
-- **Copies, not a git submodule.** A submodule was tried. It cannot replace copying, because
-  the `AGENTS.md` section and Cargo's `[lints]` tables cannot be linked. It fails quietly on
-  clones that skip `--recurse-submodules`, and it drags the repo's own tests, agent files and
-  personal skills into the project tree. The installer still runs from a submodule if wanted.
-- **The installer writes nothing when any change is unsafe.** A file is safe to replace if it
-  is unchanged since the last install, or identical to any version dexiotites ever shipped
-  (looked up in the clone's git history, which is how hand-made installs upgrade). Anything
-  else is a conflict: exit code 1, nothing written, `--force` to override.
-- **The installer commits only its own changes.** It builds the commit in a temporary index
-  starting from `HEAD`. For files it edits in place (`AGENTS.md`, `CLAUDE.md`, `Cargo.toml`) it
-  commits its edit applied to the last committed version, so the user's uncommitted work in the
-  same file stays uncommitted. Message: `dexiotites installed to remote @ <6-char hash>`, or
+- **Copies, not a git submodule.** A submodule was tried. It cannot replace
+  copying, because the `AGENTS.md` section and Cargo's `[lints]` tables cannot
+  be linked. It fails quietly on clones that skip `--recurse-submodules`, and it
+  drags the repo's own tests, agent files and personal skills into the project
+  tree. The installer still runs from a submodule if wanted.
+- **The installer writes nothing when any change is unsafe.** A file is safe to
+  replace if it is unchanged since the last install, or identical to any version
+  dexiotites ever shipped (looked up in the clone's git history, which is how
+  hand-made installs upgrade). Anything else is a conflict: exit code 1, nothing
+  written, `--force` to override.
+- **The installer commits only its own changes.** It builds the commit in a
+  temporary index starting from `HEAD`. For files it edits in place
+  (`AGENTS.md`, `CLAUDE.md`, `Cargo.toml`) it commits its edit applied to the
+  last committed version, so the user's uncommitted work in the same file stays
+  uncommitted. Message: `dexiotites installed to remote @ <6-char hash>`, or
   `updated`.
 - **The Rust gate denies documentation lints only**
-  (`cargo clippy --all-targets -- -D missing_docs`, with the clippy doc lints set to `deny`).
-  `-D warnings` also failed on style lints, which a comment-only pass cannot fix.
+  (`cargo clippy --all-targets -- -D missing_docs`, with the clippy doc lints
+  set to `deny`). `-D warnings` also failed on style lints, which a comment-only
+  pass cannot fix.
 - **The Lua gate is two commands.** The language server, then
-  `python3 scripts/check_lua_docs.py .`. The server checks only globals and locals assigned to
-  a field of the module table (E12). The script checks every named function for a `---` block
-  with a description and one `---@param` line per parameter, and every file for a `--` header.
-  - It is stricter than the guide's section 2.3: short private helpers need a doc comment too.
-    Functions named `test_*` are exempt.
-  - It does not check `---@return`. Telling from text alone whether a function returns a value
-    risks a finding that no comment can clear, which is the fault E5 removed from the Rust
-    gate. The server checks returns for any function with at least one annotation. What stays
-    unchecked: a function with no parameters that returns a value.
-  - Its skip list is `workspace.ignoreDir` in the project's `.luarc.json`, so both commands
-    leave out the same folders. It also skips dot-folders and files git ignores.
-- **A file at a `LINT_CONFIGS` destination does not count when the installer detects a
-  project's languages.** Without this the installed Python script made a Lua project count as
-  Python, and a second run added `ruff.toml`.
-- **Tests run the gate commands exactly as written in `COMMENTING.md` section 8.**
-- **Guide section numbers are an interface.** Other files cite sections 2, 3, 4, 5, 6, 8, 9
-  and 10 by number; a test fails on renumbering. Add new sections at the end.
-- **Section 10, "Voice".** Doc comments hold the contract in the caller's terms; how the code
-  works goes inline. Purpose first in plain words; at most two code names and no
-  parentheticals per sentence; facts defined once; file names, on-disk layout and data formats
-  count as contract and stay. The kinds of comment and their places follow antirez's essay.
-  The section came from Jim's objection that agent-written comments in GneissFind were complete
-  but exhausting to read.
-- **Voice is checked two ways.** `comment_load.py` counts the sentence rules and prints an
-  advisory score. Then the agent rereads each type comment as a newcomer, with that report as
-  input. The counter catches form; the reader catches missing contracts and contradictions.
-- **New languages and harnesses are table entries** (`LINT_CONFIGS`, `HARNESSES` in
-  `install.py`). A language may have more than one entry, one per file to copy. The README
-  section "Extending to a new language or harness" lists every place each one touches.
-- **`.agents/skills.json` in dexiotites itself**, not a symlink: Antigravity documents the
-  manifest and is silent on symlinks.
-- **The installer finds skills by scanning `skills/`.** A fixed list meant a new skill reached
-  no project. Now every folder with a `SKILL.md` is installed, the manifest records only the
-  skills a project left out, and a skill added later arrives on the next update.
-  - Personal skills need `--with-jim`. The repo is public, and three skills are written for
-    one person's setup.
-  - `--no-skill NAME` leaves a skill out. `annotate-code` cannot be left out, because the
-    `AGENTS.md` section points to it.
-  - The note about Claude-only tools lives in `SKILL_RULES` in `install.py`, not in each
-    skill's frontmatter. The account copy of a skill is its master, and saving a skill there
-    keeps only `name` and `description`, so a `compatibility` field would be stripped by the
-    next sync.
-- **The engineering guides are split by what a project must have, not by topic.** The
-  universal guide holds only rules that need git, source files and the project's own test and
-  lint commands. Everything that presumes requirements files, held-out tests, judges or a
-  harness is in the two opt-in guides, behind `--with-agentic`. E13 is the evidence.
-- **An `AGENTS.md` section selects; it does not compress.** It holds the rules an agent needs
-  most often, eight at most, each one followable without the guide, plus the trigger for
-  reading the guide. A test caps the count.
-- **Thresholds sit in one table per guide,** "Where the numbers come from", with their source
-  or the statement that they are defaults from one project. The prose names the limit.
-- **Standing rules stay in always-loaded text; only procedures become skills.** A skill is
-  matched against the task description. A rule such as "keep comments true" applies as a side
-  effect of almost any task, so no description predicts it: a broad description loads the
-  whole guide every time, and a narrow one skips the rule silently. The three layers are the
-  section in `AGENTS.md`, the guide in `docs/`, and a skill for a discrete job. This is
-  reasoning from how the mechanisms load, not a measurement.
-  - Two procedures were taken out of the guides as skills on this test: someone asks for it
-    by name or an event starts it; it has ordered steps and a finished output; it is needed
-    rarely; skipping it is visible. They are `fix-escaped-defect` and `distill-lessons`.
-  - Considered and left as rules or scripts: the cold-checkout test, writing a worker task,
-    the standing-rule lifecycle, the benchmark preflight, updating dexiotites in a project.
-    Considered as a maintainer-only skill and not built: adding a language or harness.
-- **Lessons come back from projects as findings, not as patches.** A session inside one
-  project cannot judge what is general, and does not know this repo's structure. So
-  `distill-lessons` reports what the project does, with its evidence, its numbers and what it
-  needs, and keeps the project's names. This repo decides what becomes a rule and where.
-  `MAINTENANCE.md` section 2 has the receiving steps.
-- **Both shipped rule files are `always_on`.** Antigravity loads a file in `.agents/rules/`
-  only if it starts with trigger frontmatter (E15). The pointer to `PROJECT_INSTRUCTIONS.md`
-  applies before any task, and the personal defaults shape every reply, so neither can wait
-  for a `model_decision` trigger. No shipped file is a `model_decision` rule. Wrapping the two
-  opt-in guides in such rules was offered and not decided.
+  `python3 scripts/check_lua_docs.py .`. The server checks only globals and
+  locals assigned to a field of the module table (E12). The script checks every
+  named function for a `---` block with a description and one `---@param` line
+  per parameter, and every file for a `--` header.
+  - It is stricter than the guide's section 2.3: short private helpers need a
+    doc comment too. Functions named `test_*` are exempt.
+  - It does not check `---@return`. Telling from text alone whether a function
+    returns a value risks a finding that no comment can clear, which is the
+    fault E5 removed from the Rust gate. The server checks returns for any
+    function with at least one annotation. What stays unchecked: a function with
+    no parameters that returns a value.
+  - Its skip list is `workspace.ignoreDir` in the project's `.luarc.json`, so
+    both commands leave out the same folders. It also skips dot-folders and
+    files git ignores.
+- **A file at a `LINT_CONFIGS` destination does not count when the installer
+  detects a project's languages.** Without this the installed Python script made
+  a Lua project count as Python, and a second run added `ruff.toml`.
+- **Tests run the gate commands exactly as written in `COMMENTING.md` section
+  8.**
+- **Guide section numbers are an interface.** Other files cite sections 2, 3, 4,
+  5, 6, 8, 9 and 10 by number; a test fails on renumbering. Add new sections at
+  the end.
+- **Section 10, "Voice".** Doc comments hold the contract in the caller's terms;
+  how the code works goes inline. Purpose first in plain words; at most two code
+  names and no parentheticals per sentence; facts defined once; file names,
+  on-disk layout and data formats count as contract and stay. The kinds of
+  comment and their places follow antirez's essay. The section came from Jim's
+  objection that agent-written comments in GneissFind were complete but
+  exhausting to read.
+- **Voice is checked two ways.** `comment_load.py` counts the sentence rules and
+  prints an advisory score. Then the agent rereads each type comment as a
+  newcomer, with that report as input. The counter catches form; the reader
+  catches missing contracts and contradictions.
+- **New languages and harnesses are table entries** (`LINT_CONFIGS`, `HARNESSES`
+  in `install.py`). A language may have more than one entry, one per file to
+  copy. The README section "Extending to a new language or harness" lists every
+  place each one touches.
+- **`.agents/skills.json` in dexiotites itself**, not a symlink: Antigravity
+  documents the manifest and is silent on symlinks.
+- **The installer finds skills by scanning `skills/`.** A fixed list meant a new
+  skill reached no project. Now every folder with a `SKILL.md` is installed, the
+  manifest records only the skills a project left out, and a skill added later
+  arrives on the next update.
+  - Personal skills need `--with-jim`. The repo is public, and three skills are
+    written for one person's setup.
+  - `--no-skill NAME` leaves a skill out. `annotate-code` cannot be left out,
+    because the `AGENTS.md` section points to it.
+  - The note about Claude-only tools lives in `SKILL_RULES` in `install.py`, not
+    in each skill's frontmatter. The account copy of a skill is its master, and
+    saving a skill there keeps only `name` and `description`, so a
+    `compatibility` field would be stripped by the next sync.
+- **The engineering guides are split by what a project must have, not by
+  topic.** The universal guide holds only rules that need git, source files and
+  the project's own test and lint commands. Everything that presumes
+  requirements files, held-out tests, judges or a harness is in the two opt-in
+  guides, behind `--with-agentic`. E13 is the evidence.
+- **An `AGENTS.md` section selects; it does not compress.** It holds the rules
+  an agent needs most often, eight at most, each one followable without the
+  guide, plus the trigger for reading the guide. A test caps the count.
+- **Thresholds sit in one table per guide,** "Where the numbers come from", with
+  their source or the statement that they are defaults from one project. The
+  prose names the limit.
+- **Standing rules stay in always-loaded text; only procedures become skills.**
+  A skill is matched against the task description. A rule such as "keep comments
+  true" applies as a side effect of almost any task, so no description predicts
+  it: a broad description loads the whole guide every time, and a narrow one
+  skips the rule silently. The three layers are the section in `AGENTS.md`, the
+  guide in `docs/`, and a skill for a discrete job. This is reasoning from how
+  the mechanisms load, not a measurement.
+  - Two procedures were taken out of the guides as skills on this test: someone
+    asks for it by name or an event starts it; it has ordered steps and a
+    finished output; it is needed rarely; skipping it is visible. They are
+    `fix-escaped-defect` and `distill-lessons`.
+  - Considered and left as rules or scripts: the cold-checkout test, writing a
+    worker task, the standing-rule lifecycle, the benchmark preflight, updating
+    dexiotites in a project. Considered as a maintainer-only skill and not
+    built: adding a language or harness.
+- **Lessons come back from projects as findings, not as patches.** A session
+  inside one project cannot judge what is general, and does not know this repo's
+  structure. So `distill-lessons` reports what the project does, with its
+  evidence, its numbers and what it needs, and keeps the project's names. This
+  repo decides what becomes a rule and where. `MAINTENANCE.md` section 2 has the
+  receiving steps.
+- **Markdown prose wraps at 80 columns, and a script checks it.** The script is
+  the project's own, in Python, like the other two gates: a maintained Markdown
+  linter would need Node or Ruby in every project. Its fix mode refills only the
+  paragraphs and list items that hold a long line, and refuses blocks it cannot
+  refill safely. It skips files the installer owns, so a project is never failed
+  by dexiotites' own text.
+  - The repo's files were rewrapped in one commit. Every file renders to the
+    same HTML as before; that was checked with a CommonMark renderer.
+  - `skills/` is not wrapped. Those files mirror the account copies, so wrapping
+    them here would put all eight out of step. Undecided whether to wrap the
+    account copies.
+- **Both shipped rule files are `always_on`.** Antigravity loads a file in
+  `.agents/rules/` only if it starts with trigger frontmatter (E15). The pointer
+  to `PROJECT_INSTRUCTIONS.md` applies before any task, and the personal
+  defaults shape every reply, so neither can wait for a `model_decision`
+  trigger. No shipped file is a `model_decision` rule. Wrapping the two opt-in
+  guides in such rules was offered and not decided.
 
 ## 2. Working conventions and traps
 
-- Read `MAINTENANCE.md` before editing `skills/`, `instructions/` or `README.md`.
-- Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` and read the result
-  before committing or pushing. A stray `__pycache__` under `skills/` fails the hygiene test.
-- `tests/mutation_audit.py` plants one fault at a time and reports any the suite misses. Run
-  it after adding or changing a test, and add a mutation for each new invariant. A full run
-  took about 25 minutes at 84 mutations; `-k TEXT` runs the mutations whose name holds TEXT.
-- A mutation names an exact piece of source text. When a change rewrites that text, the
-  mutation matches nothing and the audit stops there. Check after any refactoring that every
-  mutation still matches once; the term for one that does not is a stale mutant.
-- Helper scripts are embedded in their skill's `SKILL.md` and must match the file in
-  `scripts/` byte for byte: `comment_diff_check.py`, `comment_load.py`, `sync_classify.py`.
-- Editing anything under `skills/` means the account copy needs the same edit (a review card),
-  then a `sync-skills-repo` run to record the new sync point in `skills/.sync-base.json`.
-- Commits in dexiotites are authored as the maintainer, with a co-author trailer for the agent.
-- From a cloud chat linked to the maintainer's computer: git there needs delete permission for the folder,
-  and that permission lapses between sessions. A pull without it leaves lock files behind.
-- A cloud chat can do repo work without the maintainer's computer: clone from GitHub, download
-  lua-language-server 3.19.2 from its GitHub releases, `pip install ruff`. cargo was present;
-  detekt was not. Pushing needs the repo added to the session with push access.
-- A cloud chat whose link to the computer has file tools but no shell can read and copy files
-  there, and cannot run the installer or git.
+- Read `MAINTENANCE.md` before editing `skills/`, `instructions/` or
+  `README.md`.
+- Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` and
+  read the result before committing or pushing. A stray `__pycache__` under
+  `skills/` fails the hygiene test.
+- `tests/mutation_audit.py` plants one fault at a time and reports any the suite
+  misses. Run it after adding or changing a test, and add a mutation for each
+  new invariant. A full run took about 25 minutes at 84 mutations; `-k TEXT`
+  runs the mutations whose name holds TEXT.
+- A mutation names an exact piece of source text. When a change rewrites that
+  text, the mutation matches nothing and the audit stops there. Check after any
+  refactoring that every mutation still matches once; the term for one that does
+  not is a stale mutant.
+- Helper scripts are embedded in their skill's `SKILL.md` and must match the
+  file in `scripts/` byte for byte: `comment_diff_check.py`, `comment_load.py`,
+  `sync_classify.py`.
+- Editing anything under `skills/` means the account copy needs the same edit (a
+  review card), then a `sync-skills-repo` run to record the new sync point in
+  `skills/.sync-base.json`.
+- Commits in dexiotites are authored as the maintainer, with a co-author trailer
+  for the agent.
+- From a cloud chat linked to the maintainer's computer: git there needs delete
+  permission for the folder, and that permission lapses between sessions. A pull
+  without it leaves lock files behind.
+- A cloud chat can do repo work without the maintainer's computer: clone from
+  GitHub, download lua-language-server 3.19.2 from its GitHub releases,
+  `pip install ruff`. cargo was present; detekt was not. Pushing needs the repo
+  added to the session with push access.
+- A cloud chat whose link to the computer has file tools but no shell can read
+  and copy files there, and cannot run the installer or git.
 
 ## 3. Evidence that changed a decision
 
-Only results that were unexpected, or that changed what was built. Each entry gives what was
-expected, what was found, and what changed. The experiments ran in mid-November 2026. "Agent"
-means a fresh Claude Sonnet instance at medium reasoning effort that had not seen the work it
-was judging.
+Only results that were unexpected, or that changed what was built. Each entry
+gives what was expected, what was found, and what changed. The experiments ran
+in mid-November 2026. "Agent" means a fresh Claude Sonnet instance at medium
+reasoning effort that had not seen the work it was judging.
 
 ### E1. A submodule made the host project lint dexiotites' code
 
-- **Expected.** A git submodule would be the lowest-effort way to share the standard.
-- **Found.** With dexiotites as a submodule of a copy of turtle, `ruff check --select D .` from
-  the project root reported on seven of dexiotites' own Python files as if they belonged to the
-  project. A fresh clone without `--recurse-submodules` leaves the folder empty, so every link
-  into it dangles. And two parts of the install can never be links: the `AGENTS.md` section and
-  Cargo's `[lints]` tables.
-- **Changed.** The submodule was dropped. Since an installer was needed for the unlinkable
-  parts anyway, it copies everything.
+- **Expected.** A git submodule would be the lowest-effort way to share the
+  standard.
+- **Found.** With dexiotites as a submodule of a copy of turtle,
+  `ruff check --select D .` from the project root reported on seven of
+  dexiotites' own Python files as if they belonged to the project. A fresh clone
+  without `--recurse-submodules` leaves the folder empty, so every link into it
+  dangles. And two parts of the install can never be links: the `AGENTS.md`
+  section and Cargo's `[lints]` tables.
+- **Changed.** The submodule was dropped. Since an installer was needed for the
+  unlinkable parts anyway, it copies everything.
 
 ### E2. Both real projects were already out of date, silently
 
 - **Expected.** The hand-copied installs in turtle and GneissFind were current.
-- **Found.** Both still held the first version of the standard: no Lua support, no linter
-  configs, no doc-linter rule in `AGENTS.md`. Nothing had signalled this.
-- **Changed.** This is why the manifest records the source commit and why `--check` exists.
-  Drift, not first-time setup, became the problem the installer is built to solve.
+- **Found.** Both still held the first version of the standard: no Lua support,
+  no linter configs, no doc-linter rule in `AGENTS.md`. Nothing had signalled
+  this.
+- **Changed.** This is why the manifest records the source commit and why
+  `--check` exists. Drift, not first-time setup, became the problem the
+  installer is built to solve.
 
 ### E3. The old manual procedure passed the clean-room test too
 
-- **Expected.** Agents following the old README by hand would make mistakes that the installer
-  would prevent.
-- **Found.** Seven agents, one scenario each, graded by a script written and hashed before any
-  of them ran.
+- **Expected.** Agents following the old README by hand would make mistakes that
+  the installer would prevent.
+- **Found.** Seven agents, one scenario each, graded by a script written and
+  hashed before any of them ran.
 
   | Scenario | Criteria passed |
   |---|---|
@@ -172,57 +220,64 @@ was judging.
   | Update after the standard changed | 4 of 4 |
   | Update when the project had edited its copy of the guide | 1 of 3 |
 
-- **Changed.** The claim for the installer was narrowed. Its measured benefit is in updates and
-  drift detection, not in first installs. The README was reworded to match.
-- **Limits.** One run per scenario. The agents' context also held instruction files from the
-  launching session, so the room was not perfectly clean.
+- **Changed.** The claim for the installer was narrowed. Its measured benefit is
+  in updates and drift detection, not in first installs. The README was reworded
+  to match.
+- **Limits.** One run per scenario. The agents' context also held instruction
+  files from the launching session, so the room was not perfectly clean.
 
 ### E4. The one failed scenario was a better answer than the grading criteria
 
-- **Expected.** Faced with a locally edited guide, an agent would stop at the conflict, or keep
-  the local rule inside the guide.
-- **Found.** The agent moved the local rule into `AGENTS.md`, restored the guide from git
-  history and updated, without `--force` and without losing the rule. It scored 1 of 3 because
-  the criteria had assumed the rule must stay in the guide.
-- **Changed.** The README now says where project-specific rules go, how to keep local content
-  before using `--force`, and that a failing doc-linter gate right after installing into
-  existing code is expected. The later `PROJECT_INSTRUCTIONS.md` file gives such rules a home
-  the installer never overwrites.
+- **Expected.** Faced with a locally edited guide, an agent would stop at the
+  conflict, or keep the local rule inside the guide.
+- **Found.** The agent moved the local rule into `AGENTS.md`, restored the guide
+  from git history and updated, without `--force` and without losing the rule.
+  It scored 1 of 3 because the criteria had assumed the rule must stay in the
+  guide.
+- **Changed.** The README now says where project-specific rules go, how to keep
+  local content before using `--force`, and that a failing doc-linter gate right
+  after installing into existing code is expected. The later
+  `PROJECT_INSTRUCTIONS.md` file gives such rules a home the installer never
+  overwrites.
 
 ### E5. The Rust gate demanded fixes a comment-only pass cannot make
 
-- **Expected.** `cargo clippy --all-targets -- -D warnings` was a documentation gate.
-- **Found.** On turtle it failed on one missing crate doc and on three `needless_return` style
-  lints. The standard forbids code changes during a retrofit, so the gate could not be passed
-  by following the standard.
-- **Changed.** The gate became `-D missing_docs` with the clippy doc lints set to `deny`. The
-  same code now fails on the missing doc only; the style lints show as warnings.
+- **Expected.** `cargo clippy --all-targets -- -D warnings` was a documentation
+  gate.
+- **Found.** On turtle it failed on one missing crate doc and on three
+  `needless_return` style lints. The standard forbids code changes during a
+  retrofit, so the gate could not be passed by following the standard.
+- **Changed.** The gate became `-D missing_docs` with the clippy doc lints set
+  to `deny`. The same code now fails on the missing doc only; the style lints
+  show as warnings.
 
 ### E6. The test suite missed two planted faults
 
 - **Expected.** A suite that passed was a suite that guarded the rules.
 - **Found.** The mutation audit plants one fault at a time. Two survived:
-  1. Weakening the ruff config. The gate command passes `--select D` itself, so that config
-     line had no effect on the gate. The fault was harmless, and the mutation was replaced by
-     one that matters.
-  2. Lowering one clippy lint from `deny` to `warn`. The bad sample project failed anyway on
-     other findings, which hid the change.
+  1. Weakening the ruff config. The gate command passes `--select D` itself, so
+     that config line had no effect on the gate. The fault was harmless, and the
+     mutation was replaced by one that matters.
+  2. Lowering one clippy lint from `deny` to `warn`. The bad sample project
+     failed anyway on other findings, which hid the change.
 
-  Writing the mutations also showed that no test checked the case where `CLAUDE.md` is a
-  symlink to `AGENTS.md`.
-- **Changed.** The Rust lint test now requires each lint to appear as an error by name. The
-  symlink case got an assertion. The audit became a standing tool; its last full run caught 40
-  of 40.
-- **Accepted gaps.** Two faults no test is meant to catch: a rule reworded in the guide while
-  the `AGENTS.md` summary keeps the old meaning, and a skill edited in the repo but not in the
-  account.
+  Writing the mutations also showed that no test checked the case where
+  `CLAUDE.md` is a symlink to `AGENTS.md`.
+- **Changed.** The Rust lint test now requires each lint to appear as an error
+  by name. The symlink case got an assertion. The audit became a standing tool;
+  its last full run caught 40 of 40.
+- **Accepted gaps.** Two faults no test is meant to catch: a rule reworded in
+  the guide while the `AGENTS.md` summary keeps the old meaning, and a skill
+  edited in the repo but not in the account.
 
 ### E7. GneissFind's comments were complete; the problem was load
 
-- **Expected.** Comments that were exhausting to read were probably also missing things.
-- **Found.** An agent given only the comments of all 18 main source files, with the code
-  removed, recovered all 18 components and 34 of the 40 dependency edges, and reconstructed the
-  runtime pipeline. Content was not the problem. Density was, per 100 doc-comment sentences:
+- **Expected.** Comments that were exhausting to read were probably also missing
+  things.
+- **Found.** An agent given only the comments of all 18 main source files, with
+  the code removed, recovered all 18 components and 34 of the 40 dependency
+  edges, and reconstructed the runtime pipeline. Content was not the problem.
+  Density was, per 100 doc-comment sentences:
 
   | Measure | Count |
   |---|---|
@@ -232,63 +287,69 @@ was judging.
   | Pointers to another file | 18 |
   | Links to private members | 11 |
 
-- **Changed.** The Voice section adds no new required content. It governs form: where a fact
-  goes, and how much one sentence may carry.
+- **Changed.** The Voice section adds no new required content. It governs form:
+  where a fact goes, and how much one sentence may carry.
 
 ### E8. An agent reader under-reported the overload that Jim felt
 
 - **Expected.** A blind agent reader could stand in for a tired human reader.
-- **Found.** Asked to rate 13 type comments, the agent could state the purpose of all 13 and
-  rated only about one sentence in eight as overloaded. Jim found the same comments exhausting.
-  The mechanical counts in E7 matched his experience better. The agent was good at a
-  different job: it found missing caller contracts and three places where comments contradict
-  each other.
-- **Changed.** Voice is checked two ways. `comment_load.py` counts form; an agent read-through
-  then looks for meaning, with the counter's report as its input. Neither is trusted alone.
+- **Found.** Asked to rate 13 type comments, the agent could state the purpose
+  of all 13 and rated only about one sentence in eight as overloaded. Jim found
+  the same comments exhausting. The mechanical counts in E7 matched his
+  experience better. The agent was good at a different job: it found missing
+  caller contracts and three places where comments contradict each other.
+- **Changed.** Voice is checked two ways. `comment_load.py` counts form; an
+  agent read-through then looks for meaning, with the counter's report as its
+  input. Neither is trusted alone.
 
 ### E9. The first Voice draft made comments lighter by deleting contract
 
 - **Expected.** Applying the draft rules would cut load and lose nothing.
-- **Found.** On three GneissFind files, heavy sentences fell from 8 to 0 and parentheticals
-  from 26 to 2. A blind A/B reader preferred the rewrite and counted caller-contract gaps
-  falling from 7 to 1. But the rewrite had dropped output file names, the session folder path
-  and the tile geometry, all of which Jim's own rewrite kept. Two smaller surprises: the word
-  count rose from 750 to 1,224, and the draft's own example of "say what it is before you name
-  it" broke the no-parentheticals rule.
-- **Changed.** Section 10 now states that anything visible outside the code is contract and
-  stays in the doc comment: file names, paths, data layouts. The example was fixed. Growth in
-  length is accepted, because detail moves inline and contracts are added.
-- **Limits.** Three files, one run. The wording that shipped was revised after the trial and
-  has not been trialled itself.
+- **Found.** On three GneissFind files, heavy sentences fell from 8 to 0 and
+  parentheticals from 26 to 2. A blind A/B reader preferred the rewrite and
+  counted caller-contract gaps falling from 7 to 1. But the rewrite had dropped
+  output file names, the session folder path and the tile geometry, all of which
+  Jim's own rewrite kept. Two smaller surprises: the word count rose from 750 to
+  1,224, and the draft's own example of "say what it is before you name it"
+  broke the no-parentheticals rule.
+- **Changed.** Section 10 now states that anything visible outside the code is
+  contract and stays in the doc comment: file names, paths, data layouts. The
+  example was fixed. Growth in length is accepted, because detail moves inline
+  and contracts are added.
+- **Limits.** Three files, one run. The wording that shipped was revised after
+  the trial and has not been trialled itself.
 
 ### E10. Four draft rules contradicted antirez's essay
 
 - **Expected.** The draft rules agreed with the essay they cited.
-- **Found.** Read in full, the essay disagreed on four points. Guide comments are not to be
-  used sparingly. Saying what code does is right when that is cheaper than reading the code.
-  Teacher comments may sit above a function, with numbered steps repeated at the code.
-  Unfinished work belongs in the file's design comment.
+- **Found.** Read in full, the essay disagreed on four points. Guide comments
+  are not to be used sparingly. Saying what code does is right when that is
+  cheaper than reading the code. Teacher comments may sit above a function, with
+  numbered steps repeated at the code. Unfinished work belongs in the file's
+  design comment.
 - **Changed.** All four rules were rewritten to follow the essay.
 
 ### E11. Tested and unsurprising (to 2026-11-23)
 
 Recorded so that a later reader knows these were checked. No decision changed.
 
-- The installer's commit holds only its own changes. Rehearsed on turtle with uncommitted
-  dependency lines in `Cargo.toml`: they stayed out of the commit and in the working file. On
-  GneissFind, another session's concurrent edits also stayed uncommitted.
+- The installer's commit holds only its own changes. Rehearsed on turtle with
+  uncommitted dependency lines in `Cargo.toml`: they stayed out of the commit
+  and in the working file. On GneissFind, another session's concurrent edits
+  also stayed uncommitted.
 - The installer works when run from a submodule (12 of 12).
-- An agent retrofitted two turtle files using only the installed project (6 of 6).
-- Each linter config flags the bad sample project and passes the good one, using the real
-  tools: detekt, cargo clippy and rustdoc, ruff, lua-language-server.
+- An agent retrofitted two turtle files using only the installed project (6 of
+  6).
+- Each linter config flags the bad sample project and passes the good one, using
+  the real tools: detekt, cargo clippy and rustdoc, ruff, lua-language-server.
 
 ### E12. The Lua language server checked far fewer functions than assumed
 
-Run on 2026-11-23 with lua-language-server 3.19.2 and the shipped `luarc-docs.json`, on one
-probe file per way of declaring a function.
+Run on 2026-11-23 with lua-language-server 3.19.2 and the shipped
+`luarc-docs.json`, on one probe file per way of declaring a function.
 
-- **Expected.** `missing-local-export-doc` covered exported locals, and the gap was limited to
-  locals returned in a table.
+- **Expected.** `missing-local-export-doc` covered exported locals, and the gap
+  was limited to locals returned in a table.
 - **Found.**
 
   | Declaration, undocumented | Reported? |
@@ -301,110 +362,128 @@ probe file per way of declaring a function.
   | Field declaration: `function M.f()` | No |
   | Field assignment: `M.f = function()` | No |
 
-  So the commonest module style, functions declared as fields of a returned table, was never
-  checked. The old bad fixture hid this: its undocumented `function M.slant_range` was passed,
-  and the fixture failed on its global and on one incomplete signature. Also, a function with
-  a description and no annotations passes `incomplete-signature-doc`, which fires only once
-  one annotation exists.
-- **Changed.** The checker covers every named function, not only locals. It requires a
-  `---@param` line per parameter, which also arms the server's own check of `---@return` for
-  every function that has a parameter. The lint test now names each finding the checker must
-  report, so a fixture can no longer fail for some other reason.
-- **Limits.** One server version. Nested forms beyond those in the table were not probed.
+  So the commonest module style, functions declared as fields of a returned
+  table, was never checked. The old bad fixture hid this: its undocumented
+  `function M.slant_range` was passed, and the fixture failed on its global and
+  on one incomplete signature. Also, a function with a description and no
+  annotations passes `incomplete-signature-doc`, which fires only once one
+  annotation exists.
+- **Changed.** The checker covers every named function, not only locals. It
+  requires a `---@param` line per parameter, which also arms the server's own
+  check of `---@return` for every function that has a parameter. The lint test
+  now names each finding the checker must report, so a fixture can no longer
+  fail for some other reason.
+- **Limits.** One server version. Nested forms beyond those in the table were
+  not probed.
 
 ### E13. "Make it project-agnostic" removed the names and kept the machinery
 
 Run on 2026-12-02 and 2026-12-03.
 
-- **Expected.** Guides drafted inside one project, with the instruction to make them
-  agnostic to project and agent, would hold rules any project could follow.
-- **Found.** Three drafted files arrived: a software engineering guide, a harness guide and
-  a nine-bullet summary. Dropped into the repo they broke no test, because the installer
-  ignored them. Read against the commenting pair, they failed in four ways:
-  1. Roughly a third of the engineering guide was universal. The rest presumed hash-linked
-     requirements, held-out tests, judges or a worker harness. The harness guide applied only
-     to a project that builds a harness.
-  2. The summary could not be followed without the guides. Its bullets were compressed
-     pointers, about 35 constraints in nine lines, with no trigger for reading the guides.
+- **Expected.** Guides drafted inside one project, with the instruction to make
+  them agnostic to project and agent, would hold rules any project could follow.
+- **Found.** Three drafted files arrived: a software engineering guide, a
+  harness guide and a nine-bullet summary. Dropped into the repo they broke no
+  test, because the installer ignored them. Read against the commenting pair,
+  they failed in four ways:
+  1. Roughly a third of the engineering guide was universal. The rest presumed
+     hash-linked requirements, held-out tests, judges or a worker harness. The
+     harness guide applied only to a project that builds a harness.
+  2. The summary could not be followed without the guides. Its bullets were
+     compressed pointers, about 35 constraints in nine lines, with no trigger
+     for reading the guides.
   3. Nothing was mechanically checkable.
   4. Thresholds from one project were stated as general limits, with no source.
 
-  Asked why, the drafting session named three mechanisms. It had replaced the project's
-  names with generic phrases while keeping its architecture as an unstated precondition. It
-  had resolved a conflict in the request silently: "project-agnostic" against "distill our
-  hard-won gains", many of which were tunings. And it had treated the summary as a tenfold
-  compression of two manuals, checking its byte count and not its rule count.
-- **Changed.** The split by precondition, `--with-agentic`, the eight-rule sections, the
-  numbers tables and the portable-paths gate. Three rules entered the universal guide: a
-  general rule is tested on an unlike case; a number keeps its source; a conflict in a task
-  is reported. `MAINTENANCE.md` gained the counter-anchor test and the cold read. The
-  `distill-lessons` skill exists so that the next project reports findings instead.
+  Asked why, the drafting session named three mechanisms. It had replaced the
+  project's names with generic phrases while keeping its architecture as an
+  unstated precondition. It had resolved a conflict in the request silently:
+  "project-agnostic" against "distill our hard-won gains", many of which were
+  tunings. And it had treated the summary as a tenfold compression of two
+  manuals, checking its byte count and not its rule count.
+- **Changed.** The split by precondition, `--with-agentic`, the eight-rule
+  sections, the numbers tables and the portable-paths gate. Three rules entered
+  the universal guide: a general rule is tested on an unlike case; a number
+  keeps its source; a conflict in a task is reported. `MAINTENANCE.md` gained
+  the counter-anchor test and the cold read. The `distill-lessons` skill exists
+  so that the next project reports findings instead.
 - **Limits.** One episode. The skill built in response has not been run.
 
 ### E14. Rewriting the opt-in guides for voice cut asides and added length
 
-Measured on 2026-12-03 over the guide text above the references, before and after commit
-`70e9843`.
+Measured on 2026-12-03 over the guide text above the references, before and
+after commit `70e9843`.
 
 | Guide | Asides in parentheses | Backticked names | Words |
 |---|---|---|---|
 | `AGENTIC-ENGINEERING.md` | 42 to 1 | 79 to 45 | 2,275 to 2,851 |
 | `AGENT-HARNESSES.md` | 57 to 3 | 102 to 32 | 1,850 to 2,562 |
 
-- **Expected.** Applying section 10 of the commenting guide to prose would shorten it.
-- **Found.** Length grew by about a quarter, as it did for comments in E9. Plain sentences,
-  and terms of art given after the thing they name, cost words.
-- **Changed.** Nothing was reverted. `MAINTENANCE.md` now says the Voice rules apply to guide
-  prose. Three project-specific items were dropped from the guides in the rewrite.
-- **Limits.** Counts by pattern matching. No reader was asked which version is easier.
+- **Expected.** Applying section 10 of the commenting guide to prose would
+  shorten it.
+- **Found.** Length grew by about a quarter, as it did for comments in E9. Plain
+  sentences, and terms of art given after the thing they name, cost words.
+- **Changed.** Nothing was reverted. `MAINTENANCE.md` now says the Voice rules
+  apply to guide prose. Three project-specific items were dropped from the
+  guides in the rewrite.
+- **Limits.** Counts by pattern matching. No reader was asked which version is
+  easier.
 
 ### E15. Antigravity had not been loading the shipped rule files
 
 Read on 2026-12-03 from `https://antigravity.google/docs/rules/`.
 
-- **Expected.** Antigravity loads every file in `.agents/rules/`, as the README said.
-- **Found.** The documentation says a rule file must begin with frontmatter naming a valid
-  `trigger`, and that a file without one is silently discarded. Both shipped rule files had
-  no frontmatter, from their first release until commit `8b6b46e`.
+- **Expected.** Antigravity loads every file in `.agents/rules/`, as the README
+  said.
+- **Found.** The documentation says a rule file must begin with frontmatter
+  naming a valid `trigger`, and that a file without one is silently discarded.
+  Both shipped rule files had no frontmatter, from their first release until
+  commit `8b6b46e`.
 - **Changed.** Both files declare `always_on`. A test checks every file in
   `instructions/rules/`. The README's claim was corrected.
-- **Limits.** From the documentation only. Nobody has watched Antigravity load the files.
+- **Limits.** From the documentation only. Nobody has watched Antigravity load
+  the files.
 
 ### E16. Two rule budgets were attributed to a paper that does not state them
 
-- **Expected.** The figures of 30 to 50 rules for a frontier model and 15 to 25 for a smaller
-  one came from the IFScale paper the draft cited beside them.
-- **Found.** The paper's abstract, read on 2026-12-03, reports about 68% accuracy for the
-  best models at 500 instructions, and mentions decay patterns and a bias toward earlier
-  instructions. It does not give those budgets. A second paper cited beside it, FLenQA,
-  studies input length, not instruction count.
-- **Changed.** `AGENT-HARNESSES.md` section 6 labels the budgets as the guide's own reading.
-  The FLenQA citation was corrected.
+- **Expected.** The figures of 30 to 50 rules for a frontier model and 15 to 25
+  for a smaller one came from the IFScale paper the draft cited beside them.
+- **Found.** The paper's abstract, read on 2026-12-03, reports about 68%
+  accuracy for the best models at 500 instructions, and mentions decay patterns
+  and a bias toward earlier instructions. It does not give those budgets. A
+  second paper cited beside it, FLenQA, studies input length, not instruction
+  count.
+- **Changed.** `AGENT-HARNESSES.md` section 6 labels the budgets as the guide's
+  own reading. The FLenQA citation was corrected.
 - **Limits.** Abstract only. The body of the paper was not read.
 
 ### E17. Tested and unsurprising (2026-11-28 to 2026-12-04)
 
-- The mutation audit caught every planted fault that a test is meant to catch at commit
-  `971caa0`: 82 of 84, the other two being the accepted gaps of E6. That was the last full
-  run. Later commits reran only the mutations that touch the files they changed.
-- A fresh install, with and without `--with-jim` and `--with-agentic`, passes the
-  portable-paths gate it installs. A test keeps it so.
-- An old manifest that lists skills by name migrates to "every skill" with nothing lost.
+- The mutation audit caught every planted fault that a test is meant to catch at
+  commit `971caa0`: 82 of 84, the other two being the accepted gaps of E6. That
+  was the last full run. Later commits reran only the mutations that touch the
+  files they changed.
+- A fresh install, with and without `--with-jim` and `--with-agentic`, passes
+  the portable-paths gate it installs. A test keeps it so.
+- An old manifest that lists skills by name migrates to "every skill" with
+  nothing lost.
 - The two new skills matched their account copies at the first sync.
 
 ### E18. The first findings report: what a second project confirmed, sharpened and broke
 
-Taken in on 2026-12-04. The report is `LESSONS.md` in `github.com/daemacles/round-table-hub`,
-at that repo's commit `94cdf24`, written against baseline `8b6b46e`. Three agents of
-different model families each drafted it with the `distill-lessons` skill, and one fused the
-drafts. The project is a small server that lets several coding agents and one person hold a
+Taken in on 2026-12-04. The report is `LESSONS.md` in
+`github.com/daemacles/round-table-hub`, at that repo's commit `94cdf24`, written
+against baseline `8b6b46e`. Three agents of different model families each
+drafted it with the `distill-lessons` skill, and one fused the drafts. The
+project is a small server that lets several coding agents and one person hold a
 turn-ordered conversation; the agents used it to build it.
 
-- **Expected.** The skill would yield findings a maintainer could sort without knowing the
-  project. Most of the baseline would be confirmed.
-- **Found.** The report met the skill's requirements. All 16 commits it cites exist, as do
-  all 17 files; about half its evidence cites a transcript that git ignores, which could not
-  be checked. Its "Needs" field was enough to sort every finding. Sixteen findings came back:
+- **Expected.** The skill would yield findings a maintainer could sort without
+  knowing the project. Most of the baseline would be confirmed.
+- **Found.** The report met the skill's requirements. All 16 commits it cites
+  exist, as do all 17 files; about half its evidence cites a transcript that git
+  ignores, which could not be checked. Its "Needs" field was enough to sort
+  every finding. Sixteen findings came back:
 
   | Finding | Disposition |
   |---|---|
@@ -422,108 +501,119 @@ turn-ordered conversation; the agents used it to build it.
   | F1.11, F1.13, F1.14, F1.16 | Not taken. Each needs this project's design or was seen once |
   | F1.12, F1.15, and the review parts of F1.1, F1.4 and F1.6 | Held as one cluster: how several agents review and land each other's work. See section 4 |
 
-- **Changed.** The guide edits above. The skill gained seven things the run showed it lacked:
-  a file name the user may choose; every reading of a kind when more than one fits; a split of
-  "Needs" into the part that needs nothing and the part that needs tooling; a mark on records
-  the reader cannot open; a rule that every cited record is opened while writing; and a
-  section for several agents fusing their drafts.
-- **Limits.** One project, three days. One of the three authors was of the model family that
-  wrote the skill. The fused form is not the usual case. The transcript evidence was taken on
-  trust.
+- **Changed.** The guide edits above. The skill gained seven things the run
+  showed it lacked: a file name the user may choose; every reading of a kind
+  when more than one fits; a split of "Needs" into the part that needs nothing
+  and the part that needs tooling; a mark on records the reader cannot open; a
+  rule that every cited record is opened while writing; and a section for
+  several agents fusing their drafts.
+- **Limits.** One project, three days. One of the three authors was of the model
+  family that wrote the skill. The fused form is not the usual case. The
+  transcript evidence was taken on trust.
 
 ## 4. Open threads
 
 **From the first findings report (E18)**
-- **Project rules do not reliably reach agents through `PROJECT_INSTRUCTIONS.md`.** In the
-  reporting project the file's rule went unfollowed for most of a day, for three different
-  reasons in three harnesses. OpenCode does not load the file. Antigravity loads only the rule
-  file that points to it, and the pointer's effect was lost after a compaction. Claude Code
-  imported the file from a checkout left on a stale branch, where it was empty. The project
-  moved its rules into `AGENTS.md` below the marked block and left the file as a pointer. The
-  installer still creates the file and tells projects to put their rules there. Undecided.
-- **OpenCode is not in `HARNESSES`.** It was one of the three harnesses in that project.
-- **A cluster held for a second project:** how several agents review and land each other's
-  work. Approvals name the exact commit and a new push voids them; a reviewer repeats the
-  failing-test confirmation on that commit; shared documents change through one writer;
-  reviewers come from different model families.
+- **Project rules do not reliably reach agents through
+  `PROJECT_INSTRUCTIONS.md`.** In the reporting project the file's rule went
+  unfollowed for most of a day, for three different reasons in three harnesses.
+  OpenCode does not load the file. Antigravity loads only the rule file that
+  points to it, and the pointer's effect was lost after a compaction. Claude
+  Code imported the file from a checkout left on a stale branch, where it was
+  empty. The project moved its rules into `AGENTS.md` below the marked block and
+  left the file as a pointer. The installer still creates the file and tells
+  projects to put their rules there. Undecided.
+- **OpenCode is not in `HARNESSES`.** It was one of the three harnesses in that
+  project.
+- **A cluster held for a second project:** how several agents review and land
+  each other's work. Approvals name the exact commit and a new push voids them;
+  a reviewer repeats the failing-test confirmation on that commit; shared
+  documents change through one writer; reviewers come from different model
+  families.
 
 **Not yet run**
 - The full mutation audit, since commit `971caa0`.
-- A cold read of the engineering sections: a fresh agent in a plain Kotlin or Rust project,
-  given the installed `AGENTS.md` alone, reporting every rule it cannot act on.
-  `MAINTENANCE.md` asks for this before a guide drafted elsewhere ships.
-- `fix-escaped-defect`, anywhere. `distill-lessons` has run once (E18); the test still owed
-  is to run it in the project the engineering guides came from, and compare its findings
-  with what was extracted by hand in E13.
-- The installer, in any real project, since the engineering guides were added. The first run
-  will add the engineering section, the gate script and four skills. Expect the new gate to
-  report real home-directory paths, and expect a conflict where a project already has its own
-  `docs/SOFTWARE-ENGINEERING.md`.
-- The Lua checker, through the installer, on a real project. It has run on fixtures, probe
-  files and copies of one project's Lua.
+- A cold read of the engineering sections: a fresh agent in a plain Kotlin or
+  Rust project, given the installed `AGENTS.md` alone, reporting every rule it
+  cannot act on. `MAINTENANCE.md` asks for this before a guide drafted elsewhere
+  ships.
+- `fix-escaped-defect`, anywhere. `distill-lessons` has run once (E18); the test
+  still owed is to run it in the project the engineering guides came from, and
+  compare its findings with what was extracted by hand in E13.
+- The installer, in any real project, since the engineering guides were added.
+  The first run will add the engineering section, the gate script and four
+  skills. Expect the new gate to report real home-directory paths, and expect a
+  conflict where a project already has its own `docs/SOFTWARE-ENGINEERING.md`.
+- The Lua checker, through the installer, on a real project. It has run on
+  fixtures, probe files and copies of one project's Lua.
 
 **Never verified**
-- Antigravity's behaviour in practice: that it loads the rule files now that they have
-  frontmatter, and that an agent follows the pointer to `PROJECT_INSTRUCTIONS.md`.
-- Whether Claude Code strips frontmatter from a file imported through `CLAUDE.md`. If it does
-  not, the four frontmatter lines of the personal defaults are read as ordinary text.
-- Which copy Claude Code uses when a project's `.claude/skills/` holds a skill that the
-  user's account also has under the same name.
-- The references of the two opt-in guides. Three are dated 2026 and were not looked up. The
-  note on Humble and Farley no longer credits that book with the term "protocol driver",
-  on a belief that was not checked.
+- Antigravity's behaviour in practice: that it loads the rule files now that
+  they have frontmatter, and that an agent follows the pointer to
+  `PROJECT_INSTRUCTIONS.md`.
+- Whether Claude Code strips frontmatter from a file imported through
+  `CLAUDE.md`. If it does not, the four frontmatter lines of the personal
+  defaults are read as ordinary text.
+- Which copy Claude Code uses when a project's `.claude/skills/` holds a skill
+  that the user's account also has under the same name.
+- The references of the two opt-in guides. Three are dated 2026 and were not
+  looked up. The note on Humble and Farley no longer credits that book with the
+  term "protocol driver", on a belief that was not checked.
 - No agent has followed the README's "Extending" section cold.
 - The Kotlin lint test has been skipped in every cloud run, for lack of detekt.
 
 **Known weaknesses**
-- The Voice section's shipped wording was never trialled; only its first draft was (E9).
-- `comment_load.py` is noisy when a file name is the subject of a comment, and when a
-  function summary names its own parameter.
+- The Voice section's shipped wording was never trialled; only its first draft
+  was (E9).
+- `comment_load.py` is noisy when a file name is the subject of a comment, and
+  when a function summary names its own parameter.
 - The repo's own Python comments were brought only partly into the voice.
-- A Lua function with no parameters that returns a value can lack `---@return` and pass both
-  gate commands.
-- A project that edits its installed `.luarc.json` to set `workspace.ignoreDir` gets a
-  conflict on the next update. The setting has no other home yet.
-- `annotate-code`'s gate step names the language server in a list that defers to the guide.
-  It is not wrong, and it does not mention the second Lua command.
-- The portable-paths gate looks only for home-directory paths. Hostnames, hardware names and
-  secrets rest on review. A check for unanchored `.gitignore` rules was suggested and not
-  built.
-- `--with-jim` and `--with-agentic` are remembered and cannot be switched off again.
+- A Lua function with no parameters that returns a value can lack `---@return`
+  and pass both gate commands.
+- A project that edits its installed `.luarc.json` to set `workspace.ignoreDir`
+  gets a conflict on the next update. The setting has no other home yet.
+- `annotate-code`'s gate step names the language server in a list that defers to
+  the guide. It is not wrong, and it does not mention the second Lua command.
+- The portable-paths gate looks only for home-directory paths. Hostnames,
+  hardware names and secrets rest on review. A check for unanchored `.gitignore`
+  rules was suggested and not built.
+- `--with-jim` and `--with-agentic` are remembered and cannot be switched off
+  again.
 
 **Open decisions**
-- Whether to wrap the two opt-in guides in `model_decision` rule files for Antigravity,
-  replacing their always-on section there.
-- Whether `prompt-guide-update` rewrites `instructions/rules/jim-defaults.md`. If it does, it
-  must keep the frontmatter.
-- Whether taking in a findings report needs a maintainer-only skill, or the steps in
-  `MAINTENANCE.md` are enough.
+- Whether to wrap the two opt-in guides in `model_decision` rule files for
+  Antigravity, replacing their always-on section there.
+- Whether `prompt-guide-update` rewrites `instructions/rules/jim-defaults.md`.
+  If it does, it must keep the frontmatter.
+- Whether taking in a findings report needs a maintainer-only skill, or the
+  steps in `MAINTENANCE.md` are enough.
 
 **Open-source readiness**
-- The README links the maintainer's prompting-guide document; three skills are written for
-  his setup.
+- The README links the maintainer's prompting-guide document; three skills are
+  written for his setup.
 - The merged `project-installer` branch still exists on the remote.
 
 **An idea not started: rereading a guide after compaction**
-- A guide is read into the conversation, so a context compaction can summarize it away,
-  while the `AGENTS.md` sections are reloaded by the harness.
-- Preprints read on 2026-12-04 suggest that the loss is real and that the cheap remedy is to
-  supply the text again. One study found that on average 17% of planted standing
-  instructions survived a compaction, and that appending the instruction again restored
-  compliance to 98.4% (arXiv 2608.11242). Another found that summaries kept 5% to 16% of
-  recurring literal details, against 79.1% for mechanical extraction (arXiv 2610.31710).
-  Neither tested a guide read on demand.
-- Candidates for dexiotites: a kernel rule or a harness hook that rereads the guide after a
-  compaction; a revision stamp at the head of each guide, cited in the agent's final report.
-  Nothing has been built or measured.
+- A guide is read into the conversation, so a context compaction can summarize
+  it away, while the `AGENTS.md` sections are reloaded by the harness.
+- Preprints read on 2026-12-04 suggest that the loss is real and that the cheap
+  remedy is to supply the text again. One study found that on average 17% of
+  planted standing instructions survived a compaction, and that appending the
+  instruction again restored compliance to 98.4% (arXiv 2608.11242). Another
+  found that summaries kept 5% to 16% of recurring literal details, against
+  79.1% for mechanical extraction (arXiv 2610.31710). Neither tested a guide
+  read on demand.
+- Candidates for dexiotites: a kernel rule or a harness hook that rereads the
+  guide after a compaction; a revision stamp at the head of each guide, cited in
+  the agent's final report. Nothing has been built or measured.
 
 ## 5. What this file does not hold
 
-- The raw material behind section 3: the agents' full reports, the grader script, the
-  per-mutation output, the blind reader's per-comment scores, the trial diff of three
-  files, the Lua probe files. All were working files in temporary workspaces. Anything
-  beyond section 3 would have to be rerun.
-- Where the maintainer's projects and clones live, and the state of each project's install.
-  Those belong to the projects.
-- Bugs that retrofit agents suspected in the projects they worked on. Those belong to the
-  projects too.
+- The raw material behind section 3: the agents' full reports, the grader
+  script, the per-mutation output, the blind reader's per-comment scores, the
+  trial diff of three files, the Lua probe files. All were working files in
+  temporary workspaces. Anything beyond section 3 would have to be rerun.
+- Where the maintainer's projects and clones live, and the state of each
+  project's install. Those belong to the projects.
+- Bugs that retrofit agents suspected in the projects they worked on. Those
+  belong to the projects too.

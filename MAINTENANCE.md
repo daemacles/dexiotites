@@ -1,166 +1,201 @@
 # Maintenance & Authoring Checklist (`dexiotites`)
 
-This checklist guards against semantic and cross-agent regressions that lower-tier models
-commonly miss. Mechanical invariants (embedded-file byte parity, `#!` executable bits, valid
-`SKILL.md` frontmatter, `README.md` skill-table coverage and external-requirements column,
-guide section numbers and the citations of them, finish-gate commands, file paths and links named in the docs, trailing
-newlines, and clean skill folders with no `__pycache__`) are enforced automatically by
-`tests/test_repo_hygiene.py`. `tests/mutation_audit.py` checks the tests themselves: it plants
-one fault at a time and reports any that the suite fails to catch.
+This checklist guards against semantic and cross-agent regressions that
+lower-tier models commonly miss. Mechanical invariants (embedded-file byte
+parity, `#!` executable bits, valid `SKILL.md` frontmatter, `README.md`
+skill-table coverage and external-requirements column, guide section numbers and
+the citations of them, finish-gate commands, file paths and links named in the
+docs, trailing newlines, and clean skill folders with no `__pycache__`) are
+enforced automatically by `tests/test_repo_hygiene.py`.
+`tests/mutation_audit.py` checks the tests themselves: it plants one fault at a
+time and reports any that the suite fails to catch.
 
 **Required gate on every edit:**
 1. Read and check every section below that matches what you touched.
-2. Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` and fix any failure
-   before committing or finishing.
+2. Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` and
+   fix any failure before committing or finishing.
 
 ---
 
 ## 1. Editing or adding a `SKILL.md`
 
-- **A new skill folder is installed into every project.** `install.py` copies every folder in
-  `skills/` that has a `SKILL.md`, and an update brings it to projects that installed earlier.
-  Give it an entry in `SKILL_RULES` in `install.py` and a row in the matching `README.md` skills
-  table. The entry records two decisions: whether the skill is personal (installed only with
-  `--with-jim`), and which Claude-only tools it needs, which the installer prints as a note.
-  *(A hygiene test fails until the entry exists, so no skill reaches projects unreviewed.)*
-- **Plain-language activation (`description:`):** State *what* the skill does and *when* to use
-  it in third person without assuming slash commands (`/foo`) are the only trigger.
-  *(Prevents silent non-activation in description-routed agents like Antigravity.)*
-- **Step 0 vs. Step N dependency audit:** List every MCP connector, CLI binary, and external
-  skill called anywhere in Steps 1..N. Verify each one is checked in Step 0 / Preconditions
-  (for example, **both** Google Drive and Google Docs if both are called) and listed in
-  `README.md`'s external-requirements column.
-- **Advertisement parity:** Every flag/argument in the Arguments table and every section heading
-  in the Template must have concrete rules in the body.
-  *(Prevents hollow options like advertising an evaluation harness with an undefined appendix.)*
-- **Explicit interactive pauses:** Whenever a step asks the user questions that a later step acts
-  on, write **"stop and wait for the user's reply"** at the end of that step.
-  *(Prevents lower-tier models from assuming defaults and completing both steps in a single turn.)*
-- **Zero-context subagent isolation:** Whenever a step spawns a "fresh" or "cold-read" subagent,
-  explicitly forbid reading workspace files, git history, and transcripts inside the subagent
-  prompt.
-  *(Coding-agent subagents in Antigravity and Claude Code inherit file/search tools by default.)*
-- **Workspace vs. Claude Project storage:** In portable skills (`annotate-code`, `distill-spec`,
-  and future repo-usable skills), pair every mention of "Project knowledge" or "attached files"
-  with its git-workspace equivalent (`docs/`, `specs/`, `AGENTS.md`).
-- **Coupled state across skills:** If Skill A updates data that Skill B embeds as a fallback
-  snapshot (e.g., `prompt-guide-update` Section 1 vs. `prompt-lint`'s fallback checklist), add a
-  reminder at Skill A's verification/reply step naming Skill B's file.
+- **A new skill folder is installed into every project.** `install.py` copies
+  every folder in `skills/` that has a `SKILL.md`, and an update brings it to
+  projects that installed earlier. Give it an entry in `SKILL_RULES` in
+  `install.py` and a row in the matching `README.md` skills table. The entry
+  records two decisions: whether the skill is personal (installed only with
+  `--with-jim`), and which Claude-only tools it needs, which the installer
+  prints as a note. *(A hygiene test fails until the entry exists, so no skill
+  reaches projects unreviewed.)*
+- **Plain-language activation (`description:`):** State *what* the skill does
+  and *when* to use it in third person without assuming slash commands (`/foo`)
+  are the only trigger. *(Prevents silent non-activation in description-routed
+  agents like Antigravity.)*
+- **Step 0 vs. Step N dependency audit:** List every MCP connector, CLI binary,
+  and external skill called anywhere in Steps 1..N. Verify each one is checked
+  in Step 0 / Preconditions (for example, **both** Google Drive and Google Docs
+  if both are called) and listed in `README.md`'s external-requirements column.
+- **Advertisement parity:** Every flag/argument in the Arguments table and every
+  section heading in the Template must have concrete rules in the body.
+  *(Prevents hollow options like advertising an evaluation harness with an
+  undefined appendix.)*
+- **Explicit interactive pauses:** Whenever a step asks the user questions that
+  a later step acts on, write **"stop and wait for the user's reply"** at the
+  end of that step. *(Prevents lower-tier models from assuming defaults and
+  completing both steps in a single turn.)*
+- **Zero-context subagent isolation:** Whenever a step spawns a "fresh" or
+  "cold-read" subagent, explicitly forbid reading workspace files, git history,
+  and transcripts inside the subagent prompt. *(Coding-agent subagents in
+  Antigravity and Claude Code inherit file/search tools by default.)*
+- **Workspace vs. Claude Project storage:** In portable skills (`annotate-code`,
+  `distill-spec`, and future repo-usable skills), pair every mention of "Project
+  knowledge" or "attached files" with its git-workspace equivalent (`docs/`,
+  `specs/`, `AGENTS.md`).
+- **Coupled state across skills:** If Skill A updates data that Skill B embeds
+  as a fallback snapshot (e.g., `prompt-guide-update` Section 1 vs.
+  `prompt-lint`'s fallback checklist), add a reminder at Skill A's
+  verification/reply step naming Skill B's file.
 
 ## 2. Editing standards or examples (`instructions/`)
 
-- **Rule ↔ example cross-check:** Re-read every worked example in the file against every rule you
-  added or changed in the same edit.
-  *(Prevents contradictions such as mandating `@property` in rules while using `@param` in the example.)*
-- **Lint config ↔ guide cross-check:** When a rule in `COMMENTING.md` changes, check the matching
-  config in `instructions/lint/` and its fixtures in `tests/fixtures/lint/` (e.g. the `@property`
-  vs `@param` rule is also `OutdatedDocumentation.allowParamOnConstructorProperties`).
-  *(Prevents the linter enforcing a different rule from the one the guide states.)*
-- **Anti-boilerplate & inheritance clauses:** Whenever requiring multi-part doc comments (side
-  effects, errors, calling contract), state *"omit when pure, infallible, and unrestricted"* so
-  literal models do not emit `"Side effects: none"` noise, and specify behavior for `override` /
-  trait implementations and unit test files.
+- **Rule ↔ example cross-check:** Re-read every worked example in the file
+  against every rule you added or changed in the same edit. *(Prevents
+  contradictions such as mandating `@property` in rules while using `@param` in
+  the example.)*
+- **Lint config ↔ guide cross-check:** When a rule in `COMMENTING.md` changes,
+  check the matching config in `instructions/lint/` and its fixtures in
+  `tests/fixtures/lint/` (e.g. the `@property` vs `@param` rule is also
+  `OutdatedDocumentation.allowParamOnConstructorProperties`). *(Prevents the
+  linter enforcing a different rule from the one the guide states.)*
+- **Anti-boilerplate & inheritance clauses:** Whenever requiring multi-part doc
+  comments (side effects, errors, calling contract), state *"omit when pure,
+  infallible, and unrestricted"* so literal models do not emit
+  `"Side effects: none"` noise, and specify behavior for `override` / trait
+  implementations and unit test files.
 
-- **Three engineering guides, one owner per rule:** `SOFTWARE-ENGINEERING.md` is installed in
-  every project, so it may hold only rules that need nothing beyond git, source files and the
-  project's existing test and lint commands. A rule that needs requirements files, held-out
-  tests, judges or a harness goes in `AGENTIC-ENGINEERING.md` or `AGENT-HARNESSES.md`, which
-  cite the universal guide instead of repeating it.
-- **Counter-anchor test for a universal rule:** before a rule enters `SOFTWARE-ENGINEERING.md`
-  or its `AGENTS.md` section, apply it to two projects unlike the one it came from: a mobile
-  app with no agent tooling, and a script of three files. An agent there must be able to
-  follow the rule as written. A rule that fails either case is opt-in.
-  *(A draft made "project-agnostic" inside one project kept that project's machinery as an
-  unstated precondition: only its names had been removed.)*
-- **Taking in a findings report:** lessons arrive from a project as `docs/BASELINE-FINDINGS.md`,
-  written by the `distill-lessons` skill. The report describes; this repo decides. For each
-  finding:
-  1. Read its *Needs* field and apply the counter-anchor test above. That settles universal,
-     opt-in, or not taken.
-  2. Check its *Relation* against the current guides, not the baseline commit the report
-     names: the rule may have changed since.
-  3. Take a *contradicts* finding as a question about the baseline rule. Narrow or remove the
-     rule if the evidence holds; do not add an exception beside it.
-  4. Write the rule in this repo's words, without the project's names. Its numbers go in the
-     guide's "Where the numbers come from" table, with the conditions the finding gives.
-  5. A finding observed once is recorded with that limit, or held until a second project
-     reports it.
+- **Three engineering guides, one owner per rule:** `SOFTWARE-ENGINEERING.md` is
+  installed in every project, so it may hold only rules that need nothing beyond
+  git, source files and the project's existing test and lint commands. A rule
+  that needs requirements files, held-out tests, judges or a harness goes in
+  `AGENTIC-ENGINEERING.md` or `AGENT-HARNESSES.md`, which cite the universal
+  guide instead of repeating it.
+- **Counter-anchor test for a universal rule:** before a rule enters
+  `SOFTWARE-ENGINEERING.md` or its `AGENTS.md` section, apply it to two projects
+  unlike the one it came from: a mobile app with no agent tooling, and a script
+  of three files. An agent there must be able to follow the rule as written. A
+  rule that fails either case is opt-in. *(A draft made "project-agnostic"
+  inside one project kept that project's machinery as an unstated precondition:
+  only its names had been removed.)*
+- **Taking in a findings report:** lessons arrive from a project as
+  `docs/BASELINE-FINDINGS.md`, written by the `distill-lessons` skill. The
+  report describes; this repo decides. For each finding:
+  1. Read its *Needs* field and apply the counter-anchor test above. That
+     settles universal, opt-in, or not taken.
+  2. Check its *Relation* against the current guides, not the baseline commit
+     the report names: the rule may have changed since.
+  3. Take a *contradicts* finding as a question about the baseline rule. Narrow
+     or remove the rule if the evidence holds; do not add an exception beside
+     it.
+  4. Write the rule in this repo's words, without the project's names. Its
+     numbers go in the guide's "Where the numbers come from" table, with the
+     conditions the finding gives.
+  5. A finding observed once is recorded with that limit, or held until a second
+     project reports it.
 
-  Use the *unused* list to look for kernel rules that could give up their slot. Tell the user
-  which findings were not taken and why.
-- **Cold read before a guide drafted elsewhere ships:** text written in another project's
-  session is reviewed here, against `install.py` and this file, by a reader with none of that
-  session's history. Ask the reader to follow the `AGENTS.md` section alone in an ordinary
-  project and report every rule it could not act on.
-- **Section ↔ guide cross-check:** each rule in `AGENTS-engineering-section.md` and
-  `AGENTS-agentic-section.md` must be followable without opening the guide, and must cite the
-  guide section it summarizes. A section selects; it does not compress. It holds the rules an
-  agent needs most often, eight at most, and says when to read the guide for the rest. It is
-  not a summary of every chapter. Sections are loaded in every session, and
-  `AGENT-HARNESSES.md` §4.1 explains what a long rule list costs. *(A test caps the count.)*
-- **Labels already taken:** "Tier 1" means the doc-linter gate of `COMMENTING.md` §8. The
-  engineering guides name their verification methods and triage passes instead of numbering
-  them as tiers.
-- **Numbers need a source:** a threshold in a guide either cites its source or is listed in
-  that guide's "Where the numbers come from" table as a project-derived default. The prose
-  names the limit; the table holds its value, so each number is stated once.
-- **The guides follow the Voice rules they ship:** `COMMENTING.md` §10 applies to guide prose
-  too. Say what a thing is before naming it, give a term of art after the plain words, keep
-  asides out of sentences, and turn a sentence that needs more than two code names into a
-  list.
-- **Installed text must pass the installed gate:** the guides and scripts land in projects as
-  tracked files. Write example paths with placeholders (`/home/<name>/…`), or
-  `check_portable_paths.py` will fail on dexiotites' own text.
+  Use the *unused* list to look for kernel rules that could give up their slot.
+  Tell the user which findings were not taken and why.
+- **Cold read before a guide drafted elsewhere ships:** text written in another
+  project's session is reviewed here, against `install.py` and this file, by a
+  reader with none of that session's history. Ask the reader to follow the
+  `AGENTS.md` section alone in an ordinary project and report every rule it
+  could not act on.
+- **Section ↔ guide cross-check:** each rule in `AGENTS-engineering-section.md`
+  and `AGENTS-agentic-section.md` must be followable without opening the guide,
+  and must cite the guide section it summarizes. A section selects; it does not
+  compress. It holds the rules an agent needs most often, eight at most, and
+  says when to read the guide for the rest. It is not a summary of every
+  chapter. Sections are loaded in every session, and `AGENT-HARNESSES.md` §4.1
+  explains what a long rule list costs. *(A test caps the count.)*
+- **Labels already taken:** "Tier 1" means the doc-linter gate of
+  `COMMENTING.md` §8. The engineering guides name their verification methods and
+  triage passes instead of numbering them as tiers.
+- **Numbers need a source:** a threshold in a guide either cites its source or
+  is listed in that guide's "Where the numbers come from" table as a
+  project-derived default. The prose names the limit; the table holds its value,
+  so each number is stated once.
+- **The guides follow the Voice rules they ship:** `COMMENTING.md` §10 applies
+  to guide prose too. Say what a thing is before naming it, give a term of art
+  after the plain words, keep asides out of sentences, and turn a sentence that
+  needs more than two code names into a list.
+- **Markdown wraps at 80 columns:** run
+  `python3 instructions/lint/check_markdown_width.py --fix .` after editing a
+  `.md` file. Tables, code and headings are left alone. `skills/` is excluded in
+  `.markdown-width-ignore`, because those files mirror the account copies. Tests
+  that look for two things "on the same line" use `_logical_lines`, which joins
+  a wrapped paragraph or list item. *(A wrapped sentence broke a line-based
+  test.)*
+- **Installed text must pass the installed gate:** the guides and scripts land
+  in projects as tracked files. Write example paths with placeholders
+  (`/home/<name>/…`), or `check_portable_paths.py` will fail on dexiotites' own
+  text.
 
-- **Every file in `instructions/rules/` starts with trigger frontmatter:** Antigravity drops a
-  rule file that lacks it, with no message. Choose `always_on` for a standing rule that applies
-  whatever the task is, and keep the file short. Choose `model_decision` for a detailed guide to
-  one kind of task, and write its `description` as the trigger: what the task looks like, in
-  the words a request would use. Values are snake_case. *(A test checks the frontmatter. For
-  two installs, both rule files shipped without it and Antigravity never loaded them.)*
+- **Every file in `instructions/rules/` starts with trigger frontmatter:**
+  Antigravity drops a rule file that lacks it, with no message. Choose
+  `always_on` for a standing rule that applies whatever the task is, and keep
+  the file short. Choose `model_decision` for a detailed guide to one kind of
+  task, and write its `description` as the trigger: what the task looks like, in
+  the words a request would use. Values are snake_case. *(A test checks the
+  frontmatter. For two installs, both rule files shipped without it and
+  Antigravity never loaded them.)*
 
 ## 3. Editing the installer (`install.py`) or what it installs
 
-- **Safety properties are tests:** a second run changes nothing; any conflict means nothing is
-  written; content the project owns is replaced only with `--force`; the commit holds the
-  installer's changes and none of the user's uncommitted work. Every new kind of file the
-  installer writes needs a case in `tests/test_install.py` for each of these.
-  *(Prevents an installer change from clobbering a project's own files.)*
-- **Renames are breaking:** `docs/COMMENTING.md`, `.agents/skills/<name>/`, the `Code Comments`
-  heading and the `dexiotites:begin`/`end` markers are how the installer finds earlier installs.
-  Changing one needs migration code for projects already installed, plus a test of it.
-- **Guide section numbers are an interface:** `COMMENTING.md` §2, §3, §4, §6, §8 and §9 are cited
-  from the skill, the `AGENTS.md` section, the lint configs and the README. Add new sections at
-  the end; the hygiene tests fail on a renumbering.
+- **Safety properties are tests:** a second run changes nothing; any conflict
+  means nothing is written; content the project owns is replaced only with
+  `--force`; the commit holds the installer's changes and none of the user's
+  uncommitted work. Every new kind of file the installer writes needs a case in
+  `tests/test_install.py` for each of these. *(Prevents an installer change from
+  clobbering a project's own files.)*
+- **Renames are breaking:** `docs/COMMENTING.md`, `.agents/skills/<name>/`, the
+  `Code Comments` heading and the `dexiotites:begin`/`end` markers are how the
+  installer finds earlier installs. Changing one needs migration code for
+  projects already installed, plus a test of it.
+- **Guide section numbers are an interface:** `COMMENTING.md` §2, §3, §4, §6, §8
+  and §9 are cited from the skill, the `AGENTS.md` section, the lint configs and
+  the README. Add new sections at the end; the hygiene tests fail on a
+  renumbering.
 
 ## 4. Editing parsers, lexers, or verification scripts
 
-- **Mandatory regression tests in `tests/`:** Cover all four failure classes before trusting a
-  code/comment scanner:
-  1. Wrapping single-line calls or constructors across lines (around `(`, `)`, `,`) to attach
-     per-parameter comments.
-  2. Interpolated strings containing nested quotes and `//` URLs (`"${f("https://...")}"`).
-  3. Language-specific raw strings (`"""`, `$$"..."`, `r#""#`, `br#""#`, `cr#""#`) and char escapes
-     (`'\\'`, `'\''`, `'\u0027'`).
-  4. Exit codes and agent instructions when a target file is untracked (`NEW`) or an unsupported
-     language (`SKIP`).
-  5. Line breaks the language treats as meaningful (Kotlin statement ends outside `()`/`[]`), and
-     comment syntaxes that collide with operators (Lua `--` vs `//` floor division; `]]` inside a
-     Lua long comment).
-- **`comment_load.py` is advisory:** it counts the sentence rules of `COMMENTING.md` §10 and never
-  blocks. When a rule in §10 changes, change the matching check and its test in
-  `tests/test_comment_load.py`.
-- **Adding a language or a harness:** follow the tables in `README.md`, "Extending to a new
-  language or harness", row by row. If you find a place they do not list, add the row.
-  *(Prevents the how-to and the code drifting apart.)*
+- **Mandatory regression tests in `tests/`:** Cover all four failure classes
+  before trusting a code/comment scanner:
+  1. Wrapping single-line calls or constructors across lines (around `(`, `)`,
+     `,`) to attach per-parameter comments.
+  2. Interpolated strings containing nested quotes and `//` URLs
+     (`"${f("https://...")}"`).
+  3. Language-specific raw strings (`"""`, `$$"..."`, `r#""#`, `br#""#`,
+     `cr#""#`) and char escapes (`'\\'`, `'\''`, `'\u0027'`).
+  4. Exit codes and agent instructions when a target file is untracked (`NEW`)
+     or an unsupported language (`SKIP`).
+  5. Line breaks the language treats as meaningful (Kotlin statement ends
+     outside `()`/`[]`), and comment syntaxes that collide with operators (Lua
+     `--` vs `//` floor division; `]]` inside a Lua long comment).
+- **`comment_load.py` is advisory:** it counts the sentence rules of
+  `COMMENTING.md` §10 and never blocks. When a rule in §10 changes, change the
+  matching check and its test in `tests/test_comment_load.py`.
+- **Adding a language or a harness:** follow the tables in `README.md`,
+  "Extending to a new language or harness", row by row. If you find a place they
+  do not list, add the row. *(Prevents the how-to and the code drifting apart.)*
 
 ## 5. Evolving this file
 
-- **Graduate to code first:** If a new miss can be checked mechanically in Python, add an
-  assertion to `tests/test_repo_hygiene.py` instead of lengthening this file.
+- **Graduate to code first:** If a new miss can be checked mechanically in
+  Python, add an assertion to `tests/test_repo_hygiene.py` instead of
+  lengthening this file.
 - **Format for new bullets:** Place under the matching trigger heading as
   `- **Short name:** concrete check to perform. *(One-line failure mode it prevents.)*`
   Keep total length under ~100 lines so smaller models read every line.
-- **A decision made for a reason the code does not show, or a result that surprised you:** add
-  it to `docs/DECISIONS.md`, as a decision in section 1 or as the next numbered evidence entry
-  in section 3. Move an open thread out of section 4 when it is settled.
+- **A decision made for a reason the code does not show, or a result that
+  surprised you:** add it to `docs/DECISIONS.md`, as a decision in section 1 or
+  as the next numbered evidence entry in section 3. Move an open thread out of
+  section 4 when it is settled.

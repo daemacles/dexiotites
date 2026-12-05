@@ -32,7 +32,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 # Fast modules first: the audit stops at the first module that fails.
 MODULES = ["test_repo_hygiene", "test_sync_classify", "test_comment_diff_check", "test_comment_load",
-           "test_check_lua_docs", "test_check_portable_paths", "test_install", "test_lint_configs"]
+           "test_check_lua_docs", "test_check_portable_paths", "test_check_markdown_width", "test_install",
+           "test_lint_configs"]
 
 INSTALL = "install.py"
 GUIDE = "instructions/COMMENTING.md"
@@ -40,6 +41,7 @@ SECTION = "instructions/AGENTS-commenting-section.md"
 CHECKER = "skills/annotate-code/scripts/comment_diff_check.py"
 LUA_DOCS = "instructions/lint/check_lua_docs.py"
 PATHS = "instructions/lint/check_portable_paths.py"
+MDW = "instructions/lint/check_markdown_width.py"
 ENG_GUIDE = "instructions/SOFTWARE-ENGINEERING.md"
 
 # (id, description, file, text to find exactly once, replacement). A replacement of None
@@ -156,7 +158,7 @@ MUTATIONS: list[dict] = [
     dict(id="agents-section-grows", why="an always-loaded AGENTS.md section gains a ninth rule",
          file="instructions/AGENTS-engineering-section.md", old="- **Gate:**", new="- **Extra:** one more rule.\n- **Gate:**"),
     dict(id="agents-section-loses-trigger", why="an always-loaded section no longer says when to read its guide",
-         file="instructions/AGENTS-engineering-section.md", old="Read it before changing code, tests or specs. ", new=""),
+         file="instructions/AGENTS-engineering-section.md", old="Read\nit before changing code, tests or specs. ", new=""),
     dict(id="engineering-guide-renumbered", why="a section of the universal guide moves while installed sections still cite its number",
          file=ENG_GUIDE, old="## 7. When a defect escapes", new="## 7. Human acceptance, early"),
     dict(id="agentic-section-cites-missing-section", why="the opt-in section cites a subsection that does not exist",
@@ -177,6 +179,25 @@ MUTATIONS: list[dict] = [
          file=PATHS, old="    skip = ignore_patterns(root)\n", new="    skip = []\n"),
     dict(id="paths-checker-reads-ignored-files", why="the gate reads files git ignores, such as build output",
          file=PATHS, old='"ls-files", "--cached", "--others", "--exclude-standard"]', new='"ls-files", "--cached", "--others"]'),
+    # ---- the Markdown width gate ------------------------------------------------------
+    dict(id="mdwidth-wraps-tables", why="the Markdown gate reports, and its fix would break, a table row",
+         file=MDW, old=r"(#{1,6}\s|\||<|", new=r"(#{1,6}\s|<|"),
+    dict(id="mdwidth-wraps-code", why="the Markdown fixer rewraps the inside of a fenced code block",
+         file=MDW, old="        fence = _FENCE.match(line)\n        if fence:", new="        fence = None\n        if fence:"),
+    dict(id="mdwidth-breaks-inline-code", why="the Markdown fixer breaks a line inside inline code",
+         file=MDW, old='        if ch == "`":\n            in_code = not in_code\n', new='        if ch == "`":\n            in_code = False\n'),
+    dict(id="mdwidth-loses-list-indent", why="the Markdown fixer starts a list item's later lines at the margin",
+         file=MDW, old='    return first, kept + " " * (len(first) - len(kept))', new="    return first, kept"),
+    dict(id="mdwidth-creates-list", why="the Markdown fixer starts a line with a word that Markdown reads as a list marker",
+         file=MDW, old="        if pieces and _RISKY_START.match(word):", new="        if False:"),
+    dict(id="mdwidth-drops-forced-break", why="the Markdown fixer joins lines across a forced line break",
+         file=MDW, old='        if not regular or forced:', new='        if not regular:'),
+    dict(id="mdwidth-checks-installed-files", why="the Markdown gate fails a project on files the installer owns",
+         file=MDW, old="        if name in owned or not (root / path).is_file()", new="        if not (root / path).is_file()"),
+    dict(id="mdwidth-not-installed", why="the Markdown gate script is not installed in projects",
+         file=INSTALL, old='    LintConfig("Every project", (), "check_markdown_width.py", "scripts/check_markdown_width.py"),\n', new=""),
+    dict(id="mdwidth-gate-missing-from-section", why="the AGENTS.md section no longer gives the Markdown gate command",
+         file="instructions/AGENTS-engineering-section.md", old=" and `python3 scripts/check_markdown_width.py .`,", new=","),
     # ---- the Lua doc checker ----------------------------------------------------------
     dict(id="lua-checker-misses-locals", why="Lua checker passes local functions, the gap it exists to close",
          file=LUA_DOCS, old=r'r"^[ \t]*(?:local[ \t]+)?function[ \t]+(', new=r'r"^[ \t]*function[ \t]+('),

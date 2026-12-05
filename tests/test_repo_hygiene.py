@@ -28,6 +28,27 @@ EMBEDDED_RE = re.compile(
 )
 
 
+def _logical_lines(text: str) -> list[str]:
+    """Join the wrapped lines of each paragraph and list item into one line.
+
+    The Markdown in this repo is wrapped at 80 columns, so a sentence may run over several
+    lines. Tests that look for two things "on the same line" mean the same paragraph or list
+    item. Headings, table rows, HTML lines, fences and blank lines stay lines of their own.
+    """
+    alone = ("#", "|", "<", "```", "~~~", "---")
+    out: list[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        joins = (out and stripped and out[-1].strip()
+                 and not stripped.startswith(alone) and not out[-1].lstrip().startswith(alone)
+                 and not re.match(r"\s*([-*+]|\d+[.)])\s", line))
+        if joins:
+            out[-1] += " " + stripped
+        else:
+            out.append(line)
+    return out
+
+
 def _parse_frontmatter(text: str) -> dict[str, str] | None:
     """Parse top-level YAML `key: value` strings (including `>-`/`|` blocks) from `SKILL.md`.
 
@@ -239,7 +260,8 @@ class TestRepoHygiene(unittest.TestCase):
                 self.assertIn(f"`{ext}`", text, f"{name} does not list supported extension {ext}")
 
     # Files in instructions/lint/ that enforce a guide other than COMMENTING.md.
-    LINT_FILE_GUIDES = {"check_portable_paths.py": "SOFTWARE-ENGINEERING.md"}
+    LINT_FILE_GUIDES = {"check_portable_paths.py": "SOFTWARE-ENGINEERING.md",
+                        "check_markdown_width.py": "SOFTWARE-ENGINEERING.md"}
 
     def test_lint_configs_are_documented_and_tested(self) -> None:
         """Each file in instructions/lint/ is referenced by the README, its guide, and the lint tests.
@@ -308,7 +330,7 @@ class TestRepoHygiene(unittest.TestCase):
         "SOFTWARE-ENGINEERING.md": {1: "Who this is for", 2: "Checks decide", 3: "Fix the cause",
                                     4: "Stay inside", 5: "truth in files", 6: "portable",
                                     7: "defect escapes", 8: "Human acceptance", 9: "Enforcement",
-                                    10: "numbers"},
+                                    10: "numbers", 11: "Markdown"},
         "AGENTIC-ENGINEERING.md": {1: "Premises", 2: "Specifications", 3: "Architecture",
                                    4: "Verification", 5: "Defect Escape", 6: "Prohibited", 7: "Numbers"},
         "AGENT-HARNESSES.md": {1: "Audit the Harness", 2: "Ergonomics", 3: "Telemetry",
@@ -316,13 +338,13 @@ class TestRepoHygiene(unittest.TestCase):
     }
     ENGINEERING_CITERS = ("AGENTS-engineering-section.md", "AGENTS-agentic-section.md",
                           "SOFTWARE-ENGINEERING.md", "AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md",
-                          "lint/check_portable_paths.py")
+                          "lint/check_portable_paths.py", "lint/check_markdown_width.py")
 
     def test_engineering_guide_sections_keep_their_meaning(self) -> None:
         """Every section an engineering text cites by number exists, under the same subject.
 
         A citation is `§N`, `§N.M` or `section N`. Inside a guide, it belongs to the guide named
-        earlier on the same line, or to the guide itself. In any other file, it belongs to the
+        earlier in the same paragraph or list item, or to the guide itself. In any other file, it belongs to the
         guide named most recently before it.
         """
         instructions = REPO_ROOT / "instructions"
@@ -340,7 +362,7 @@ class TestRepoHygiene(unittest.TestCase):
         for rel in self.ENGINEERING_CITERS:
             current = None
             cited = 0
-            for line in (instructions / rel).read_text(encoding="utf-8").splitlines():
+            for line in _logical_lines((instructions / rel).read_text(encoding="utf-8")):
                 if rel in headings:
                     current = rel
                 for guide, para, word in token.findall(line):
@@ -388,33 +410,36 @@ class TestRepoHygiene(unittest.TestCase):
         to all of its rules, so a new rule has to displace an old one.
         """
         for path in sorted((REPO_ROOT / "instructions").glob("AGENTS-*-section.md")):
-            lines = path.read_text(encoding="utf-8").splitlines()
+            lines = _logical_lines(path.read_text(encoding="utf-8"))
             self.assertTrue(lines[0].startswith("## "), f"{path.name} must start with an H2 heading")
             self.assertRegex(lines[1], r"\bRead\b.*\bbefore\b", f"{path.name}: line 2 must say when to read the guide")
             rules = [line for line in lines if line.startswith("- ")]
             self.assertLessEqual(len(rules), 8, f"{path.name} has {len(rules)} rules; the limit is 8")
-            self.assertEqual(len(rules), len(lines) - 2, f"{path.name}: every line after line 2 is one rule")
+            self.assertEqual(len(rules), len(lines) - 2, f"{path.name}: everything after the opening paragraph is a rule")
 
     def test_engineering_gate_command_agrees_everywhere(self) -> None:
-        """The gate command of SOFTWARE-ENGINEERING.md section 9 is the one every other text gives."""
+        """Each gate command of SOFTWARE-ENGINEERING.md section 9 is the one every other text gives."""
         instructions = REPO_ROOT / "instructions"
         guide = (instructions / "SOFTWARE-ENGINEERING.md").read_text(encoding="utf-8")
         section = guide.split("\n## 9.", 1)[1].split("\n## ", 1)[0]
-        commands = re.findall(r"\| `(python3 [^`]+)` \|", section)
-        self.assertEqual(len(commands), 1, "section 9 should give exactly one gate command")
-        for rel in ("README.md", "AGENTS.md", "instructions/AGENTS-engineering-section.md",
-                    "instructions/lint/check_portable_paths.py"):
-            text = (REPO_ROOT / rel).read_text(encoding="utf-8").replace("check_portable_paths.py [DIR]",
-                                                                         "check_portable_paths.py .")
-            if rel == "AGENTS.md":      # this repo runs its own copy, which is not under scripts/
-                text = text.replace("instructions/lint/", "scripts/")
-            self.assertIn(commands[0], text, f"{rel} gives a different engineering gate")
+        commands = re.findall(r"\| `(python3 scripts/(\S+) \.)` \|", section)
+        self.assertEqual(len(commands), 2, "section 9 should give exactly two gate commands")
+        for command, script in commands:
+            self.assertTrue((LINT_DIR / script).is_file(), f"section 9 names {script}, which is not shipped")
+            for rel in ("README.md", "AGENTS.md", "instructions/AGENTS-engineering-section.md"):
+                text = " ".join(_logical_lines((REPO_ROOT / rel).read_text(encoding="utf-8")))
+                if rel == "AGENTS.md":      # this repo runs its own copy, which is not under scripts/
+                    text = text.replace("instructions/lint/", "scripts/")
+                self.assertIn(command, text, f"{rel} gives a different command for {script}")
+            usage = (LINT_DIR / script).read_text(encoding="utf-8")
+            self.assertIn(f"python3 scripts/{script} ", usage, f"{script} documents a different path")
 
     def test_repo_passes_its_own_engineering_gate(self) -> None:
-        """This repo's tracked files meet the portable-paths gate it ships to projects."""
-        res = subprocess.run([sys.executable, str(LINT_DIR / "check_portable_paths.py"), "."],
-                             cwd=REPO_ROOT, capture_output=True, text=True)
-        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        """This repo's tracked files meet the two engineering gates it ships to projects."""
+        for script in ("check_portable_paths.py", "check_markdown_width.py"):
+            res = subprocess.run([sys.executable, str(LINT_DIR / script), "."],
+                                 cwd=REPO_ROOT, capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, f"{script}:\n{res.stdout}{res.stderr}")
 
     def test_installed_guides_do_not_point_into_this_repo(self) -> None:
         """A guide or section installed into projects names files by their installed path."""
