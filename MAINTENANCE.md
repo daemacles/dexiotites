@@ -134,6 +134,16 @@ time and reports any that the suite fails to catch.
   look for two things "on the same line" use `_logical_lines`, which joins a
   wrapped paragraph or list item. *(A wrapped sentence broke a line-based
   test.)*
+- **A shipped script is linted by the project, not only here:**
+  `ruff check instructions/lint` must pass under this repo's settings and
+  under ruff's defaults (`--isolated`). The test suite runs both. *(A project's
+  ruff reported an unused variable in an installed script it may not edit.)*
+- **A check script says what it read:** a clean run prints its file count, and
+  a run that read nothing prints `no files to check`. Tests pin both lines for
+  each script.
+- **One rule for installer-owned files:** every `check_*.py` carries the same
+  `installed_files` function and leaves those files out. A test compares the
+  copies. *(One gate exempted a file that its sibling checked.)*
 - **Installed text must pass the installed gate:** the guides and scripts land
   in projects as tracked files. Write example paths with placeholders
   (`/home/<name>/…`), or `check_portable_paths.py` will fail on dexiotites' own

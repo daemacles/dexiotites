@@ -293,6 +293,38 @@ class TestRepoHygiene(unittest.TestCase):
                              capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
+    def test_check_scripts_share_one_rule_for_installer_owned_files(self) -> None:
+        """Every shipped check script leaves out installer-owned files, by the same function.
+
+        Each script is installed as a single file, so the function is repeated in each. If
+        the copies differed, one gate could fail a project on a file another gate exempts,
+        and the project may not edit that file.
+        """
+        scripts = sorted(LINT_DIR.glob("check_*.py"))
+        self.assertGreaterEqual(len(scripts), 3)
+        copies = set()
+        for script in scripts:
+            text = script.read_text(encoding="utf-8")
+            found = re.search(r"^def installed_files\(.*?(?=^def )", text, re.M | re.S)
+            self.assertIsNotNone(found, f"{script.name} has no installed_files function")
+            copies.add(found.group(0))
+            self.assertRegex(text, r"\bowned = .*installed_files\(root\)|, owned = ",
+                             f"{script.name} does not use installed_files when choosing files")
+            self.assertRegex(text, r" in owned\b", f"{script.name} does not leave out installer-owned files")
+        self.assertEqual(len(copies), 1, "installed_files differs between the check scripts")
+
+    @unittest.skipUnless(shutil.which("ruff"), "ruff not available")
+    def test_shipped_scripts_pass_ruff_as_a_project_would_run_it(self) -> None:
+        """The gate scripts raise no ruff finding, under this repo's settings or ruff's defaults.
+
+        Projects get these scripts as files they must not edit, and lint them with their own
+        ruff. `--isolated` stands in for a project that has no ruff settings of its own.
+        """
+        for extra in ([], ["--isolated"]):
+            res = subprocess.run(["ruff", "check", "--no-cache", *extra, "instructions/lint"],
+                                 cwd=REPO_ROOT, capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, f"ruff check {' '.join(extra)}:\n{res.stdout}{res.stderr}")
+
     # ---- cross-file references: an edit in one file must not silently invalidate another ----
 
     # COMMENTING.md section numbers that other files cite, with a word each title must contain.

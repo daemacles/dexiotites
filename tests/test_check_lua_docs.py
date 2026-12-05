@@ -151,7 +151,9 @@ class TestFileSelection(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._tree(tmp, {"ok.lua": HEADER})
             res = self._run(root)
-            self.assertEqual((res.returncode, res.stdout), (0, "lua docs: no findings\n"))
+            self.assertEqual((res.returncode, res.stdout), (0, "lua docs: no findings (1 file)\n"))
+            with tempfile.TemporaryDirectory() as empty:
+                self.assertEqual(self._run(empty).stdout, "lua docs: no files to check\n")
             (root / "sub").mkdir()
             (root / "sub" / "bad.lua").write_text(self.BAD)
             res = self._run(root)
@@ -161,6 +163,15 @@ class TestFileSelection(unittest.TestCase):
             # With no argument the current directory is checked.
             res = subprocess.run([sys.executable, str(SCRIPT_PATH)], cwd=root, capture_output=True, text=True)
             self.assertEqual(res.returncode, 1)
+
+    def test_files_the_installer_owns_are_left_out(self) -> None:
+        files = {"tools/shipped.lua": self.BAD, "mine.lua": HEADER,
+                 ".dexiotites.json": '{"files": {"tools/shipped.lua": "0"}}'}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._tree(tmp, files)
+            self.assertEqual(self._run(root).stdout, "lua docs: no findings (1 file)\n")
+            (root / ".dexiotites.json").unlink()
+            self.assertEqual(self._run(root).returncode, 1)
 
     def test_dot_folders_are_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -530,6 +530,25 @@ turn-ordered conversation; the agents used it to build it.
   family that wrote the skill. The fused form is not the usual case. The
   transcript evidence was taken on trust.
 
+### E19. A project that pins the shipped scripts found four faults in a day
+
+Reported 2026-12-05 against `75fa8a8`, by a project whose own tests pin the
+gate scripts' output.
+
+| Reported | Checked against this repo | Done |
+|---|---|---|
+| The portable-paths gate printed the same line for a clean run and for a run that read no files; called a regression | True of the output. Not a regression: the script has printed one line since it was added in `971caa0`. The project's tests pin the output of an earlier script of its own | All three scripts now print the file count, or `no files to check` |
+| `check_markdown_width.py` had an unused variable that the project's ruff reported | True. This repo ran ruff with `--select D` only | Fixed. The suite now runs `ruff check instructions/lint` twice: with this repo's settings and with ruff's defaults |
+| The Markdown gate's result changed when `--fix` ran: a link with a long address was a finding, `--fix` broke its label, and the line still over the limit then passed with no message | True. The result was always a function of the file's text, but a line over the limit passed unnamed, and a link no line can hold was split for no gain | A link too long for any line is one piece. A prose line that passes over the limit is named. Not adopted: passing every line that holds such a link, which would let the words around it go unwrapped |
+| The Markdown gate skipped installer-owned files and the portable-paths gate did not | True | All three scripts carry one `installed_files` function; a test compares the copies |
+
+- While adding mutations for these, the audit's test selection gave a false
+  catch: a mutation whose recorded test had been deleted counted as caught,
+  because a run that names no failing test looked like a failure. Such a run
+  now falls through to the whole suite.
+- **Limit.** The first row's history was checked with `git log -S`; the
+  project's own earlier script was not read.
+
 ## 4. Open threads
 
 **From the first findings report (E18)**

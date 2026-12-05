@@ -194,7 +194,8 @@ MUTATIONS: list[dict] = [
     dict(id="paths-checker-no-allow-mark", why="the allow mark stops working, so a correct path cannot be accepted",
          file=PATHS, old="        if ALLOW_MARK in line:\n            continue\n", new=""),
     dict(id="paths-checker-no-ignore-file", why="the ignore file stops working",
-         file=PATHS, old="    skip = ignore_patterns(root)\n", new="    skip = []\n"),
+         file=PATHS, old="    skip, owned = ignore_patterns(root), installed_files(root)\n",
+         new="    skip, owned = [], installed_files(root)\n"),
     dict(id="paths-checker-reads-ignored-files", why="the gate reads files git ignores, such as build output",
          file=PATHS, old='"ls-files", "--cached", "--others", "--exclude-standard"]', new='"ls-files", "--cached", "--others"]'),
     # ---- where a project's own rules live ---------------------------------------------
@@ -227,6 +228,23 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old='    LintConfig("Every project", (), "check_markdown_width.py", "scripts/check_markdown_width.py"),\n', new=""),
     dict(id="mdwidth-gate-missing-from-section", why="the AGENTS.md section no longer gives the Markdown gate command",
          file="instructions/AGENTS-engineering-section.md", old=" and `python3 scripts/check_markdown_width.py .`,", new=","),
+    dict(id="mdwidth-splits-unfittable-link", why="the Markdown fixer splits the label of a link that is too long for any line",
+         file=MDW, old="        if start >= 0 and not depth and end - start > room:", new="        if False:"),
+    dict(id="mdwidth-passes-silently", why="the Markdown gate passes a line over the limit without naming it",
+         file=MDW, old="    if passed:\n        print(", new="    if False:\n        print("),
+    dict(id="paths-checks-installed-files", why="the portable-paths gate fails a project on files the installer owns",
+         file=PATHS, old="name == IGNORE_FILE or name in owned or", new="name == IGNORE_FILE or"),
+    dict(id="lua-checks-installed-files", why="the Lua doc gate fails a project on files the installer owns",
+         file="instructions/lint/check_lua_docs.py", old="        if path.as_posix() in owned or any(", new="        if any("),
+    dict(id="owned-files-rule-drifts", why="one check script reads the installer's manifest differently from the others",
+         file=PATHS, old='    files = manifest.get("files") if isinstance(manifest, dict) else None',
+         new='    files = manifest.get("skills") if isinstance(manifest, dict) else None'),
+    dict(id="mdwidth-unused-variable", why="a shipped script has a ruff finding that projects linting it would see",
+         file=MDW, needs="ruff", old="        _first, rest = _lead(line)", new="        first, rest = _lead(line)"),
+    dict(id="paths-empty-run-looks-clean", why="the portable-paths gate reports a pass when it read no files",
+         file=PATHS, old="    if not checked:\n", new="    if False:\n"),
+    dict(id="paths-count-includes-binary", why="the portable-paths gate counts files it could not read as checked",
+         file=PATHS, old="            continue\n        checked += 1\n", new="            checked += 1\n            continue\n        checked += 1\n"),
     # ---- the Lua doc checker ----------------------------------------------------------
     dict(id="lua-checker-misses-locals", why="Lua checker passes local functions, the gap it exists to close",
          file=LUA_DOCS, old=r'r"^[ \t]*(?:local[ \t]+)?function[ \t]+(', new=r'r"^[ \t]*function[ \t]+('),
@@ -241,7 +259,8 @@ MUTATIONS: list[dict] = [
     dict(id="lua-checker-no-param-rule", why="Lua checker passes a parameter with no ---@param line",
          file=LUA_DOCS, old="and param not in documented:", new="and False:"),
     dict(id="lua-checker-ignores-luarc", why="Lua checker scans folders the language server is told to skip",
-         file=LUA_DOCS, old="    skip = ignored_dirs(root)\n", new="    skip = []\n"),
+         file=LUA_DOCS, old="    skip, owned = ignored_dirs(root), installed_files(root)\n",
+         new="    skip, owned = [], installed_files(root)\n"),
     dict(id="lua-checker-scans-ignored-files", why="Lua checker scans files git ignores, such as build output",
          file=LUA_DOCS, old='"ls-files", "--cached", "--others", "--exclude-standard"]', new='"ls-files", "--cached", "--others"]'),
     dict(id="lua-gate-loses-checker", why="the guide's Lua gate drops the checker command; the README keeps it",
@@ -359,7 +378,7 @@ CAUGHT_BY: dict[str, str] = {
     "commit-loses-exec-bit":
         "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
     "personal-defaults-for-everyone":
-        "test_install.TestProjectAndPersonalInstructions.test_empty_project_file_is_created_committed_and_loaded",
+        "test_install.TestProjectAndPersonalInstructions.test_project_rules_go_in_agents_md_and_no_separate_file_is_made",
     "lua-checker-makes-project-python":
         "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
     "lua-checker-installed-elsewhere":
@@ -477,6 +496,22 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestAgentsAndClaudeFiles.test_numbered_legacy_section_is_adopted_and_keeps_its_heading",
     "project-heading-inside-block":
         "test_install.TestFreshInstall.test_layout_manifest_and_working_checker",
+    "mdwidth-splits-unfittable-link":
+        "test_check_markdown_width.TestFilesAndCommandLine.test_lines_that_pass_over_the_limit_are_named",
+    "mdwidth-passes-silently":
+        "test_check_markdown_width.TestFilesAndCommandLine.test_lines_that_pass_over_the_limit_are_named",
+    "paths-checks-installed-files":
+        "test_repo_hygiene.TestRepoHygiene.test_check_scripts_share_one_rule_for_installer_owned_files",
+    "lua-checks-installed-files":
+        "test_repo_hygiene.TestRepoHygiene.test_check_scripts_share_one_rule_for_installer_owned_files",
+    "owned-files-rule-drifts":
+        "test_repo_hygiene.TestRepoHygiene.test_check_scripts_share_one_rule_for_installer_owned_files",
+    "mdwidth-unused-variable":
+        "test_repo_hygiene.TestRepoHygiene.test_shipped_scripts_pass_ruff_as_a_project_would_run_it",
+    "paths-empty-run-looks-clean":
+        "test_check_portable_paths.TestFileSelection.test_clean_files_report_checked_count_and_skip_binary",
+    "paths-count-includes-binary":
+        "test_check_portable_paths.TestFileSelection.test_clean_files_report_checked_count_and_skip_binary",
 }
 
 
@@ -507,13 +542,20 @@ def run_suite(repo: Path, first: str | None = None) -> str | None:
     Args:
         repo: Root of the scratch copy.
         first: A single test to run before the modules, as `module.Class.test`. When it fails,
-            nothing else is run. This is the test selection described in the module docstring.
+            nothing else is run, unless the run named no failing test. This is the test
+            selection described in the module docstring.
 
     Returns:
         The first failing test's name, or None if `first` and every module pass.
     """
-    for target in ([first] if first else []) + MODULES:
-        failed = _run_tests(repo, target)
+    if first:
+        failed = _run_tests(repo, first)
+        # A run that names no failing test may only mean that `first` no longer exists. That
+        # is not evidence, so the modules decide.
+        if failed and not failed.endswith("(crashed)"):
+            return failed
+    for module in MODULES:
+        failed = _run_tests(repo, module)
         if failed:
             return failed
     return None

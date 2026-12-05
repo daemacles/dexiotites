@@ -258,12 +258,21 @@ Placeholders pass. A path that is correct as written takes the comment
 existing project; that is expected, and each finding is a real path to replace.
 It needs Python 3.9 or newer.
 
+**What every gate script has in common.** A clean run prints how many files it
+read, for example `portable paths: no findings (38 files)`. A run that read no
+files prints `portable paths: no files to check`, so a check that read nothing
+cannot be taken for one that passed. No gate script checks a file the installer
+owns (the `files` table of `.dexiotites.json`): a project must not edit those
+files, so it could not clear a finding in one.
+
 **Markdown gate.** `python3 scripts/check_markdown_width.py .` fails when a line
 of Markdown prose is longer than 80 columns and could be wrapped. It leaves
 alone what wrapping would break: table rows, fenced code, headings, link
 definitions, lines of HTML, frontmatter, and a line with no space to break at.
-It does not check files the installer owns, or files listed in
-`.markdown-width-ignore`. Add `--fix` to rewrap what it reports; `--width N`
+A link too long for any line counts as one piece and is never split. A prose
+line that passes over the limit is named in the output, before and after
+`--fix` alike. The gate does not check files listed in `.markdown-width-ignore`.
+Add `--fix` to rewrap what it reports; `--width N`
 sets another limit. A project with long lines adopts the rule in one commit of
 its own, made with `--fix`.
 

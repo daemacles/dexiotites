@@ -111,6 +111,30 @@ class TestFix(unittest.TestCase):
         self.assertIn(code, new)
         self.assertIn(link, new)
 
+    def test_a_link_too_long_for_any_line_is_decided_at_read_time(self) -> None:
+        link = f"[The long write-up of the design](https://example.com/{'a' * 85})"
+        # Alone on its line the link cannot be shortened: it passes before `--fix`, and
+        # `--fix` leaves it as it is.
+        alone = f"- {link}\n- [Short](x.md)\n"
+        self.assertEqual(findings(alone), [])
+        self.assertEqual(cmw.fix_text(alone), alone)
+        self.assertEqual(cmw.passed_lines(alone, "f.md"),
+                         [f"f.md:1: line is {len(link) + 2} columns; passed, it has no place to break"])
+        # With words around it, the words wrap and the link stays in one piece.
+        new = cmw.fix_text(f"See the design note in {link} for the reasons behind it.\n")
+        self.assertEqual(new.split("\n")[:3], ["See the design note in", link, "for the reasons behind it."])
+        self.assertEqual(findings(new), [])
+        self.assertEqual(len(cmw.passed_lines(new, "f.md")), 1)
+        self.assertEqual(cmw.fix_text(new), new)
+        # A link that fits on a line may still break inside its label.
+        fits = f"{WORDS[:60]} [a label of several words](https://example.com/page) and more.\n"
+        self.assertTrue(all(len(line) <= 80 for line in cmw.fix_text(fits).split("\n")))
+
+    def test_passed_lines_are_prose_only(self) -> None:
+        text = f"| {LONG} |\n\n```\n{LONG}\n```\n\n## {LONG}\n\n`{LONG}`\n\nShort.\n"
+        self.assertEqual(cmw.passed_lines(text, "f.md"),
+                         [f"f.md:9: line is {len(LONG) + 2} columns; passed, it has no place to break"])
+
     def test_a_break_never_creates_a_list_a_heading_or_a_quotation(self) -> None:
         for risky in ("-", "+", "*", "#", "##", ">", "7.", "12)"):
             with self.subTest(risky=risky):
@@ -151,7 +175,9 @@ class TestFilesAndCommandLine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._tree(tmp, {"ok.md": "Short.\n", "notes.txt": LONG + "\n"})
             res = self._run(root)
-            self.assertEqual((res.returncode, res.stdout), (0, "markdown width: no findings\n"))
+            self.assertEqual((res.returncode, res.stdout), (0, "markdown width: no findings (1 file)\n"))
+            with tempfile.TemporaryDirectory() as empty:
+                self.assertEqual(self._run(empty).stdout, "markdown width: no files to check\n")
             (root / "bad.md").write_text(LONG + "\n")
             res = self._run(root)
             self.assertEqual(res.returncode, 1)
@@ -165,6 +191,16 @@ class TestFilesAndCommandLine(unittest.TestCase):
             self.assertIn("rewrapped 1 file(s)", res.stdout)
             self.assertEqual((root / "ok.md").read_text(), "Short.\n")
             self.assertEqual(self._run(root).returncode, 0)
+
+    def test_lines_that_pass_over_the_limit_are_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._tree(tmp, {"a.md": f"- [A label](https://example.com/{'a' * 85})\n"})
+            for args in ((root,), ("--fix", root)):
+                res = self._run(*args)
+                self.assertEqual(res.returncode, 0)
+                self.assertEqual(res.stdout.splitlines(),
+                                 ["a.md:1: line is 118 columns; passed, it has no place to break",
+                                  "markdown width: no findings (1 file; 1 line(s) over 80 columns passed)"])
 
     def test_fix_reports_what_it_could_not_repair(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

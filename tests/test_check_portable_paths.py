@@ -10,6 +10,7 @@ The gate command as the guide gives it is tested in tests/test_lint_configs.py.
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 import tempfile
@@ -84,7 +85,7 @@ class TestFileSelection(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._tree(tmp, {"ok.txt": "fine\n"})
             res = self._run(root)
-            self.assertEqual((res.returncode, res.stdout), (0, "portable paths: no findings\n"))
+            self.assertEqual((res.returncode, res.stdout), (0, "portable paths: no findings (1 file)\n"))
             (root / "bad.cfg").write_text(self.BAD)
             res = self._run(root)
             self.assertEqual(res.returncode, 1)
@@ -93,11 +94,34 @@ class TestFileSelection(unittest.TestCase):
             self.assertEqual(self._run(root / "missing").returncode, 2)
             self.assertEqual(self._run(cwd=root).returncode, 1)     # default: current directory
 
-    def test_binary_files_are_skipped(self) -> None:
+    def test_files_the_installer_owns_are_left_out(self) -> None:
+        # A project must not edit those files, so it could not clear a finding in one.
+        files = {"docs/GUIDE.md": self.BAD, "mine.cfg": "fine\n",
+                 ".dexiotites.json": json.dumps({"files": {"docs/GUIDE.md": "0" * 64}})}
         with tempfile.TemporaryDirectory() as tmp:
-            root = self._tree(tmp, {})
-            (root / "blob.bin").write_bytes(b"\xff\xfe/home/dana/x\x00")
+            root = self._tree(tmp, files)
             self.assertEqual(self._run(root).returncode, 0)
+            (root / ".dexiotites.json").write_text("{ not json")
+            self.assertEqual(self._run(root).returncode, 1)
+
+    def test_empty_directory_reports_no_files_to_check(self) -> None:
+        # A guard that read nothing must not look like a guard that passed.
+        with tempfile.TemporaryDirectory() as tmp:
+            res = self._run(tmp)
+            self.assertEqual((res.returncode, res.stdout), (0, "portable paths: no files to check\n"))
+            root = self._tree(tmp, {"vendor/x.txt": "fine\n", ".portable-paths-ignore": "vendor/\n"})
+            self.assertEqual(self._run(root).stdout, "portable paths: no files to check\n")
+
+    def test_clean_files_report_checked_count_and_skip_binary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._tree(tmp, {"a.txt": "fine\n", "sub/b.cfg": "also fine\n"})
+            (root / "blob.bin").write_bytes(b"\xff\xfe/home/dana/x\x00")
+            res = self._run(root)
+            self.assertEqual((res.returncode, res.stdout), (0, "portable paths: no findings (2 files)\n"))
+            (root / "sub" / "b.cfg").unlink()
+            self.assertEqual(self._run(root).stdout, "portable paths: no findings (1 file)\n")
+            (root / "a.txt").unlink()               # only the binary file is left: nothing was read
+            self.assertEqual(self._run(root).stdout, "portable paths: no files to check\n")
 
     def test_ignore_file_leaves_out_files_and_folders(self) -> None:
         files = {"vendor/a.txt": self.BAD, "deep/vendor/a.txt": self.BAD, "lock.json": self.BAD,

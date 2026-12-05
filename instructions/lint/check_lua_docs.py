@@ -29,7 +29,9 @@ Functions named `test_*` are left out, as the guide's section 2.3 allows.
 Usage:
     python3 scripts/check_lua_docs.py [DIR]        (default: the current directory)
 
-Prints one line per finding. Exit codes: 0 no findings; 1 findings; 2 the directory does not
+Prints one line per finding. A run with no findings prints how many files it read, or
+`lua docs: no files to check` when it read none, so a check that read nothing cannot be taken
+for one that passed. Exit codes: 0 no findings; 1 findings; 2 the directory does not
 exist. Requires Python 3.9 or newer; git is used when the directory is in a repository.
 
 Installed by the dexiotites installer and replaced on update: do not edit this copy.
@@ -52,6 +54,7 @@ _DECLARED = re.compile(
 _ASSIGNED = re.compile(
     r"^[ \t]*(?:local[ \t]+)?([A-Za-z_][\w.]*)[ \t]*=[ \t]*function[ \t]*\(", re.MULTILINE)
 # The opening of a long string or long comment: `[[`, `[=[`, `[==[` and so on.
+MANIFEST = ".dexiotites.json"
 _LONG_OPEN = re.compile(r"\[(=*)\[")
 # Parameters that need no `---@param` line: the implicit receiver, a placeholder, varargs.
 _UNDOCUMENTED_PARAMS = {"self", "_", "..."}
@@ -187,6 +190,24 @@ def ignored_dirs(root: Path) -> list[str]:
     return [entry.strip("/").removeprefix("./") for entry in value if isinstance(entry, str)]
 
 
+def installed_files(root: Path) -> set[str]:
+    """Lists the files the dexiotites installer owns in a project.
+
+    Args:
+        root: The checked directory, which may hold a `.dexiotites.json` manifest.
+
+    Returns:
+        The paths in the manifest's `files` table, relative to `root`. Empty when there is no
+        manifest or it cannot be read.
+    """
+    try:
+        manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    return set(files) if isinstance(files, dict) else set()
+
+
 def lua_files(root: Path) -> list[Path]:
     """Lists the Lua files to check below a directory, in a stable order.
 
@@ -195,7 +216,8 @@ def lua_files(root: Path) -> list[Path]:
 
     Returns:
         Paths relative to `root`. Left out: files inside a dot-folder, files git ignores when
-        `root` is in a git repository, and files under a folder that `ignored_dirs` names. An
+        `root` is in a git repository, files from `installed_files`, and files under a folder
+        that `ignored_dirs` names. An
         entry of that list with no slash matches a folder of that name at any depth and may
         use `*`; an entry with a slash matches that path from `root`.
     """
@@ -211,11 +233,11 @@ def lua_files(root: Path) -> list[Path]:
         paths = [p for p in paths if (root / p).is_file()]
     else:
         paths = [p.relative_to(root) for p in root.rglob("*.lua") if p.is_file()]
-    skip = ignored_dirs(root)
+    skip, owned = ignored_dirs(root), installed_files(root)
 
     def wanted(path: Path) -> bool:
         folders = path.parts[:-1]
-        if any(part.startswith(".") for part in folders):
+        if path.as_posix() in owned or any(part.startswith(".") for part in folders):
             return False
         inside = "/".join(folders) + "/"
         for entry in skip:
@@ -243,10 +265,16 @@ def main(argv: list[str]) -> int:
         print(f"check_lua_docs: not a directory: {root}", file=sys.stderr)
         return 2
     findings: list[str] = []
-    for rel in lua_files(root):
+    files = lua_files(root)
+    for rel in files:
         text = (root / rel).read_text(encoding="utf-8", errors="replace")
         findings += check_text(text, rel.as_posix())
-    print("\n".join(findings) if findings else "lua docs: no findings")
+    if findings:
+        print("\n".join(findings))
+    elif not files:
+        print("lua docs: no files to check")
+    else:
+        print(f"lua docs: no findings ({len(files)} file{'' if len(files) == 1 else 's'})")
     return 1 if findings else 0
 
 
