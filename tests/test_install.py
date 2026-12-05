@@ -138,10 +138,10 @@ class TestFreshInstall(InstallTestCase):
         self.assertEqual(os.readlink(proj / ".claude/skills/annotate-code"),
                          "../../.agents/skills/annotate-code")
         self.assertTrue((proj / ".claude/skills/annotate-code/SKILL.md").is_file())
-        self.assertEqual((proj / "CLAUDE.md").read_text(), "@AGENTS.md\n@PROJECT_INSTRUCTIONS.md\n")
+        self.assertEqual((proj / "CLAUDE.md").read_text(), "@AGENTS.md\n")
         agents = (proj / "AGENTS.md").read_text()
         self.assertEqual(agents.count(MARK), 1)
-        self.assertTrue(agents.rstrip().endswith("<!-- dexiotites:end -->"))
+        self.assertRegex(agents, r"<!-- dexiotites:end -->\n\n## Project Rules\n\n<!-- [^>]*-->\n\Z")
         self.assertEqual((proj / ".luarc.json").read_bytes(),
                          (self.source / "instructions/lint/luarc-docs.json").read_bytes())
         self.assertEqual((proj / "scripts/check_lua_docs.py").read_bytes(),
@@ -531,8 +531,8 @@ class TestAgentsAndClaudeFiles(InstallTestCase):
         for proj in (with_import, without, linked, reverse):
             res = self.install(proj)
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertEqual((with_import / "CLAUDE.md").read_text(), "@AGENTS.md\n@PROJECT_INSTRUCTIONS.md\n\nNotes.\n")
-        self.assertEqual((without / "CLAUDE.md").read_text(), "@AGENTS.md\n@PROJECT_INSTRUCTIONS.md\n\nNotes.\n")
+        self.assertEqual((with_import / "CLAUDE.md").read_text(), "@AGENTS.md\n\nNotes.\n")
+        self.assertEqual((without / "CLAUDE.md").read_text(), "@AGENTS.md\n\nNotes.\n")
         self.assertTrue((linked / "CLAUDE.md").is_symlink())
         self.assertIn(MARK, (linked / "AGENTS.md").read_text())
         self.assertNotIn("@AGENTS.md", (linked / "AGENTS.md").read_text(), "wrote through the symlink")
@@ -896,7 +896,7 @@ class TestCommit(InstallTestCase):
         self.assertTrue(committed_cargo.startswith(CARGO))
         self.assertIn("[lints.rust]", committed_cargo)
         self.assertNotIn("serde", committed_cargo)
-        self.assertEqual(git(proj, "show", "HEAD:CLAUDE.md"), "@AGENTS.md\n@PROJECT_INSTRUCTIONS.md\n\nHouse notes.\n")
+        self.assertEqual(git(proj, "show", "HEAD:CLAUDE.md"), "@AGENTS.md\n\nHouse notes.\n")
         self.assertTrue(git(proj, "show", "HEAD:AGENTS.md").startswith(MARK))
         self.assertNotIn("Draft rules", git(proj, "show", "HEAD:AGENTS.md"))
         # The working copies keep both the user's work and the installer's edit.
@@ -949,36 +949,81 @@ class TestCommit(InstallTestCase):
 
 
 class TestProjectAndPersonalInstructions(InstallTestCase):
-    """The project's own instructions file, and the opt-in personal defaults."""
+    """Where the project's own rules go, the legacy file for them, and the opt-in personal defaults."""
 
-    def test_empty_project_file_is_created_committed_and_loaded(self) -> None:
+    LEGACY = "PROJECT_INSTRUCTIONS.md"
+    POINTER = ".agents/rules/project-instructions.md"
+
+    def test_project_rules_go_in_agents_md_and_no_separate_file_is_made(self) -> None:
         proj = self.project()
         self.assertEqual(self.install(proj).returncode, 0)
-        self.assertEqual((proj / "PROJECT_INSTRUCTIONS.md").read_bytes(), b"")
-        self.assertEqual(git(proj, "show", "HEAD:PROJECT_INSTRUCTIONS.md"), "")
-        self.assertIn("@PROJECT_INSTRUCTIONS.md", (proj / "CLAUDE.md").read_text())
-        rule = (proj / ".agents/rules/project-instructions.md").read_text()
-        self.assertIn("`PROJECT_INSTRUCTIONS.md`", rule)
+        self.assertFalse((proj / self.LEGACY).exists())
+        self.assertFalse((proj / self.POINTER).exists())
+        self.assertNotIn(self.LEGACY, (proj / "CLAUDE.md").read_text())
+        self.assertFalse((proj / ".agents/rules/jim-defaults.md").exists(), "personal defaults are opt-in")
+        agents = (proj / "AGENTS.md").read_text()
+        block_end = agents.index("<!-- dexiotites:end -->")
+        self.assertGreater(agents.index("## Project Rules"), block_end, "the heading must be outside the block")
+        self.assertEqual(git(proj, "status", "--porcelain"), "")
+
+        # Rules the project writes there survive an update, and the heading is not added twice.
+        (proj / "AGENTS.md").write_text(agents + "- Use metric units.\n")
+        git(proj, "commit", "-qam", "project rule")
+        self.edit_source("instructions/AGENTS-commenting-section.md", "Core rules:", "Core rules, revised:")
+        self.commit_source("v2")
+        self.assertEqual(self.install(proj).returncode, 0)
+        agents = (proj / "AGENTS.md").read_text()
+        self.assertIn("Core rules, revised:", agents)
+        self.assertTrue(agents.endswith("- Use metric units.\n"))
+        self.assertEqual(agents.count("## Project Rules"), 1)
+
+    def test_existing_agents_md_gets_no_heading(self) -> None:
+        proj = self.project(files={"AGENTS.md": "# House rules\n\nBe kind.\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        agents = (proj / "AGENTS.md").read_text()
+        self.assertTrue(agents.startswith("# House rules\n\nBe kind.\n"))
+        self.assertNotIn("## Project Rules", agents)
+
+    def test_legacy_file_with_rules_keeps_its_pointer_and_is_never_changed(self) -> None:
+        proj = self.project(files={self.LEGACY: "Use metric units.\n"})
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertRegex(res.stdout, rf"note\s+{self.LEGACY}.*move them into AGENTS.md")
+        self.assertEqual((proj / self.LEGACY).read_text(), "Use metric units.\n")
+        self.assertIn(f"@{self.LEGACY}", (proj / "CLAUDE.md").read_text())
+        rule = (proj / self.POINTER).read_text()
+        self.assertIn(f"`{self.LEGACY}`", rule)
         # Antigravity drops a rule file that does not open with trigger frontmatter.
         self.assertTrue(rule.startswith("---\ntrigger: always_on\n"), rule[:60])
-        self.assertFalse((proj / ".agents/rules/jim-defaults.md").exists(), "personal defaults are opt-in")
-        self.assertNotIn("jim", (proj / "CLAUDE.md").read_text())
+        self.assertEqual(self.install(proj, "--check").returncode, 0)
 
-    def test_project_file_belongs_to_the_project_once_created(self) -> None:
-        proj = self.project()
-        self.assertEqual(self.install(proj).returncode, 0)
-        (proj / "PROJECT_INSTRUCTIONS.md").write_text("Use metric units.\n")
+        # Text written after the install is never committed by the installer.
+        (proj / self.LEGACY).write_text("Use metric units.\nPrefer tabs.\n")
         self.edit_source("instructions/COMMENTING.md", "## 1.", "## 1. (revised)")
         self.commit_source("v2")
         self.assertEqual(self.install(proj).returncode, 0)
-        self.assertEqual((proj / "PROJECT_INSTRUCTIONS.md").read_text(), "Use metric units.\n")
-        self.assertEqual(git(proj, "show", "HEAD:PROJECT_INSTRUCTIONS.md"), "",
-                         "the project's own text must not be committed by the installer")
-        self.assertEqual(self.install(proj, "--check").returncode, 0)
+        self.assertEqual(git(proj, "show", f"HEAD:{self.LEGACY}"), "Use metric units.\n")
+        self.assertEqual((proj / self.LEGACY).read_text(), "Use metric units.\nPrefer tabs.\n")
 
-        own = self.project("own", {"PROJECT_INSTRUCTIONS.md": "Already here.\n"})
-        self.assertEqual(self.install(own).returncode, 0)
-        self.assertEqual((own / "PROJECT_INSTRUCTIONS.md").read_text(), "Already here.\n")
+    def test_legacy_setup_is_removed_once_the_file_is_empty_or_gone(self) -> None:
+        for how in ("emptied", "deleted"):
+            with self.subTest(how=how):
+                proj = self.project(how, {self.LEGACY: "Use metric units.\n", "CLAUDE.md": "Notes.\n"})
+                self.assertEqual(self.install(proj).returncode, 0)
+                self.assertEqual((proj / "CLAUDE.md").read_text(), f"@AGENTS.md\n@{self.LEGACY}\n\nNotes.\n")
+                if how == "emptied":
+                    (proj / self.LEGACY).write_text("")
+                else:
+                    (proj / self.LEGACY).unlink()
+                git(proj, "add", "-A")
+                git(proj, "commit", "-qm", "rules moved into AGENTS.md")
+                res = self.install(proj)
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                self.assertFalse((proj / self.LEGACY).exists())
+                self.assertFalse((proj / self.POINTER).exists())
+                self.assertEqual((proj / "CLAUDE.md").read_text(), "@AGENTS.md\n\nNotes.\n")
+                self.assertEqual(git(proj, "status", "--porcelain"), "")
+                self.assertEqual(self.install(proj, "--check").returncode, 0)
 
     def test_with_jim_installs_the_personal_defaults_and_is_remembered(self) -> None:
         proj = self.project(files={"CLAUDE.md": "@AGENTS.md\n\nNotes.\n"})
@@ -986,7 +1031,7 @@ class TestProjectAndPersonalInstructions(InstallTestCase):
         self.assertEqual((proj / ".agents/rules/jim-defaults.md").read_bytes(),
                          (self.source / "instructions/rules/jim-defaults.md").read_bytes())
         self.assertEqual((proj / "CLAUDE.md").read_text(),
-                         "@AGENTS.md\n@PROJECT_INSTRUCTIONS.md\n@.agents/rules/jim-defaults.md\n\nNotes.\n")
+                         "@AGENTS.md\n@.agents/rules/jim-defaults.md\n\nNotes.\n")
         self.assertEqual(git(proj, "status", "--porcelain"), "")
         self.edit_source("instructions/rules/jim-defaults.md", "Teach me terms of art", "Teach me the terms of art")
         self.commit_source("v2")
@@ -1037,7 +1082,7 @@ class TestExtensionTables(InstallTestCase):
         res = self.install(proj)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         # A harness with an import syntax: the line is added, existing content kept, skills linked.
-        self.assertEqual((proj / "IMPORTER.md").read_text(), "!include AGENTS.md\n!include PROJECT_INSTRUCTIONS.md\n\nHouse rules.\n")
+        self.assertEqual((proj / "IMPORTER.md").read_text(), "!include AGENTS.md\n\nHouse rules.\n")
         self.assertEqual(os.readlink(proj / ".importer/tools/skills/annotate-code"),
                          "../../../.agents/skills/annotate-code")
         self.assertTrue((proj / ".importer/tools/skills/annotate-code/SKILL.md").is_file())
@@ -1045,7 +1090,7 @@ class TestExtensionTables(InstallTestCase):
         self.assertEqual(os.readlink(proj / ".linker/RULES.md"), "../AGENTS.md")
         self.assertIn(MARK, (proj / ".linker/RULES.md").read_text())
         # Claude Code's entry still works alongside them.
-        self.assertEqual((proj / "CLAUDE.md").read_text(), "@AGENTS.md\n@PROJECT_INSTRUCTIONS.md\n")
+        self.assertEqual((proj / "CLAUDE.md").read_text(), "@AGENTS.md\n")
         before = snapshot(proj)
         self.assertEqual(self.install(proj).returncode, 0)
         self.assertEqual(snapshot(proj), before)

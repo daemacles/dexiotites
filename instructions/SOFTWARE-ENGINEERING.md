@@ -36,7 +36,7 @@ earlier chat, something is missing from the files.
 ## 2. Checks decide when work is done
 
 A project's checks are its tests, its build and its linters: the commands named
-in its `AGENTS.md`, `PROJECT_INSTRUCTIONS.md` or README.
+in its `AGENTS.md` or README.
 
 - **Run the checks after your last edit.** Report which commands you ran and
   what they showed. A check that passed before your final change says nothing
@@ -199,9 +199,9 @@ section 2, and review enforces the rest.
 The limit of 8 edits in section 2 is a default taken from one project, in which
 an orchestrating model directed local coding models. This guide does not hold
 the measurements behind it. Treat it as a starting value. A project may set its
-own limit in `PROJECT_INSTRUCTIONS.md`. A second project, reporting back after
-three days of work by three agents, said the limit was neither observed nor
-measured there.
+own limit in its `AGENTS.md`, outside the dexiotites block. A second project,
+reporting back after three days of work by three agents, said the limit was
+neither observed nor measured there.
 
 ## 11. Keep Markdown readable as plain text
 

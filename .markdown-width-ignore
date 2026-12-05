@@ -1,4 +1,0 @@
-# Files the Markdown width gate leaves out.
-# skills/ mirrors account skills; the account copies are the masters, so rewrapping them
-# here would put every skill out of step with its account copy.
-skills/

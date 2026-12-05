@@ -10,7 +10,7 @@ workflow skills built along the way.
 | `instructions/COMMENTING.md` | Commenting standard for AI coding agents: purpose-first comments, sourced rationale, comment-only retrofits. Ends with exemplar codebases and references. |
 | `instructions/SOFTWARE-ENGINEERING.md` | Engineering practice for AI coding agents, for every project: checks decide when work is done, fix the cause, stay inside the task, keep the truth in files. See [Engineering guides](#engineering-guides). |
 | `instructions/AGENTIC-ENGINEERING.md`, `instructions/AGENT-HARNESSES.md` | Opt-in guides for projects that agents build from written specs, and for projects that build agent tooling. Installed with `--with-agentic`. |
-| `instructions/rules/` | Rule files the installer copies into a project's `.agents/rules/`: the pointer to `PROJECT_INSTRUCTIONS.md`, and the opt-in personal defaults. |
+| `instructions/rules/` | Rule files the installer copies into a project's `.agents/rules/`: the opt-in personal defaults, and a pointer rule kept for projects that still use `PROJECT_INSTRUCTIONS.md`. |
 | `instructions/AGENTS-commenting-section.md`, `instructions/AGENTS-engineering-section.md` | Short sections the installer places in a project's `AGENTS.md` so every agent session loads the core rules of each guide. `instructions/AGENTS-agentic-section.md` joins them with `--with-agentic`. |
 | `instructions/lint/` | Doc-linter configs that enforce the mechanical part of the commenting standard (Kotlin, Rust, Python, Lua), and the engineering guide's gate script. See [Doc linters](#doc-linters-tier-1). |
 | `skills/` | One folder per skill (see [Skills](#skills)). |
@@ -97,10 +97,9 @@ is in place.
 | `scripts/check_markdown_width.py` | The second finish gate, from `instructions/lint/check_markdown_width.py`: Markdown prose wrapped at 80 columns, with a `--fix` mode. Installed in every project. |
 | `.agents/skills/<skill>/` | Every skill in [`skills/`](#skills), Antigravity reads them here: `annotate-code` (the retrofit skill and its checker), `distill-spec` and `write-retrospective`. The personal skills come only with `--with-jim`. A skill added to dexiotites later arrives on the next update. |
 | `.claude/skills/<skill>` | A symlink to each folder above, for Claude Code. |
-| `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`: one section per installed guide. Your own heading line for the first (for example `## 6. Code Comments …`) is kept. |
-| `PROJECT_INSTRUCTIONS.md` | Starts empty. Put this project's own instructions for agents here. The installer creates it once and never changes it again. |
-| `.agents/rules/project-instructions.md` | Tells agents to read the file above. Antigravity loads a file in `.agents/rules/` only when it starts with frontmatter naming a `trigger`; this one is `always_on`. See [Rule triggers](#rule-triggers). |
-| `CLAUDE.md` | Gets import lines for `AGENTS.md` and `PROJECT_INSTRUCTIONS.md` if it lacks them, so Claude Code loads both. |
+| `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`: one section per installed guide. Your own heading line for the first (for example `## 6. Code Comments …`) is kept. **This project's own rules for agents go in the same file, outside those markers**; the installer never changes anything there. A new `AGENTS.md` gets a `## Project Rules` heading after the block to show the place. |
+| `CLAUDE.md` | Gets an import line for `AGENTS.md` if it lacks one, so Claude Code loads it. |
+| `PROJECT_INSTRUCTIONS.md` (legacy) | No longer created. See [Projects that have a `PROJECT_INSTRUCTIONS.md`](#projects-that-have-a-project_instructionsmd). |
 | Doc-linter config | For each language found; see [Doc linters](#doc-linters-tier-1). |
 | `.dexiotites.json` | Manifest: the dexiotites commit installed, options, and a hash of each copied file. Commit it. |
 
@@ -132,9 +131,25 @@ identity configured, or a commit hook failed). Fix the cause and rerun; nothing
 is installed twice.
 
 **Do not edit the installed copies in a project.** Rules for one project only go
-in that project's `PROJECT_INSTRUCTIONS.md`. Rules for every project go in the
-masters in this repo; then rerun the installer in each project. `--check` in a
-project tells you whether it is behind.
+in that project's `AGENTS.md`, outside the dexiotites block. Rules for every
+project go in the masters in this repo; then rerun the installer in each
+project. `--check` in a project tells you whether it is behind.
+
+### Projects that have a `PROJECT_INSTRUCTIONS.md`
+
+Earlier versions created `PROJECT_INSTRUCTIONS.md` for a project's own rules,
+with a rule file and a `CLAUDE.md` import line pointing agents at it. In one
+project that arrangement failed in three harnesses: one never loads the file,
+one loads only the pointer and lost it when its context was compacted, and one
+imported an empty copy from a stale checkout. Every harness loads `AGENTS.md`,
+so the rules now go there.
+
+- **The file holds text:** the installer changes nothing and prints a note. Move
+  the text into `AGENTS.md`, below `<!-- dexiotites:end -->`, then delete the
+  file and commit.
+- **The file is empty or gone:** the next run removes the empty file,
+  `.agents/rules/project-instructions.md` and the `@PROJECT_INSTRUCTIONS.md`
+  line in `CLAUDE.md`.
 
 **After a first install in a project that already has code,** expect the
 doc-linter gate to fail on the existing files. That is the linter doing its job,
@@ -269,7 +284,7 @@ Antigravity drops it without a message. The trigger is one of four values:
 | `glob` | When the agent works on files matching `globs` | Rules for one file type or folder |
 | `manual` | Only when the user mentions it with `@` | Rarely needed instructions |
 
-Both rule files dexiotites installs are `always_on`. The pointer to
+Both rule files dexiotites installs are `always_on`. The legacy pointer to
 `PROJECT_INSTRUCTIONS.md` applies before any task. The personal defaults of
 `--with-jim` shape every reply, and no task description could predict when they
 are needed. A rule that must hold throughout the work cannot wait for a trigger;

@@ -132,15 +132,28 @@ scripted in Lua.
   by dexiotites' own text.
   - The repo's files were rewrapped in one commit. Every file renders to the
     same HTML as before; that was checked with a CommonMark renderer.
-  - `skills/` is not wrapped. Those files mirror the account copies, so wrapping
-    them here would put all eight out of step. Undecided whether to wrap the
-    account copies.
+  - `skills/` was left out at first, because those files mirror the account
+    copies. Decided 2026-12-04: wrap them too. The eight skills were rewrapped
+    in git and sent to the account as review cards with the same text.
+- **A project's own rules go in `AGENTS.md`, outside the marked block (decided
+  2026-12-04).** This reverses the earlier design, a separate
+  `PROJECT_INSTRUCTIONS.md` with a pointer rule and an import line. In the
+  reporting project of E18 that file's rules went unfollowed for most of a day,
+  for a different reason in each of three harnesses. OpenCode does not load the
+  file. Antigravity loads only the pointer, and its effect was lost after a
+  compaction. Claude Code imported an empty copy from a checkout on a stale
+  branch. `AGENTS.md` is the one file every harness loads.
+  - A new `AGENTS.md` gets a `## Project Rules` heading after the block. An
+    existing one gets nothing: the installer does not write outside the block.
+  - The installer does not move a project's text. While the old file holds
+    text, the pointer and the import stay and a note is printed. Once it is
+    empty or gone, the installer removes all three.
 - **Both shipped rule files are `always_on`.** Antigravity loads a file in
   `.agents/rules/` only if it starts with trigger frontmatter (E15). The pointer
-  to `PROJECT_INSTRUCTIONS.md` applies before any task, and the personal
-  defaults shape every reply, so neither can wait for a `model_decision`
-  trigger. No shipped file is a `model_decision` rule. Wrapping the two opt-in
-  guides in such rules was offered and not decided.
+  to a legacy `PROJECT_INSTRUCTIONS.md` applies before any task, and the
+  personal defaults shape every reply, so neither can wait for a
+  `model_decision` trigger. No shipped file is a `model_decision` rule. Wrapping
+  the two opt-in guides in such rules was offered and not decided.
 
 ## 2. Working conventions and traps
 
@@ -151,8 +164,14 @@ scripted in Lua.
   `skills/` fails the hygiene test.
 - `tests/mutation_audit.py` plants one fault at a time and reports any the suite
   misses. Run it after adding or changing a test, and add a mutation for each
-  new invariant. A full run took about 25 minutes at 84 mutations; `-k TEXT`
-  runs the mutations whose name holds TEXT.
+  new invariant. A full run took about 25 minutes at 84 mutations. Since
+  2026-12-04 it takes about 2 minutes at 101 mutations on two cores. Test
+  selection did most of that: `CAUGHT_BY` names the test that catches each
+  mutation, and that test runs first. Mutations also run in parallel, `-j N`,
+  each in a scratch copy. What remains is the installer tests, 43 of the
+  suite's 50 seconds: they run once for the unmodified copy and once for each
+  known gap. `-k TEXT` runs a subset. The audit names stale mutations before it
+  starts.
 - A mutation names an exact piece of source text. When a change rewrites that
   text, the mutation matches nothing and the audit stops there. Check after any
   refactoring that every mutation still matches once; the term for one that does
@@ -494,7 +513,7 @@ turn-ordered conversation; the agents used it to build it.
   | F1.9, two comments gave false reasons and passed lint | Taken. Commenting guide section 5, for reviewers. Two cases in one day |
   | F1.5, scopes in prose were broken; enforced scopes held | Taken. Opt-in guide section 2.4 |
   | The 8-edit limit: "neither observed nor measured" | The number left the `AGENTS.md` section. It stays in the guide as a default, with this report noted in section 10 |
-  | F1.3, project rules in `PROJECT_INSTRUCTIONS.md` did not reach the agents | Open. See section 4 |
+  | F1.3, project rules in `PROJECT_INSTRUCTIONS.md` did not reach the agents | Taken 2026-12-04: project rules go in `AGENTS.md`. See section 1 |
   | F1.2, evidence cited from an untracked log | Not taken. The project's own risk, a reboot, is the reason for the baseline rule |
   | F1.8, one narrow retry in test setup | Not taken. One suite, one day, and the authors disagreed on whether it departs from the baseline |
   | F1.10, a headless-browser check | Not taken. The opt-in guide's section 4.1 already says it |
@@ -514,15 +533,9 @@ turn-ordered conversation; the agents used it to build it.
 ## 4. Open threads
 
 **From the first findings report (E18)**
-- **Project rules do not reliably reach agents through
-  `PROJECT_INSTRUCTIONS.md`.** In the reporting project the file's rule went
-  unfollowed for most of a day, for three different reasons in three harnesses.
-  OpenCode does not load the file. Antigravity loads only the rule file that
-  points to it, and the pointer's effect was lost after a compaction. Claude
-  Code imported the file from a checkout left on a stale branch, where it was
-  empty. The project moved its rules into `AGENTS.md` below the marked block and
-  left the file as a pointer. The installer still creates the file and tells
-  projects to put their rules there. Undecided.
+- **The personal defaults have the same weakness the project file had.**
+  `--with-jim` puts them in a rule file and a `CLAUDE.md` import, so a harness
+  that loads neither never sees them. Not changed.
 - **OpenCode is not in `HARNESSES`.** It was one of the three harnesses in that
   project.
 - **A cluster held for a second project:** how several agents review and land

@@ -129,10 +129,10 @@ time and reports any that the suite fails to catch.
   needs more than two code names into a list.
 - **Markdown wraps at 80 columns:** run
   `python3 instructions/lint/check_markdown_width.py --fix .` after editing a
-  `.md` file. Tables, code and headings are left alone. `skills/` is excluded in
-  `.markdown-width-ignore`, because those files mirror the account copies. Tests
-  that look for two things "on the same line" use `_logical_lines`, which joins
-  a wrapped paragraph or list item. *(A wrapped sentence broke a line-based
+  `.md` file. Tables, code and headings are left alone. Skills are wrapped too;
+  a skill rewrapped here needs the same text in the account copy. Tests that
+  look for two things "on the same line" use `_logical_lines`, which joins a
+  wrapped paragraph or list item. *(A wrapped sentence broke a line-based
   test.)*
 - **Installed text must pass the installed gate:** the guides and scripts land
   in projects as tracked files. Write example paths with placeholders

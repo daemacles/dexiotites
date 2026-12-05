@@ -20,12 +20,17 @@ What it puts in a project. All of it is plain files, so a fresh clone needs noth
                                        and any left out with `--no-skill`
     .claude/skills/<skill>             symlink to the folder above, for Claude Code
     AGENTS.md                          the always-loaded rules, in a marked block: one
-                                       section per guide
-    PROJECT_INSTRUCTIONS.md            an empty file for the project's own instructions,
-                                       created once and never touched again
-    .agents/rules/                     a rule that tells agents to read that file; with
-                                       `--with-jim`, also the maintainer's personal defaults
-    CLAUDE.md                          import lines for AGENTS.md and the files above, if missing
+                                       section per guide. The project's own rules go in the
+                                       same file, outside the block, which the installer
+                                       never changes
+    .agents/rules/                     with `--with-jim`, the maintainer's personal defaults
+    CLAUDE.md                          an import line for AGENTS.md, if missing
+
+A project set up by an earlier version keeps its rules in PROJECT_INSTRUCTIONS.md. Not every
+harness loads that file. While it holds text, the installer keeps the rule file and the import
+line that point agents at it, and prints a note asking for the text to be moved into
+AGENTS.md. Once the file is empty or gone, the installer removes the file, the rule file and
+the import line.
     doc-linter config                  per language found: Cargo.toml `[lints]` block (Rust),
                                        ruff.toml (Python), .luarc.json and
                                        scripts/check_lua_docs.py (Lua),
@@ -85,6 +90,14 @@ PROJECT_FILE = "PROJECT_INSTRUCTIONS.md"
 # loads a file there only if it starts with frontmatter that names a valid `trigger`; it drops
 # any other file without a message. The second is installed only with `--with-jim`.
 PROJECT_RULE = "project-instructions.md"
+# Follows the marked block in an AGENTS.md that the installer creates, to show where the
+# project's own rules go. The installer never reads or changes it afterwards.
+PROJECT_RULES_STUB = """
+## Project Rules
+
+<!-- This project's own rules for agents go here, outside the dexiotites block.
+The installer never changes anything outside that block. -->
+"""
 JIM_RULE = "jim-defaults.md"
 TEMPLATE = Path("instructions") / "AGENTS-commenting-section.md"
 # The guides copied into a project's `docs/` folder, and the `AGENTS.md` section that goes
@@ -216,8 +229,8 @@ class Harness:
         rules_file: Project-relative file the harness always loads in place of AGENTS.md, or
             empty if it loads AGENTS.md itself.
         import_format: How one import line is written in `rules_file`, with `{path}` standing
-            for the imported file. The installer writes one such line for AGENTS.md, one for the
-            project's own instructions file, and one per optional rule file. Empty if the
+            for the imported file. The installer writes one such line for AGENTS.md, one per
+            optional rule file, and one for a legacy project instructions file that holds text. Empty if the
             harness has no import syntax: `rules_file` is then created as a symlink to AGENTS.md
             and the other files are not loaded by this harness.
         skills_dir: Project-relative folder the harness discovers skills in, or empty if it
@@ -621,11 +634,15 @@ def plan_agents_md(source: Path, project: Path,
     path = project / "AGENTS.md"
     old = path.read_text(encoding="utf-8") if path.exists() else ""
     new, detail, conflict = agents_md_text(source, old, str(path), sections)
+    if not old.strip():
+        new += PROJECT_RULES_STUB           # only in a file the installer starts; never added later
     status = "unchanged" if new == old else "conflict" if conflict else "update" if old else "create"
     change = Change("AGENTS.md", status, detail if new != old else "", content=new.encode("utf-8"))
 
     def committed_edit(head: str) -> str | None:
         text, _, head_conflict = agents_md_text(source, head, sections=sections)
+        if not head.strip() and PROJECT_RULES_STUB in new:
+            text += PROJECT_RULES_STUB      # also when an earlier `--dont-add` run wrote it
         return None if head_conflict else text
 
     return _set_staged(project, change, committed_edit)
@@ -634,11 +651,13 @@ def plan_agents_md(source: Path, project: Path,
 # --------------------------------------------------------------------------- other files
 
 
-def plan_rules_file(project: Path, harness: Harness, imports: list[str]) -> list[Change]:
+def plan_rules_file(project: Path, harness: Harness, imports: list[str],
+                    dropped: list[str] | None = None) -> list[Change]:
     """Plan the file that makes a harness load AGENTS.md, if it does not load it by itself.
 
     With an import syntax, one line per path in `imports` is kept at the top of the harness's
-    rules file; lines already there are left alone and missing ones are added after them. Without one,
+    rules file; lines already there are left alone and missing ones are added after them. A
+    line that is exactly the import of a path in `dropped` is removed. Without an import syntax,
     the rules file is created as a symlink to AGENTS.md. A rules file that is already a
     symlink is left alone: it normally points at AGENTS.md, and writing through it would edit
     its target. So is one that AGENTS.md is a symlink to, where the import would make the file
@@ -659,11 +678,15 @@ def plan_rules_file(project: Path, harness: Harness, imports: list[str]) -> list
     wanted = [harness.import_format.format(path=path) for path in imports]
     marker = harness.import_format.split("{path}")[0]
 
+    unwanted = {harness.import_format.format(path=path) for path in dropped or []}
+
     def with_import(text: str) -> str:
         lines = text.splitlines()
-        missing = [w for w in wanted if not any(line.strip().startswith(w) for line in lines)]
-        if not missing:
+        kept = [line for line in lines if line.strip() not in unwanted]
+        missing = [w for w in wanted if not any(line.strip().startswith(w) for line in kept)]
+        if not missing and kept == lines:
             return text
+        lines = kept
         head = 0                                  # length of the leading run of import lines
         while head < len(lines) and marker and lines[head].startswith(marker):
             head += 1
@@ -674,7 +697,7 @@ def plan_rules_file(project: Path, harness: Harness, imports: list[str]) -> list
     old = path.read_text(encoding="utf-8") if path.exists() else ""
     new = with_import(old)
     status = "unchanged" if new == old else "update" if path.exists() else "create"
-    detail = "added import lines" if status == "update" else ""
+    detail = "updated import lines" if status == "update" else ""
     return [_set_staged(project, Change(rel, status, detail, content=new.encode("utf-8")), with_import)]
 
 
@@ -804,19 +827,34 @@ def plan_cargo_lints(source: Path, project: Path, lint: bool) -> list[Change]:
 # --------------------------------------------------------------------------- driver
 
 
-def plan_project_file(project: Path) -> list[Change]:
-    """Plan the project's own instructions file: created empty once, then left to the project.
+def has_legacy_project_file(project: Path) -> bool:
+    """Say whether the project still keeps rules of its own in `PROJECT_INSTRUCTIONS.md`.
 
-    The file is committed only while it is still empty and not yet committed, so content the
-    project writes into it is never committed by the installer.
+    Earlier versions of this installer created that file for the project's own rules. They now
+    go in `AGENTS.md`, outside the marked block, because not every harness loads another file.
+
+    Returns:
+        True if the file exists and holds anything but whitespace, or is not a regular file.
     """
     path = project / PROJECT_FILE
-    if not path.exists():
-        return [Change(PROJECT_FILE, "create", content=b"")]
-    committed = _git(project, "ls-tree", "HEAD", "--", PROJECT_FILE).stdout.strip()
-    if path.is_file() and not committed and path.read_bytes() == b"":
-        return [Change(PROJECT_FILE, "unchanged", content=b"")]
-    return [Change(PROJECT_FILE, "unchanged")]
+    if path.is_symlink() or path.is_dir():
+        return True
+    return path.is_file() and bool(path.read_bytes().strip())
+
+
+def plan_project_file(project: Path) -> list[Change]:
+    """Plan the legacy instructions file: removed while empty, otherwise left with a note.
+
+    The installer never edits or commits text the project wrote into the file.
+    """
+    path = project / PROJECT_FILE
+    if has_legacy_project_file(project):
+        return [Change(PROJECT_FILE, "note", "holds this project's rules, but not every harness loads "
+                       "it: move them into AGENTS.md, outside the dexiotites block, then delete this file")]
+    if path.exists():
+        return [Change(PROJECT_FILE, "remove", "empty; the project's own rules now go in AGENTS.md, "
+                       "outside the dexiotites block")]
+    return []
 
 
 def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | None,
@@ -853,15 +891,18 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     guides = (*CORE_GUIDES, *(AGENTIC_GUIDES if with_agentic else ()))
     sections = (CORE_SECTION, *((AGENTIC_SECTION,) if with_agentic else ()))
     skills, excluded = choose_skills(source, manifest, skills or [], no_skills or [], with_jim)
-    rules = [PROJECT_RULE, *([JIM_RULE] if with_jim else [])]
-    imports = ["AGENTS.md", PROJECT_FILE, *([f".agents/rules/{JIM_RULE}"] if with_jim else [])]
+    legacy = has_legacy_project_file(project)
+    rules = [*([PROJECT_RULE] if legacy else []), *([JIM_RULE] if with_jim else [])]
+    imports = ["AGENTS.md", *([PROJECT_FILE] if legacy else []),
+               *([f".agents/rules/{JIM_RULE}"] if with_jim else [])]
+    dropped_imports = [] if legacy else [PROJECT_FILE]
 
     files = project_files(project)
     changes = plan_copies(source, project, manifest, skills, lint, files, rules, guides)
     changes.extend(plan_project_file(project))
     changes.append(plan_agents_md(source, project, sections))
     for harness in HARNESSES:
-        changes.extend(plan_rules_file(project, harness, imports))
+        changes.extend(plan_rules_file(project, harness, imports, dropped_imports))
         changes.extend(plan_skill_links(project, skills, harness))
     changes.extend(plan_cargo_lints(source, project, lint))
     if force:
@@ -1038,7 +1079,8 @@ def run(source: Path, project: Path, args: argparse.Namespace) -> int:
               "content that did not come from dexiotites.\n  --force replaces those files and "
               "that content is lost: ask the project's owner first.\n  To keep the content, copy "
               "it out before forcing. Instructions for this project alone belong in\n"
-              f"  {PROJECT_FILE}; rules for every project belong in dexiotites itself.")
+              "  AGENTS.md, outside the dexiotites block; rules for every project belong in "
+              "dexiotites itself.")
         return 1
     if args.check:
         if pending or conflicts:

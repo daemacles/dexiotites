@@ -10,26 +10,45 @@ passes on SURVIVED, which means a test is missing or too weak. Faults marked `ga
 mechanical test is expected to catch, because they need a reader's judgment. They are listed
 so the limits of the suite stay visible.
 
+Two things keep the audit short. Test selection: `CAUGHT_BY` names, for each mutation, the one
+test known to catch it. That test runs first, and the rest of the suite runs only if it passes,
+so a caught mutation costs one test and a verdict of SURVIVED still means the whole suite passed.
+Parallel runs: `-j N` mutations run at once, each in a scratch copy of its own.
+
 Usage:
     python3 tests/mutation_audit.py            run every mutation
     python3 tests/mutation_audit.py -k cargo   run mutations whose id or description contains "cargo"
+    python3 tests/mutation_audit.py -j 4       run four mutations at a time (default: one per CPU)
+    python3 tests/mutation_audit.py --timings  also print the seconds each mutation took
 
 Exit code 0 if every non-gap mutation is caught, 1 if any survives, 2 if the unmodified copy
-does not pass, since the audit would then be meaningless. Not part of `unittest discover`: it
-takes a few minutes. Run it after adding or changing a test, and add a mutation for each new invariant.
+does not pass or a mutation is stale, since the audit would then be meaningless. Not part of `unittest discover`.
+Run it after adding or changing a test, and add a mutation for each new invariant. A new
+mutation needs no `CAUGHT_BY` entry: the audit prints the entry to add after its first run.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import queue
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import TypeVar
+
+T = TypeVar("T")
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# unittest's report line for a failed test, e.g. "FAIL: test_x (tests.test_install.TestY.test_x)".
+# Group 1 is the test's name below `tests.`.
+_FAILED_TEST = re.compile(r"^(?:FAIL|ERROR): \S+ \(tests\.([\w.]+)\)", re.M)
 # Fast modules first: the audit stops at the first module that fails.
 MODULES = ["test_repo_hygiene", "test_sync_classify", "test_comment_diff_check", "test_comment_load",
            "test_check_lua_docs", "test_check_portable_paths", "test_check_markdown_width", "test_install",
@@ -122,9 +141,8 @@ MUTATIONS: list[dict] = [
     dict(id="commit-loses-exec-bit", why="checker script committed without its executable bit",
          file=INSTALL, old='mode = ("100755" if c.executable else "100644") if', new='mode = "100644" if'),
     dict(id="personal-defaults-for-everyone", why="the maintainer's personal instructions installed without --with-jim",
-         file=INSTALL, old="rules = [PROJECT_RULE, *([JIM_RULE] if with_jim else [])]", new="rules = [PROJECT_RULE, JIM_RULE]"),
-    dict(id="project-file-overwritten", why="a project's own instructions file reset to empty on a later run",
-         file=INSTALL, old="    if not path.exists():\n        return [Change(PROJECT_FILE", new="    if True:\n        return [Change(PROJECT_FILE"),
+         file=INSTALL, old="rules = [*([PROJECT_RULE] if legacy else []), *([JIM_RULE] if with_jim else [])]",
+         new="rules = [*([PROJECT_RULE] if legacy else []), JIM_RULE]"),
     dict(id="lua-checker-makes-project-python", why="the installed Lua checker script is counted as the project's Python, so a rerun adds ruff.toml",
          file=INSTALL, old="suffixes = {Path(f).suffix for f in files if f not in dests}",
          new="suffixes = {Path(f).suffix for f in files}"),
@@ -179,6 +197,17 @@ MUTATIONS: list[dict] = [
          file=PATHS, old="    skip = ignore_patterns(root)\n", new="    skip = []\n"),
     dict(id="paths-checker-reads-ignored-files", why="the gate reads files git ignores, such as build output",
          file=PATHS, old='"ls-files", "--cached", "--others", "--exclude-standard"]', new='"ls-files", "--cached", "--others"]'),
+    # ---- where a project's own rules live ---------------------------------------------
+    dict(id="legacy-rules-lose-their-pointer", why="a project whose rules are still in PROJECT_INSTRUCTIONS.md stops loading them",
+         file=INSTALL, old="    legacy = has_legacy_project_file(project)\n", new="    legacy = False\n"),
+    dict(id="legacy-file-with-text-deleted", why="the installer deletes a PROJECT_INSTRUCTIONS.md that holds the project's rules",
+         file=INSTALL, old="    return path.is_file() and bool(path.read_bytes().strip())", new="    return False"),
+    dict(id="legacy-import-left-behind", why="CLAUDE.md keeps importing PROJECT_INSTRUCTIONS.md after the file is gone",
+         file=INSTALL, old="    dropped_imports = [] if legacy else [PROJECT_FILE]", new="    dropped_imports = []"),
+    dict(id="project-heading-written-into-existing-file", why="the installer writes a Project Rules heading into an AGENTS.md the project already had",
+         file=INSTALL, old="    if not old.strip():\n        new += PROJECT_RULES_STUB", new="    if True:\n        new += PROJECT_RULES_STUB"),
+    dict(id="project-heading-inside-block", why="a new AGENTS.md no longer shows where the project's own rules go",
+         file=INSTALL, old="        new += PROJECT_RULES_STUB           # only", new="        pass                                # only"),
     # ---- the Markdown width gate ------------------------------------------------------
     dict(id="mdwidth-wraps-tables", why="the Markdown gate reports, and its fix would break, a table row",
          file=MDW, old=r"(#{1,6}\s|\||<|", new=r"(#{1,6}\s|<|"),
@@ -269,24 +298,267 @@ MUTATIONS: list[dict] = [
 ]
 
 
-def run_suite(repo: Path) -> str | None:
-    """Run the test modules on a copy of the repository.
+# Mutation id -> the test that catches it, as `module.Class.test`. Used for test selection
+# only: a wrong or missing entry costs time, never a wrong verdict. The audit prints the
+# entries to add or correct.
+CAUGHT_BY: dict[str, str] = {
+    "scan-dot-folders":
+        "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "trust-any-file":
+        "test_install.TestEngineeringGuides.test_projects_own_guide_of_the_same_name_is_a_conflict",
+    "ignore-local-edits":
+        "test_install.TestLuaChecker.test_edited_copy_blocks_the_update_and_other_scripts_are_untouched",
+    "write-despite-conflicts":
+        "test_install.TestAgentsAndClaudeFiles.test_customized_legacy_section_blocks_the_whole_run_until_forced",
+    "force-does-nothing":
+        "test_install.TestAgentsAndClaudeFiles.test_customized_legacy_section_blocks_the_whole_run_until_forced",
+    "check-writes": "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "drop-project-heading":
+        "test_install.TestAgentsAndClaudeFiles.test_numbered_legacy_section_is_adopted_and_keeps_its_heading",
+    "adopt-any-section":
+        "test_install.TestAgentsAndClaudeFiles.test_customized_legacy_section_blocks_the_whole_run_until_forced",
+    "write-through-claude-symlink": "test_install.TestAgentsAndClaudeFiles.test_claude_md_variants",
+    "lose-exec-bit": "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "manifest-churn":
+        "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "clobber-cargo-lints":
+        "test_install.TestLinterConfigs.test_cargo_with_its_own_lints_or_a_workspace_is_left_alone",
+    "clobber-ruff-config":
+        "test_install.TestExtensionTables.test_one_lint_config_entry_supports_a_new_language",
+    "harness-link-ignores-depth":
+        "test_install.TestExtensionTables.test_one_harness_entry_supports_a_new_harness",
+    "lint-table-names-missing-template":
+        "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "keep-dropped-files":
+        "test_install.TestCommit.test_install_then_update_are_committed_with_the_agreed_messages",
+    "install-into-self": "test_install.TestFreshInstall.test_refuses_to_install_into_the_source",
+    "guide-installed-elsewhere":
+        "test_install.TestCommit.test_commit_refused_by_git_is_reported_and_files_stay_installed",
+    "forget-excluded-skills":
+        "test_install.TestSkills.test_left_out_skill_is_removed_remembered_and_restorable",
+    "personal-skills-for-everyone": "test_install.TestFreshInstall.test_layout_manifest_and_working_checker",
+    "unreviewed-skill-is-portable":
+        "test_install.TestSkills.test_new_skill_in_the_source_reaches_installed_projects",
+    "no-claude-only-note": "test_install.TestSkills.test_every_skill_but_the_personal_ones_by_default",
+    "stale-skill-link-kept":
+        "test_install.TestSkills.test_left_out_skill_is_removed_remembered_and_restorable",
+    "core-skill-droppable": "test_install.TestSkills.test_core_skill_cannot_be_left_out",
+    "skill-without-rule": "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "personal-skill-made-public":
+        "test_repo_hygiene.TestRepoHygiene.test_readme_personal_table_matches_the_installer",
+    "commit-sweeps-in-user-work":
+        "test_install.TestCommit.test_users_own_uncommitted_work_stays_out_of_the_commit",
+    "commit-through-the-real-index":
+        "test_install.TestCommit.test_commit_refused_by_git_is_reported_and_files_stay_installed",
+    "dont-add-ignored":
+        "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "always-says-installed":
+        "test_install.TestCommit.test_install_then_update_are_committed_with_the_agreed_messages",
+    "check-misses-uncommitted-install":
+        "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "commit-loses-exec-bit":
+        "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "personal-defaults-for-everyone":
+        "test_install.TestProjectAndPersonalInstructions.test_empty_project_file_is_created_committed_and_loaded",
+    "lua-checker-makes-project-python":
+        "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "lua-checker-installed-elsewhere":
+        "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "lua-checker-needs-no-luarc":
+        "test_install.TestLinterConfigs.test_existing_linter_configs_are_never_touched",
+    "engineering-section-not-installed":
+        "test_install.TestEngineeringGuides.test_install_from_before_the_guides_gains_them_on_update",
+    "agentic-guides-for-everyone":
+        "test_install.TestEngineeringGuides.test_universal_guide_section_and_gate_in_every_project",
+    "agentic-section-without-guides":
+        "test_install.TestEngineeringGuides.test_with_agentic_adds_both_guides_and_is_remembered",
+    "forget-with-agentic":
+        "test_install.TestEngineeringGuides.test_with_agentic_adds_both_guides_and_is_remembered",
+    "gate-script-only-with-a-language":
+        "test_install.TestEngineeringGuides.test_gate_reports_a_home_directory_path_in_the_project",
+    "gate-script-installed-elsewhere":
+        "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "engineering-gate-renamed-in-guide":
+        "test_repo_hygiene.TestRepoHygiene.test_engineering_gate_command_agrees_everywhere",
+    "engineering-section-cites-missing-section":
+        "test_repo_hygiene.TestRepoHygiene.test_engineering_guide_sections_keep_their_meaning",
+    "rule-file-loses-trigger":
+        "test_repo_hygiene.TestRepoHygiene.test_rule_files_declare_a_trigger_antigravity_accepts",
+    "rule-file-trigger-camelcase":
+        "test_repo_hygiene.TestRepoHygiene.test_rule_files_declare_a_trigger_antigravity_accepts",
+    "agents-section-grows":
+        "test_repo_hygiene.TestRepoHygiene.test_agents_sections_stay_short_and_say_when_to_read_the_guide",
+    "agents-section-loses-trigger":
+        "test_repo_hygiene.TestRepoHygiene.test_agents_sections_stay_short_and_say_when_to_read_the_guide",
+    "engineering-guide-renumbered":
+        "test_repo_hygiene.TestRepoHygiene.test_engineering_guide_sections_keep_their_meaning",
+    "agentic-section-cites-missing-section":
+        "test_repo_hygiene.TestRepoHygiene.test_engineering_guide_sections_keep_their_meaning",
+    "guide-fails-its-own-gate":
+        "test_repo_hygiene.TestRepoHygiene.test_repo_passes_its_own_engineering_gate",
+    "guide-points-into-dexiotites":
+        "test_repo_hygiene.TestRepoHygiene.test_installed_guides_do_not_point_into_this_repo",
+    "paths-checker-misses-macos":
+        "test_check_portable_paths.TestPattern.test_every_finding_on_a_line_is_reported_with_its_line_number",
+    "paths-checker-flags-placeholders":
+        "test_repo_hygiene.TestRepoHygiene.test_repo_passes_its_own_engineering_gate",
+    "paths-checker-flags-urls":
+        "test_check_portable_paths.TestPattern.test_paths_that_only_contain_the_word_are_not_findings",
+    "paths-checker-no-allow-mark":
+        "test_check_portable_paths.TestPattern.test_allow_mark_accepts_its_own_line_only",
+    "paths-checker-no-ignore-file":
+        "test_repo_hygiene.TestRepoHygiene.test_repo_passes_its_own_engineering_gate",
+    "paths-checker-reads-ignored-files":
+        "test_check_portable_paths.TestFileSelection.test_git_decides_which_files_are_read",
+    "mdwidth-wraps-tables": "test_repo_hygiene.TestRepoHygiene.test_repo_passes_its_own_engineering_gate",
+    "mdwidth-wraps-code": "test_repo_hygiene.TestRepoHygiene.test_repo_passes_its_own_engineering_gate",
+    "mdwidth-breaks-inline-code":
+        "test_repo_hygiene.TestRepoHygiene.test_repo_passes_its_own_engineering_gate",
+    "mdwidth-loses-list-indent":
+        "test_check_markdown_width.TestFindings.test_indented_text_under_a_list_item_is_prose",
+    "mdwidth-creates-list":
+        "test_check_markdown_width.TestFix.test_a_break_never_creates_a_list_a_heading_or_a_quotation",
+    "mdwidth-drops-forced-break":
+        "test_check_markdown_width.TestFilesAndCommandLine.test_fix_reports_what_it_could_not_repair",
+    "mdwidth-checks-installed-files":
+        "test_check_markdown_width.TestFilesAndCommandLine.test_installed_files_ignored_files_and_links_are_left_out",
+    "mdwidth-not-installed":
+        "test_install.TestEngineeringGuides.test_universal_guide_section_and_gate_in_every_project",
+    "mdwidth-gate-missing-from-section":
+        "test_repo_hygiene.TestRepoHygiene.test_engineering_gate_command_agrees_everywhere",
+    "lua-checker-misses-locals":
+        "test_check_lua_docs.TestRules.test_annotations_alone_are_not_a_description",
+    "lua-checker-misses-assigned":
+        "test_check_lua_docs.TestRules.test_every_way_of_naming_a_function_needs_a_doc_comment",
+    "lua-checker-reads-strings-as-code":
+        "test_check_lua_docs.TestScanner.test_declarations_inside_strings_are_not_code",
+    "lua-checker-reads-comments-as-code":
+        "test_check_lua_docs.TestScanner.test_declarations_inside_comments_are_not_code",
+    "lua-checker-no-header-rule": "test_check_lua_docs.TestFileSelection.test_exit_codes_and_output",
+    "lua-checker-no-param-rule": "test_check_lua_docs.TestRules.test_each_parameter_needs_a_param_line",
+    "lua-checker-ignores-luarc":
+        "test_check_lua_docs.TestFileSelection.test_folders_the_language_server_ignores_are_skipped",
+    "lua-checker-scans-ignored-files":
+        "test_check_lua_docs.TestFileSelection.test_files_git_ignores_are_skipped",
+    "lua-gate-loses-checker":
+        "test_install.TestLuaChecker.test_installed_checker_runs_with_the_guides_command",
+    "lua-fixture-loses-locals": "test_lint_configs.TestDocLinterConfigs.test_lua_checker",
+    "renumber-guide": "test_repo_hygiene.TestRepoHygiene.test_guide_section_numbers_keep_their_meaning",
+    "rename-section-heading": "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "section-points-to-missing-path":
+        "test_install.TestFreshInstall.test_layout_manifest_and_working_checker",
+    "guide-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
+    "readme-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
+    "lint-config-renamed": "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "checker-edited-alone":
+        "test_repo_hygiene.TestRepoHygiene.test_embedded_files_match_extracted_copies_and_shebangs_are_executable",
+    "checker-new-language-undocumented":
+        "test_repo_hygiene.TestRepoHygiene.test_checker_languages_are_documented_everywhere",
+    "readme-skill-row-removed":
+        "test_repo_hygiene.TestRepoHygiene.test_readme_skills_tables_match_skills_directory",
+    "doc-names-missing-file": "test_repo_hygiene.TestRepoHygiene.test_repo_paths_named_in_docs_exist",
+    "readme-link-broken": "test_repo_hygiene.TestRepoHygiene.test_readme_internal_links_resolve",
+    "skill-frontmatter-broken": "test_repo_hygiene.TestRepoHygiene.test_every_skill_has_valid_frontmatter",
+    "rust-lints-weakened": "test_lint_configs.TestDocLinterConfigs.test_rust_clippy_and_rustdoc",
+    "rust-gate-imports-style-policy":
+        "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
+    "ruff-convention-changed": "test_lint_configs.TestDocLinterConfigs.test_python_ruff",
+    "voice-counter-edited-alone":
+        "test_repo_hygiene.TestRepoHygiene.test_embedded_files_match_extracted_copies_and_shebangs_are_executable",
+    "voice-section-renumbered":
+        "test_repo_hygiene.TestRepoHygiene.test_guide_section_numbers_keep_their_meaning",
+    "legacy-rules-lose-their-pointer":
+        "test_install.TestProjectAndPersonalInstructions.test_legacy_file_with_rules_keeps_its_pointer_and_is_never_changed",
+    "legacy-file-with-text-deleted":
+        "test_install.TestProjectAndPersonalInstructions.test_legacy_file_with_rules_keeps_its_pointer_and_is_never_changed",
+    "legacy-import-left-behind":
+        "test_install.TestProjectAndPersonalInstructions.test_legacy_setup_is_removed_once_the_file_is_empty_or_gone",
+    "project-heading-written-into-existing-file":
+        "test_install.TestAgentsAndClaudeFiles.test_numbered_legacy_section_is_adopted_and_keeps_its_heading",
+    "project-heading-inside-block":
+        "test_install.TestFreshInstall.test_layout_manifest_and_working_checker",
+}
+
+
+def _run_tests(repo: Path, target: str) -> str | None:
+    """Run one test module, or one test, in a scratch copy and stop at its first failure.
 
     Args:
         repo: Root of the scratch copy.
+        target: What to run, as unittest names it below `tests.`: a module (`test_install`) or a
+            single test (`test_install.TestCommit.test_x`).
 
     Returns:
-        The first failing test's name, or None if every module passes.
+        The first failing test as `module.Class.test`, `<target> (crashed)` if the run failed
+        without naming a test, or None if it passed.
     """
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    for module in MODULES:
-        res = subprocess.run([sys.executable, "-m", "unittest", "-f", f"tests.{module}"],
-                             cwd=repo, env=env, capture_output=True, text=True)
-        if res.returncode != 0:
-            failing = [line.split()[1] for line in res.stderr.splitlines()
-                       if line.startswith(("FAIL:", "ERROR:"))]
-            return f"{module}.{failing[0]}" if failing else f"{module} (crashed)"
+    res = subprocess.run([sys.executable, "-m", "unittest", "-f", f"tests.{target}"],
+                         cwd=repo, env=env, capture_output=True, text=True)
+    if res.returncode == 0:
+        return None
+    failing = _FAILED_TEST.search(res.stderr)
+    return failing.group(1) if failing else f"{target} (crashed)"
+
+
+def run_suite(repo: Path, first: str | None = None) -> str | None:
+    """Run the test modules on a scratch copy, optionally trying one test before the rest.
+
+    Args:
+        repo: Root of the scratch copy.
+        first: A single test to run before the modules, as `module.Class.test`. When it fails,
+            nothing else is run. This is the test selection described in the module docstring.
+
+    Returns:
+        The first failing test's name, or None if `first` and every module pass.
+    """
+    for target in ([first] if first else []) + MODULES:
+        failed = _run_tests(repo, target)
+        if failed:
+            return failed
     return None
+
+
+def make_copy(parent: Path, name: str) -> Path:
+    """Create one scratch copy of this repository, committed so that git commands work in it.
+
+    Args:
+        parent: An existing temporary directory.
+        name: Folder name for the copy inside `parent`.
+
+    Returns:
+        Root of the copy.
+    """
+    repo = parent / name
+    shutil.copytree(REPO_ROOT, repo, symlinks=True,
+                    ignore=shutil.ignore_patterns(".git", "__pycache__", ".ruff_cache"))
+    git = ["git", "-c", "user.name=audit", "-c", "user.email=audit@example.com", "-C", str(repo)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "baseline"], check=True)
+    return repo
+
+
+def audit_one(repo: Path, m: dict) -> tuple[str | None, float]:
+    """Plant one mutation in a scratch copy, run the tests, and undo the mutation.
+
+    Args:
+        repo: Root of a scratch copy that no other worker is using.
+        m: The entry from `MUTATIONS` to apply.
+
+    Returns:
+        The name of the test that failed (None if the suite passed), and the seconds taken.
+
+    Raises:
+        ValueError: if the mutation is stale; see `apply_mutation`.
+    """
+    start = time.monotonic()
+    saved = apply_mutation(repo, m)
+    try:
+        caught_by = run_suite(repo, CAUGHT_BY.get(m["id"]))
+    finally:
+        restore(saved)
+    return caught_by, time.monotonic() - start
 
 
 def apply_mutation(repo: Path, m: dict) -> dict[Path, bytes | None]:
@@ -338,42 +610,66 @@ def main() -> int:
     """Run the audit and print one line per mutation; see the module docstring."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-k", metavar="TEXT", help="only mutations whose id or description contains TEXT")
+    ap.add_argument("-j", metavar="N", type=int, default=os.cpu_count() or 1,
+                    help="mutations to run at once, each in its own scratch copy (default: one per CPU)")
+    ap.add_argument("--timings", action="store_true", help="print the seconds each mutation took")
     args = ap.parse_args()
     chosen = [m for m in MUTATIONS if not args.k or args.k in m["id"] or args.k in m["why"]]
+    runnable = [m for m in chosen if not m.get("needs") or shutil.which(m["needs"])]
+    stale = [f"{m['id']}: {m['file']}" for m in runnable
+             if "old" in m and (REPO_ROOT / m["file"]).read_text(encoding="utf-8").count(m["old"]) != 1]
+    if stale:
+        print("These mutations are stale: the text they replace is not in the file exactly once.\n"
+              "Update each one to match the code as it is now.\n  " + "\n  ".join(stale))
+        return 2
+    jobs = max(1, min(args.j, len(runnable) or 1))
+    started = time.monotonic()
 
     with tempfile.TemporaryDirectory(prefix="dex-mutation-") as tmp:
-        repo = Path(tmp) / "repo"
-        shutil.copytree(REPO_ROOT, repo, symlinks=True,
-                        ignore=shutil.ignore_patterns(".git", "__pycache__", ".ruff_cache"))
-        git = ["git", "-c", "user.name=audit", "-c", "user.email=audit@example.com", "-C", str(repo)]
-        subprocess.run([*git, "init", "-q"], check=True)
-        subprocess.run([*git, "add", "-A"], check=True)
-        subprocess.run([*git, "commit", "-q", "-m", "baseline"], check=True)
+        copies: queue.Queue[Path] = queue.Queue()
+        for n in range(jobs):
+            copies.put(make_copy(Path(tmp), f"repo{n}"))
 
-        baseline = run_suite(repo)
-        if baseline:
-            print(f"The unmodified copy fails ({baseline}); fix the suite before auditing it.")
-            return 2
-
-        survived = 0
-        for m in chosen:
-            if m.get("needs") and not shutil.which(m["needs"]):
-                print(f"SKIPPED   {m['id']}: needs {m['needs']}")
-                continue
-            saved = apply_mutation(repo, m)
+        def on_free_copy(work: Callable[[Path], T]) -> T:
+            """Run `work` on a scratch copy no other thread holds, then hand the copy back."""
+            repo = copies.get()
             try:
-                caught_by = run_suite(repo)
+                return work(repo)
             finally:
-                restore(saved)
-            if m.get("gap"):
-                verdict = "KNOWN GAP" if caught_by is None else "CAUGHT*  "
-            elif caught_by is None:
-                verdict, survived = "SURVIVED ", survived + 1
-            else:
-                verdict = "CAUGHT   "
-            print(f"{verdict} {m['id']}: {m['why']}" + (f"\n            by {caught_by}" if caught_by else ""))
-        print(f"\n{survived} mutation(s) survived." if survived else "\nEvery non-gap mutation was caught.")
-        return 1 if survived else 0
+                copies.put(repo)
+
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            # The unmodified copy must pass, or a failure below would prove nothing.
+            for failed in pool.map(lambda module: on_free_copy(lambda repo: _run_tests(repo, module)), MODULES):
+                if failed:
+                    print(f"The unmodified copy fails ({failed}); fix the suite before auditing it.")
+                    return 2
+            results = dict(zip((m["id"] for m in runnable),
+                               pool.map(lambda m: on_free_copy(lambda repo: audit_one(repo, m)), runnable)))
+
+    survived = 0
+    relearn: list[str] = []
+    for m in chosen:
+        if m["id"] not in results:
+            print(f"SKIPPED   {m['id']}: needs {m['needs']}")
+            continue
+        caught_by, seconds = results[m["id"]]
+        if m.get("gap"):
+            verdict = "KNOWN GAP" if caught_by is None else "CAUGHT*  "
+        elif caught_by is None:
+            verdict, survived = "SURVIVED ", survived + 1
+        else:
+            verdict = "CAUGHT   "
+            if CAUGHT_BY.get(m["id"]) != caught_by and "(crashed)" not in caught_by:
+                relearn.append(f'    "{m["id"]}": "{caught_by}",')
+        took = f" [{seconds:.1f}s]" if args.timings else ""
+        print(f"{verdict} {m['id']}: {m['why']}{took}" + (f"\n            by {caught_by}" if caught_by else ""))
+    if relearn:
+        print("\nThese were caught only by the full suite. To make them fast, set these entries in CAUGHT_BY:")
+        print("\n".join(relearn))
+    print(f"\n{len(results)} mutation(s) in {time.monotonic() - started:.0f}s with {jobs} at a time.")
+    print(f"{survived} mutation(s) survived." if survived else "Every non-gap mutation was caught.")
+    return 1 if survived else 0
 
 
 if __name__ == "__main__":
