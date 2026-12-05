@@ -1,7 +1,7 @@
 {
   "annotate-code": {
-    "account_updated_at": "2026-11-17T10:16:53.055775Z",
-    "sha256": "90dee4bf2530a95ae0615be9dfb763d1db148a358703823cb4553604eb7f5160"
+    "account_updated_at": "2026-12-05T11:39:06.446893Z",
+    "sha256": "11d48cae1bee7eb2da4bf92fd530943059b03e487b5ce5bd4b2042994da5e578"
   },
   "distill-lessons": {
     "account_updated_at": "2026-12-03T20:46:16.068967Z",
@@ -12,23 +12,23 @@
     "sha256": "577a8b54d4b10ab9aa48a289de88b29dcbfe3409cd85398802d36c0eb461ff82"
   },
   "fix-escaped-defect": {
-    "account_updated_at": "2026-12-03T20:46:21.873315Z",
-    "sha256": "6af358d3e20a5fba8766730482e0c6ec2ad9552c3f6b5485ef5da2702e07280a"
+    "account_updated_at": "2026-12-05T11:39:18.611327Z",
+    "sha256": "013e74c3db84fca6397126f28d2f267cd0c5abef8545e89efd0fd2135ab53cd1"
   },
   "prompt-guide-update": {
     "account_updated_at": "2026-11-15T10:18:13.731642Z",
     "sha256": "91687e2ab569aa108b636fae965f2aa5e7b0dd3009d9748902a2502bc9596f90"
   },
   "prompt-lint": {
-    "account_updated_at": "2026-11-15T10:18:43.367326Z",
-    "sha256": "083f0a11017446471a454c1fad3b49c094410ac29b00fabb30d9a5fc3026d324"
+    "account_updated_at": "2026-12-05T11:39:28.050759Z",
+    "sha256": "dc87776545e7201f608a146b9a562acda95fce899fb577312e6578b90e6a1b25"
   },
   "sync-skills-repo": {
-    "account_updated_at": "2026-11-17T10:17:01.184108Z",
-    "sha256": "99e4d6ede36ec5e5fc36925b6f0a098f50b4bbe145c978d5ed4a9f06124fe596"
+    "account_updated_at": "2026-12-05T11:39:13.813954Z",
+    "sha256": "fd29f5c1ee2c198b619d5b4f5f862661a451a9b5808b09ddfca1705e24e8a9fb"
   },
   "write-retrospective": {
-    "account_updated_at": "2026-11-30T07:32:00.835457Z",
-    "sha256": "384d37617fca74c8d2062322d4896d4a175fd34d683a5a1c653f1499b2e3760f"
+    "account_updated_at": "2026-12-05T11:39:23.542778Z",
+    "sha256": "f1dce455973bac0cf7f143f7462c95b40fbd93b4d44a06f1d635a5145b860367"
   }
 }
