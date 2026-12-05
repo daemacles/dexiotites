@@ -14,6 +14,7 @@ into coding projects, plus mirrors of the personal Claude workflow skills built 
 | `instructions/lint/` | Doc-linter configs that enforce the mechanical part of the commenting standard (Kotlin, Rust, Python, Lua), and the engineering guide's gate script. See [Doc linters](#doc-linters-tier-1). |
 | `skills/` | One folder per skill (see [Skills](#skills)). |
 | `MAINTENANCE.md` | Authoring and review checklist for updating skills, instructions, and verifiers (especially with smaller models). |
+| `docs/DECISIONS.md` | Why the repo is built as it is: decisions and their reasons, the evidence that changed a decision, and open threads. Not installed into projects. |
 | `tests/` | Unit and repository-hygiene tests (run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v`). |
 | `docs/` | Reserved for specs and design notes. |
 

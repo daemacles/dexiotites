@@ -161,3 +161,6 @@ one fault at a time and reports any that the suite fails to catch.
 - **Format for new bullets:** Place under the matching trigger heading as
   `- **Short name:** concrete check to perform. *(One-line failure mode it prevents.)*`
   Keep total length under ~100 lines so smaller models read every line.
+- **A decision made for a reason the code does not show, or a result that surprised you:** add
+  it to `docs/DECISIONS.md`, as a decision in section 1 or as the next numbered evidence entry
+  in section 3. Move an open thread out of section 4 when it is settled.
