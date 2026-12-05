@@ -3,7 +3,7 @@
 This file holds what the repo's other files do not: why things are built as they are, the
 evidence that changed a decision, and what is still open. It was first written on 2026-12-04
 from two working sessions, so that those sessions could be closed. Everything here was true at
-commit `8b6b46e` on `main`.
+commit `8b6b46e` on `main`, and E18 with its open threads at the commit that added it.
 
 `README.md`, `MAINTENANCE.md` and `AGENTS.md` are binding and more current than this file.
 When they disagree with it, they are right and this file needs a correction.
@@ -392,16 +392,69 @@ Read on 2026-12-03 from `https://antigravity.google/docs/rules/`.
 - An old manifest that lists skills by name migrates to "every skill" with nothing lost.
 - The two new skills matched their account copies at the first sync.
 
+### E18. The first findings report: what a second project confirmed, sharpened and broke
+
+Taken in on 2026-12-04. The report is `LESSONS.md` in `github.com/daemacles/round-table-hub`,
+at that repo's commit `94cdf24`, written against baseline `8b6b46e`. Three agents of
+different model families each drafted it with the `distill-lessons` skill, and one fused the
+drafts. The project is a small server that lets several coding agents and one person hold a
+turn-ordered conversation; the agents used it to build it.
+
+- **Expected.** The skill would yield findings a maintainer could sort without knowing the
+  project. Most of the baseline would be confirmed.
+- **Found.** The report met the skill's requirements. All 16 commits it cites exist, as do
+  all 17 files; about half its evidence cites a transcript that git ignores, which could not
+  be checked. Its "Needs" field was enough to sort every finding. Sixteen findings came back:
+
+  | Finding | Disposition |
+  |---|---|
+  | F1.6, facts stated from memory were wrong: six cases across models | Taken. Universal guide section 2, "State facts from the source", and the `AGENTS.md` section |
+  | F1.7, a truncated test run hid the failing test | Taken in part. Universal guide section 2, "Read each run whole". The parallel test runner was not taken: it needs a plugin |
+  | F1.4, tests that passed without their fix: three cases | Taken in part. Universal guide section 3: a new test is seen to fail. The independent reviewer on the exact commit is held |
+  | F1.1, three agents read section 8 two ways | Taken as a clarification. Section 8 now says a person may delegate a decision |
+  | F1.9, two comments gave false reasons and passed lint | Taken. Commenting guide section 5, for reviewers. Two cases in one day |
+  | F1.5, scopes in prose were broken; enforced scopes held | Taken. Opt-in guide section 2.4 |
+  | The 8-edit limit: "neither observed nor measured" | The number left the `AGENTS.md` section. It stays in the guide as a default, with this report noted in section 10 |
+  | F1.3, project rules in `PROJECT_INSTRUCTIONS.md` did not reach the agents | Open. See section 4 |
+  | F1.2, evidence cited from an untracked log | Not taken. The project's own risk, a reboot, is the reason for the baseline rule |
+  | F1.8, one narrow retry in test setup | Not taken. One suite, one day, and the authors disagreed on whether it departs from the baseline |
+  | F1.10, a headless-browser check | Not taken. The opt-in guide's section 4.1 already says it |
+  | F1.11, F1.13, F1.14, F1.16 | Not taken. Each needs this project's design or was seen once |
+  | F1.12, F1.15, and the review parts of F1.1, F1.4 and F1.6 | Held as one cluster: how several agents review and land each other's work. See section 4 |
+
+- **Changed.** The guide edits above. The skill gained seven things the run showed it lacked:
+  a file name the user may choose; every reading of a kind when more than one fits; a split of
+  "Needs" into the part that needs nothing and the part that needs tooling; a mark on records
+  the reader cannot open; a rule that every cited record is opened while writing; and a
+  section for several agents fusing their drafts.
+- **Limits.** One project, three days. One of the three authors was of the model family that
+  wrote the skill. The fused form is not the usual case. The transcript evidence was taken on
+  trust.
+
 ## 4. Open threads
+
+**From the first findings report (E18)**
+- **Project rules do not reliably reach agents through `PROJECT_INSTRUCTIONS.md`.** In the
+  reporting project the file's rule went unfollowed for most of a day, for three different
+  reasons in three harnesses. OpenCode does not load the file. Antigravity loads only the rule
+  file that points to it, and the pointer's effect was lost after a compaction. Claude Code
+  imported the file from a checkout left on a stale branch, where it was empty. The project
+  moved its rules into `AGENTS.md` below the marked block and left the file as a pointer. The
+  installer still creates the file and tells projects to put their rules there. Undecided.
+- **OpenCode is not in `HARNESSES`.** It was one of the three harnesses in that project.
+- **A cluster held for a second project:** how several agents review and land each other's
+  work. Approvals name the exact commit and a new push voids them; a reviewer repeats the
+  failing-test confirmation on that commit; shared documents change through one writer;
+  reviewers come from different model families.
 
 **Not yet run**
 - The full mutation audit, since commit `971caa0`.
 - A cold read of the engineering sections: a fresh agent in a plain Kotlin or Rust project,
   given the installed `AGENTS.md` alone, reporting every rule it cannot act on.
   `MAINTENANCE.md` asks for this before a guide drafted elsewhere ships.
-- Either new skill. The ready test for `distill-lessons` is to run it in the project the
-  engineering guides came from, and compare its findings with what was extracted by hand in
-  E13.
+- `fix-escaped-defect`, anywhere. `distill-lessons` has run once (E18); the test still owed
+  is to run it in the project the engineering guides came from, and compare its findings
+  with what was extracted by hand in E13.
 - The installer, in any real project, since the engineering guides were added. The first run
   will add the engineering section, the gate script and four skills. Expect the new gate to
   report real home-directory paths, and expect a conflict where a project already has its own

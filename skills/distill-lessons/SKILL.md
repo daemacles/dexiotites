@@ -21,7 +21,7 @@ Requirement IDs (PROC-n, ROLE-n and so on) let a report be checked against this 
 ## Procedure
 
 1. **Find the baseline.** Read `.dexiotites.json` at the project root and note its `commit` value: that is the version of the standards this project was measured against. Read the installed guides in `docs/`: `COMMENTING.md` and `SOFTWARE-ENGINEERING.md`, and `AGENTIC-ENGINEERING.md` and `AGENT-HARNESSES.md` if present. Read the block between the `dexiotites:begin` and `dexiotites:end` markers in `AGENTS.md`. If there is no `.dexiotites.json`, the project has no baseline: say so in the report's first line and mark every finding as new.
-2. **Find the file and fix the span.** Use `docs/BASELINE-FINDINGS.md`, or `BASELINE-FINDINGS.md` at the root if there is no `docs/`. Read every earlier report: the new one continues them and must not repeat them. The span follows PROC-3.
+2. **Find the file and fix the span.** Use the file the user names. Otherwise use `docs/BASELINE-FINDINGS.md`, or `BASELINE-FINDINGS.md` at the root if there is no `docs/`. Read every earlier report: the new one continues them and must not repeat them. The span follows PROC-3.
 3. **Gather the records of the span.** Start with the places where the project wrote its own rules: `PROJECT_INSTRUCTIONS.md`, the parts of `AGENTS.md` outside the marked block, and `docs/RETROSPECTIVE.md` if it exists, whose lessons are the best single source. Then whatever else the project keeps, for example: decision logs, measurement or benchmark files, review reports, hand-off notes, and `git log` for the span. Read the records, not only your memory of the session: long sessions are summarized and lose detail.
 4. **List the differences.** Set what the project does beside what the baseline says, and sort each difference into one kind:
    - **new**: a practice the project follows that no installed guide states;
@@ -31,6 +31,8 @@ Requirement IDs (PROC-n, ROLE-n and so on) let a report be checked against this 
    - **unused**: a baseline rule that never came into play in the span.
 
    A practice the baseline already states, and the project simply followed, is not a difference. Leave it out.
+
+   Some differences fit more than one kind. Do not force a choice: give each reading, with the baseline sentence it rests on. The reader settles the kind.
 5. **Write each new, refining or contradicting difference as a finding,** to the requirements below. List the confirmed and unused rules in one line each.
 6. **Write the report** in the form below, appended after the last report.
 7. **Check it** against the checklist at the end, then save and commit (PROC-2, FORM-3).
@@ -51,19 +53,20 @@ Requirement IDs (PROC-n, ROLE-n and so on) let a report be checked against this 
 Each finding has these parts, in this order.
 
 - FIND-1, **Claim:** one plain sentence saying what the project does. No project names in this sentence; they follow in the rest.
-- FIND-2, **Relation:** `new`, `refines` or `contradicts`. For the last two, name the guide and section, and quote the sentence concerned.
+- FIND-2, **Relation:** `new`, `refines` or `contradicts`. For the last two, name the guide and section, and quote the sentence concerned. When more than one kind fits, or the authors disagree, give every reading and say whose it is.
 - FIND-3, **Expected, found, changed:** what was assumed or tried first, what happened, and what the project does now as a result.
-- FIND-4, **Needs:** what must exist in a project before an agent could follow this practice. List each thing: a kind of file, a tool, a service, a test suite of a certain kind. Then answer one question with yes or no: could an agent follow it in a project that has only git, source files and a test command? Describe; do not argue for the answer you would like.
+- FIND-4, **Needs:** what must exist in a project before an agent could follow this practice. List each thing: a kind of file, a tool, a service, a test suite of a certain kind. Then split the practice in two: the part an agent could follow in a project that has only git, source files and a test command, and the part that needs more. Many practices have a core that needs nothing and an enforcement that needs tooling. Say which is which, and say "none" where a part is empty. Describe; do not argue for the answer you would like.
 - FIND-5, **Check:** whether a script could verify the practice. If this project has one, name its file.
 - FIND-6, **Limits:** what was not tried, and anything that makes the evidence weaker than it looks.
 
 ### Evidence (EVID)
 
-- EVID-1: Every finding MUST cite the records it rests on, by path relative to the project root, or by commit.
+- EVID-1: Every finding MUST cite the records it rests on, by path relative to the project root, or by commit. Prefer records the reader can open. Mark any record that is not in the repository, such as a file git ignores or a private log, as one the reader cannot check.
 - EVID-2: Every number MUST state how it was measured and under what conditions: the kind and size of model, the kind of task, the sample size, and the hardware by class, such as memory size, not by product name. A number the project chose without measuring MUST be marked as chosen.
 - EVID-3: Every finding MUST say how often the thing was observed and over what span. Once is a legitimate answer and MUST be stated as once.
 - EVID-4: A report MUST name the sessions or work in its span the author did not see, or knew only through summaries, and what it relied on instead.
 - EVID-5: A report MUST NOT hold home-directory paths, hostnames, credentials or hardware product names. They are forbidden in tracked files by `docs/SOFTWARE-ENGINEERING.md` section 6, and the reader does not need them.
+- EVID-6: Every cited record MUST be opened while the report is written: each commit, file, line and number is read from its source, not recalled. A statement that cannot be confirmed is left out, or marked as unconfirmed.
 
 ### Form (FORM)
 
@@ -71,7 +74,17 @@ Each finding has these parts, in this order.
 - FORM-2: A report MUST open with a summary of one screen or less: what the project is, in two sentences, for a reader who has never seen it; the count of findings of each kind; and the three findings the author judges most important, with the reason.
 - FORM-3: In a git repository, the commit SHOULD hold only the report.
 - FORM-4: Findings MUST be numbered `F<report>.<n>`, so the reader can refer to them. Contradicting findings come first, then refining, then new.
-- FORM-5: A report MUST state who wrote it (the agent and its model, if known), when, and at whose request.
+- FORM-5: A report MUST state who wrote it (the agent and its model, if known), when, and at whose request. A report by several agents names each, and the one that fused it.
+
+## When several agents report
+
+Agents of different kinds notice different things, so a project with several may have each write a draft and one fuse them.
+
+- MULTI-1: Each agent writes its draft alone, to this skill, before reading another's.
+- MULTI-2: The fused report follows this skill as one report. Each finding names the agents that raised it.
+- MULTI-3: Disagreements are kept, not settled: a different kind, a different reading of a baseline sentence, or a finding one agent rejects. Say who holds which view.
+- MULTI-4: The fusing agent checks every number and cited record in every draft against its source (EVID-6), and leaves out what it cannot confirm, saying so.
+- MULTI-5: The drafts need not be kept. If they are, the fused report says where.
 
 ## Latitude
 
@@ -99,3 +112,5 @@ These are yours to choose:
 - [ ] Every finding says how often it was observed (EVID-3), cites its records (EVID-1), and lists what it needs (FIND-4).
 - [ ] Contradicting findings, unused rules and dropped practices are present, or the report says there were none (ROLE-5).
 - [ ] No home-directory path, hostname, credential or hardware product name appears (EVID-5).
+- [ ] Every cited commit, file and number was opened while writing, and records the reader cannot open are marked (EVID-1, EVID-6).
+- [ ] Where a kind is uncertain or disputed, every reading is given (FIND-2).

@@ -72,6 +72,8 @@ A large prompt that spans many modules overloads attention. Reasoning degrades w
 2. `read_only_context`: the interfaces of neighbouring modules. Supply them as extracted public signatures, not as full implementation bodies. Tools such as rustdoc's JSON output, griffe and tree-sitter produce them.
 3. `hidden_oracle`: the held-out tests and their drivers, which the execution sandbox hides.
 
+Enforce the three sets with tooling. Refuse a task whose `allowed_write` overlaps an active task, and refuse to land a branch whose diff leaves its set. Sets stated only in prose do not hold: in one project, two of three branches changed files outside their stated scope until tooling refused it.
+
 The example is a Python project.
 
 **Before:** *"Build the storage engine, HTTP API, CLI flags, and end-to-end tests across the repo; see existing files for interfaces."*

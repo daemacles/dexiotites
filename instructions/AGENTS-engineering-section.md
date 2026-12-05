@@ -1,6 +1,6 @@
 ## Engineering Practice (Checks Decide)
 Full guide with reasons and examples: **`docs/SOFTWARE-ENGINEERING.md`**. Read it before changing code, tests or specs. Core rules:
-- **Checks decide:** run the project's tests, build and linters after your last edit, and report the commands and their results. Check at least every 8 file edits. When the checks pass and the task is met, stop: no refactoring that nobody asked for. If no check covers your change, say it is unverified (`docs/SOFTWARE-ENGINEERING.md` §2).
+- **Checks decide:** run the project's tests, build and linters after your last edit, and report the commands and their results. Check during a long change, not only at the end. State a fact about code, git or a command's result only after reading it from the source in this session. When the checks pass and the task is met, stop: no refactoring that nobody asked for. If no check covers your change, say it is unverified (`docs/SOFTWARE-ENGINEERING.md` §2).
 - **Fix the cause:** never weaken an assertion, skip or delete a test, raise a timeout or add a retry to get a pass. Tests assert behaviour the spec or public interface states, not private names or unpromised strings (§3).
 - **Stay inside the task:** change and format only the files the task needs. Never run a formatter over the whole project. Report other problems instead of fixing them (§4).
 - **Truth lives in files:** a decision or fact that a later session needs goes in a tracked file, not only in the chat. Specs describe the present; history goes in a separate log (§5).

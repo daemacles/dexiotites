@@ -109,6 +109,8 @@ A "why" comment is a factual claim about someone's intent. Agents must not make 
   comment is a bug.
 - When a comment and the code disagree, the code defines what happens. Fix the comment, and
   mention the disagreement in your summary to the user, because it may mean the code is what's wrong.
+- When you review a change, read the lines a comment cites and check that the reason it gives
+  is true of the code. The doc linters check a comment's form, never its truth.
 
 ## 6. Language specifics
 

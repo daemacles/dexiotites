@@ -42,6 +42,13 @@ A project's checks are its tests, its build and its linters: the commands named 
   start refactoring that nobody asked for.
 - **Say so when there is no check.** If the project has no command that exercises your
   change, report that the change is unverified. Do not describe it as tested.
+- **Read each run whole.** Do not cut a check's output down to its last line: the line that
+  names the failure is then lost. When a run fails, report that run. Do not run it again in
+  the hope of a pass.
+- **State facts from the source.** Before you report a commit hash, a file's contents, the
+  state of a branch or the result of a command, read it again in this session. A fact
+  recalled from earlier in the work is often wrong in a detail, and the reader cannot tell
+  which detail.
 
 **Before:** *"I've updated the parser and the tests should pass now."*
 
@@ -58,6 +65,9 @@ information away.
   step. Do not fold the change into the fix.
 - Treat test code as production code. It is linted, reviewed and kept true like any other
   code.
+- A new test is seen to fail before it is trusted. Run it without the change it guards, or
+  break the guarded line and run it again. A test that still passes was passing for some
+  other reason.
 - A test asserts behaviour that the spec or the public interface states. It does not depend
   on a private helper's name, an internal constant or the exact text of a message that
   nothing promises. Such a test fails correct code and passes wrong code.
@@ -137,6 +147,9 @@ whether a milestone is met.
   was meant to judge.
 - When your checks pass, report the work as ready for review. List what a person should look
   at and what your checks could not cover.
+- A person may hand a decision to you, such as landing work that another reviewer has
+  approved. Act on it only when they have said so, and only for what they named. Say in your
+  report that you acted on that delegation.
 
 ## 9. Enforcement
 
@@ -160,7 +173,8 @@ review enforces the rest.
 The limit of 8 edits in section 2 is a default taken from one project, in which an
 orchestrating model directed local coding models. This guide does not hold the measurements
 behind it. Treat it as a starting value. A project may set its own limit in
-`PROJECT_INSTRUCTIONS.md`.
+`PROJECT_INSTRUCTIONS.md`. A second project, reporting back after three days of work by three
+agents, said the limit was neither observed nor measured there.
 
 ## Further guides (installed on request)
 
