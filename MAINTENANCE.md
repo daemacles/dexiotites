@@ -194,6 +194,10 @@ Projects report faults and suggestions as GitHub issues
   what the report says happened. *(A report called an output line a regression;
   `git log -S` showed the script had never printed anything else.)*
 - **Look for the same fault in sibling files:** a reporter sees one script.
+- **An exemption must check that the thing is what it looks like.** A rule of
+  the form "a line that starts like X is exempt" passes anything dressed as X.
+  *(The Markdown gate exempted every line starting with `|` as a table row, so
+  a row split across lines passed at 99 columns; issue 2.)*
 - **Weigh a suggested rule against other projects:** adopt, adopt in part, or
   decline, and say which in the issue.
 - **A fix needs a test and a mutation,** like any other change here.

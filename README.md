@@ -367,6 +367,9 @@ files, so it could not clear a finding in one.
 of Markdown prose is longer than 80 columns and could be wrapped. It leaves
 alone what wrapping would break: table rows, fenced code, headings, link
 definitions, lines of HTML, frontmatter, and a line with no space to break at.
+A table row is exempt only if it has as many cells as its table's header: a row
+split across lines, or text that runs on from a table, is a finding at any
+length, and `--fix` leaves it for repair by hand.
 A link too long for any line counts as one piece and is never split. A prose
 line that passes over the limit is named in the output, before and after
 `--fix` alike. The gate does not check files listed in `.markdown-width-ignore`.

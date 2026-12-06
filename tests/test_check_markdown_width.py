@@ -66,6 +66,62 @@ class TestFindings(unittest.TestCase):
         self.assertEqual(len(findings(f"- Item.\n\n  {LONG}\n")), 1)
 
 
+RUN_ON = "and this line runs on past the eighty columns that the check allows a line of prose to have"
+TABLE = "| # | Note | Other |\n|---|---|---|\n| 1 | a row | x |\n"
+
+
+class TestTableRows(unittest.TestCase):
+    """A table row is exempt from the limit only if it is a row (issue 2)."""
+
+    WRONG = "f.md:{}: table row has {}; its header has 3. Write the row on one line, with a cell for each column"
+
+    def test_a_row_split_across_lines_is_a_finding(self) -> None:
+        # The report's input: one row written as two lines, each starting with a pipe.
+        split = TABLE + f"| 2 | a row whose cells were written on two lines, {RUN_ON}\n| {RUN_ON} |\n"
+        self.assertEqual(findings(split), [self.WRONG.format(4, "2 cells"), self.WRONG.format(5, "1 cell")])
+        # The pieces are a broken row at any length.
+        self.assertEqual(findings(TABLE + "| 2 | first\n| second | x |\n"),
+                         [self.WRONG.format(4, "2 cells"), self.WRONG.format(5, "2 cells")])
+
+    def test_text_that_runs_on_from_a_table_is_a_one_cell_row(self) -> None:
+        # With no blank line between, GitHub reads the line as a row, indented or not.
+        for lead in ("", "  ", "       "):
+            with self.subTest(lead=lead):
+                text = TABLE + lead + RUN_ON + "\n| 2 | b | c |\n"
+                self.assertEqual(findings(text), [self.WRONG.format(4, "1 cell")])
+                self.assertEqual(cmw.fix_text(text), text, "--fix must not join a table row to other lines")
+                self.assertEqual(cmw.passed_lines(text, "f.md"), [])
+        self.assertEqual(findings(TABLE + "short\n"), [self.WRONG.format(4, "1 cell")])
+
+    def test_rows_with_as_many_cells_as_the_header_pass_at_any_length(self) -> None:
+        wide = "| 2 | " + RUN_ON + " | " + RUN_ON + " |\n"
+        for text in (TABLE + wide,
+                     TABLE + "| 2 | no closing pipe | x\n2 | no pipes at the ends | x\n",
+                     TABLE + "| 2 | an escaped \\| pipe | `a \\| b` |\n| 3 | | |\n|4|x|y|\n",
+                     "| # | Note | Other |\n|:--|:-:|--:|\n| 1 | aligned | x |\n",
+                     "# | Note | Other\n--|--|--\n1 | no outer pipes | x\n"):
+            self.assertEqual(findings(text), [], text)
+
+    def test_too_many_or_too_few_cells(self) -> None:
+        self.assertEqual(findings(TABLE + "| 2 | an unescaped | pipe | x |\n"), [self.WRONG.format(4, "4 cells")])
+        self.assertEqual(findings(TABLE + "| 2 | a cell missing |\n"), [self.WRONG.format(4, "2 cells")])
+
+    def test_where_a_table_ends(self) -> None:
+        for after in ("\n" + RUN_ON.replace(" ", "-") + "\n", "## Heading\n", "- a list item\n", "> a quotation\n",
+                      "<!-- a comment -->\n", "```\n| not | a row\n```\n"):
+            self.assertEqual(findings(TABLE + after), [], after)
+        # Prose after the blank line is prose again, and is wrapped as before.
+        self.assertEqual(findings(TABLE + "\n" + RUN_ON + "\n"), ["f.md:5: line is 91 columns; the limit is 80"])
+
+    def test_what_is_not_a_table(self) -> None:
+        for text in ("```\n" + TABLE + "| 2 | short\n```\n",                 # fenced code
+                     "---\na: |\n---\n",                                      # frontmatter
+                     "| a | b |\n|---|\n| 1 |\n",                            # delimiter with fewer cells
+                     "a line with a | pipe\n\n---\n\ntext\n",              # a rule, not a delimiter
+                     "| a lone | row |\n"):
+            self.assertEqual(findings(text), [], text)
+
+
 class TestFix(unittest.TestCase):
     def assert_fixed(self, text: str) -> str:
         """Fix `text`, check the result is clean and stable, and return it."""
@@ -201,6 +257,20 @@ class TestFilesAndCommandLine(unittest.TestCase):
                 self.assertEqual(res.stdout.splitlines(),
                                  ["a.md:1: line is 118 columns; passed, it has no place to break",
                                   "markdown width: no findings (1 file; 1 line(s) over 80 columns passed)"])
+
+    def test_table_rows_are_counted_apart_and_fix_leaves_them(self) -> None:
+        text = TABLE + "| 2 | split\n| row | x |\n\n" + RUN_ON + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "f.md").write_text(text)
+            res = self._run(tmp)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("1 line(s) over 80 columns. Run again with --fix to rewrap them.", res.stdout)
+            self.assertIn("2 table row(s) with the wrong number of cells. --fix does not change these", res.stdout)
+            res = self._run("--fix", tmp)
+            self.assertEqual(res.returncode, 1)
+            self.assertNotIn("over 80 columns", res.stdout)
+            self.assertIn("2 table row(s) with the wrong number of cells.", res.stdout)
+            self.assertTrue((Path(tmp) / "f.md").read_text().startswith(TABLE + "| 2 | split\n| row | x |\n\n"))
 
     def test_fix_reports_what_it_could_not_repair(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

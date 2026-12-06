@@ -642,7 +642,39 @@ gate scripts' output.
 - **Limit.** The first row's history was checked with `git log -S`; the
   project's own earlier script was not read.
 
+### E20. The first issue filed by a project: a split table row passed the Markdown gate
+
+Issue 2, filed 2026-12-06 against `9f25092` through the route of
+`SOFTWARE-ENGINEERING.md` section 12, by an agent session in a project.
+
+- **Reported.** One table row written as two lines, 95 and 99 columns, passed
+  with exit status 0. A continuation line indented seven spaces passed too.
+- **Checked.** Reproduced at `be2247f`, both paths. The gate exempted any line
+  that starts with `|` without checking that it was a row of a table.
+- **Done.** The gate finds each table (a header and a delimiter line with as
+  many cells) and counts the cells of every line GitHub reads as one of its
+  rows. A row whose count differs from the header's is a finding. `--fix`
+  never changes one.
+- **Adopted in a stricter form than suggested.** The report proposed a finding
+  for a mismatched row that is also over the limit. Any mismatch is now a
+  finding: the pieces of a split row are a broken row at any length, and the
+  exemption rests on the line being a real row.
+- **Cost.** A row with fewer cells than its header is legal Markdown and
+  renders with empty cells. A project that has such rows gets findings on its
+  next update, and must write the empty cells out.
+- **Limit.** This repo's 23 Markdown files pass. No other project's files were
+  read, so how often short rows occur in practice is not known.
+- **The reporting route worked unaided**: the issue held the commit, a minimal
+  input, the command, the output, and a suggestion kept apart from the
+  observation.
+
 ## 4. Open threads
+
+**From issue 2 (E20)**
+- **An indented paragraph that is not under a list item passes at any length
+  and is not named.** The gate takes it for possible code. Markdown reads one
+  to three spaces of indentation as a paragraph, and only four or more as
+  code. Not changed: outside a table it was not part of the report.
 
 **From the first findings report (E18)**
 - **The personal defaults have the same weakness the project file had.**

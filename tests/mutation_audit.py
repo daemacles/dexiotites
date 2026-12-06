@@ -287,6 +287,19 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old='    "JavaScript": (".js", ".mjs", ".cjs", ".jsx"),\n', new=""),
     dict(id="js-voice-score-skips-jsdoc", why="the voice score ignores doc comments in JavaScript and TypeScript",
          file="skills/annotate-code/scripts/comment_load.py", old='                     for suffix in (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")})', new="                     for suffix in ()})"),
+    # ---- Markdown gate: a table row is exempt only if it is one (issue 2) --------------
+    dict(id="md-split-table-row-passes", why="a table row split across lines passes at any length",
+         file=MDW, old="             for k, (cells, expected) in rows.items() if cells != expected]", new="             for k, (cells, expected) in rows.items() if False]"),
+    dict(id="md-escaped-pipe-splits-cell", why="an escaped pipe inside a cell is counted as the end of the cell",
+         file=MDW, old='_UNESCAPED_PIPE = re.compile(r"(?<!\\\\)\\|")', new='_UNESCAPED_PIPE = re.compile(r"\\|")'),
+    dict(id="md-table-runs-past-blank-line", why="prose after a table's blank line is read as rows of the table",
+         file=MDW, old="        while (k < len(lines) and lines[k].strip() and k not in code", new="        while (k < len(lines) and k not in code"),
+    dict(id="md-fix-joins-table-row", why="--fix joins text that is a table row to the lines around it",
+         file=MDW, old="        if (not prose or any(k in rows for k in range(start, end))\n", new="        if (not prose\n"),
+    dict(id="md-code-read-as-table", why="a table inside fenced code is checked as a table",
+         file=MDW, old="            code.update(range(start, end))", new="            pass"),
+    dict(id="md-table-row-reported-twice", why="a long line that is a table row is also reported as prose to rewrap",
+         file=MDW, old="            if k not in rows and _wrappable(lines[k], width):", new="            if _wrappable(lines[k], width):"),
     # ---- bug-pattern gate ------------------------------------------------------------
     dict(id="bug-gate-missing-tool-passes", why="the bug gate reports a pass when a linter is not installed",
          file=BUGS, old='        print("bug patterns: not passed, because a tool is missing or failed", file=sys.stderr)\n        return 2', new='        print("bug patterns: not passed, because a tool is missing or failed", file=sys.stderr)\n        return 0'),
@@ -743,6 +756,18 @@ CAUGHT_BY: dict[str, str] = {
         "test_check_js_docs.TestWhatNeedsADocComment.test_only_the_first_overload_is_checked",
     "js-gate-checks-vendored-code": "test_check_js_docs.TestFilesAndCommandLine.test_which_files_are_read",
     "js-gate-checks-declaration-files": "test_check_js_docs.TestFilesAndCommandLine.test_which_files_are_read",
+    "md-split-table-row-passes":
+        "test_check_markdown_width.TestTableRows.test_a_row_split_across_lines_is_a_finding",
+    "md-escaped-pipe-splits-cell":
+        "test_check_markdown_width.TestTableRows.test_rows_with_as_many_cells_as_the_header_pass_at_any_length",
+    "md-table-runs-past-blank-line":
+        "test_check_markdown_width.TestTableRows.test_where_a_table_ends",
+    "md-fix-joins-table-row":
+        "test_check_markdown_width.TestTableRows.test_text_that_runs_on_from_a_table_is_a_one_cell_row",
+    "md-code-read-as-table":
+        "test_check_markdown_width.TestTableRows.test_what_is_not_a_table",
+    "md-table-row-reported-twice":
+        "test_check_markdown_width.TestTableRows.test_text_that_runs_on_from_a_table_is_a_one_cell_row",
     "bug-gate-missing-tool-passes":
         "test_check_bug_patterns.TestWithStandInTools.test_a_missing_tool_is_not_a_pass",
     "bug-gate-findings-pass":
