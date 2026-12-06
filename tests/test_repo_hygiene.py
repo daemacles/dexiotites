@@ -344,7 +344,7 @@ class TestRepoHygiene(unittest.TestCase):
         commenting = (REPO_ROOT / "instructions" / "COMMENTING.md").read_text(encoding="utf-8")
         self.assertIn(f"only {install.OTHER} -->", commenting, "no rules for other languages")
         for name in install.LANGUAGES:
-            self.assertRegex(commenting, rf"(?m)^<!-- dexiotites:only {name} -->\n### {name}$",
+            self.assertRegex(commenting, rf"(?m)^<!-- dexiotites:only {re.escape(name)} -->\n### {re.escape(name)}$",
                              f"COMMENTING.md has no marked part for {name}")
         for guide in (*install.CORE_GUIDES, *install.AGENTIC_GUIDES):
             master = (REPO_ROOT / "instructions" / guide).read_text(encoding="utf-8")
@@ -361,7 +361,8 @@ class TestRepoHygiene(unittest.TestCase):
                 self.assertTrue(text.endswith("\n") and not text.endswith("\n\n"))
                 self.assertEqual(width.check_text(text, guide), [], f"{guide} for {chosen}")
                 others = [n for n in install.LANGUAGES if n not in chosen]
-                self.assertEqual([n for n in others if re.search(rf"(?m)^### {n}$|^\| {n} \||^- {n}:", text)], [],
+                self.assertEqual([n for n in map(re.escape, others)
+                                  if re.search(rf"(?m)^### {n}$|^\| {n} \||^- {n}:", text)], [],
                                  f"{guide} for {chosen} still holds another language's part")
             everything = install.compile_guide(master, names, guide, references=True)
             self.assertEqual(everything.split(), re.sub(r"<!-- dexiotites:[^>]*-->", "", master).split())
@@ -606,7 +607,7 @@ class TestRepoHygiene(unittest.TestCase):
         rows = [line.split("|") for line in section.splitlines()
                 if line.startswith("| ") and not line.startswith(("| Language", "|---"))]
         gates = {row[1].strip(): re.findall(r"`([^`]+)`", row[3]) for row in rows}
-        self.assertEqual(sorted(gates), ["Kotlin", "Lua", "Python", "Rust"])
+        self.assertEqual(sorted(gates), sorted(self._install().LANGUAGES))
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
         headers = {"Rust": "rust-cargo-lints.toml", "Python": "ruff-docstrings.toml"}
         for language, commands in gates.items():

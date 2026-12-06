@@ -28,6 +28,7 @@ What it puts in a project. All of it is plain files, so a fresh clone needs noth
     doc-linter config                  per language found: Cargo.toml `[lints]` block (Rust),
                                        ruff.toml (Python), .luarc.json and
                                        scripts/check_lua_docs.py (Lua),
+                                       scripts/check_cpp_docs.py (C++; it runs Doxygen),
                                        config/detekt/detekt-comments.yml (Kotlin)
     scripts/check_portable_paths.py    the engineering guide's finish gate, in every project:
     scripts/check_markdown_width.py    no home-directory paths, and Markdown wrapped at 80
@@ -80,6 +81,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -139,12 +141,13 @@ LANGUAGES: dict[str, tuple[str, ...]] = {
     "Rust": (".rs",),
     "Python": (".py",),
     "Lua": (".lua",),
+    "C++": (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".ipp", ".h"),
 }
 # The name the guide's general rules go by, for source in a language not listed above.
 OTHER = "Other"
 # Suffixes of source files in languages that have no rules of their own.
 OTHER_SUFFIXES = (
-    ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx", ".ipp", ".js", ".mjs", ".cjs",
+    ".c", ".js", ".mjs", ".cjs",
     ".jsx", ".ts", ".mts", ".cts", ".tsx", ".go", ".java", ".cs", ".swift", ".m", ".mm", ".rb",
     ".php", ".pl", ".sh", ".bash", ".zsh", ".fish", ".ps1", ".r", ".jl", ".scala", ".dart",
     ".ex", ".exs", ".erl", ".hs", ".ml", ".fs", ".zig", ".nim", ".sql", ".vue", ".svelte",
@@ -188,6 +191,9 @@ class LintConfig:
             also an existing config (a `pyproject.toml` holding a `[tool.ruff` table).
         manual_step: A step the installer cannot do, such as a build-file edit. Printed as a
             note on every run. Empty if there is none.
+        tool: A program the gate needs that the installer cannot provide. When it is not on
+            the PATH, the installer prints a note on every run. Empty if there is none.
+        tool_url: Where to get `tool`; printed with that note.
     """
 
     language: str
@@ -197,6 +203,8 @@ class LintConfig:
     rivals: tuple[str, ...] = ()
     rival_markers: tuple[tuple[str, str], ...] = ()
     manual_step: str = ""
+    tool: str = ""
+    tool_url: str = ""
 
 
 LINT_CONFIGS = (
@@ -207,6 +215,9 @@ LINT_CONFIGS = (
     # The checker for the functions lua-language-server passes. It has no rivals: a project
     # with its own `.luarc.json` still gets it.
     LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py"),
+    # C++ has no config file: the script holds Doxygen's settings and runs it.
+    LintConfig("C++", LANGUAGES["C++"], "check_cpp_docs.py", "scripts/check_cpp_docs.py",
+               tool="doxygen", tool_url="https://www.doxygen.nl/download.html"),
     # The finish gate of the engineering guide: two scripts. They are no doc linters, but they
     # are installed, updated and switched off with `--no-lint` the same way.
     LintConfig("Every project", (), "check_portable_paths.py", "scripts/check_portable_paths.py"),
@@ -623,6 +634,9 @@ def lint_files(source: Path, project: Path, files: list[str],
         out[cfg.dest] = source / "instructions" / "lint" / cfg.template
         if cfg.manual_step:
             notes.append(Change(cfg.dest, "note", f"{cfg.language}: {cfg.manual_step}"))
+        if cfg.tool and shutil.which(cfg.tool) is None:
+            notes.append(Change(cfg.dest, "note", f"{cfg.language}: `{cfg.tool}` is not on the PATH, so this "
+                                                  f"gate cannot run on this machine; install it from {cfg.tool_url}"))
     return out, notes
 
 

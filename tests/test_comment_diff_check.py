@@ -205,6 +205,95 @@ class Pose:
         self.assertIn("current AST:", diff)
 
 
+class TestCppStrip(unittest.TestCase):
+    def same(self, a: str, b: str) -> None:
+        self.assertEqual(cdc.strip_cpp(a), cdc.strip_cpp(b))
+
+    def differ(self, a: str, b: str) -> None:
+        self.assertNotEqual(cdc.strip_cpp(a), cdc.strip_cpp(b))
+
+    def test_comments_and_parameter_wrapping_are_not_code(self) -> None:
+        before = "int scale(int value, int factor) { return value * factor; }\nstruct P { float x; float y; };\n"
+        after = """/** @file Scaling helpers. */
+/**
+ * Scales a value.
+ * @param value the input, in counts
+ */
+int scale(
+    int value,   ///< in counts
+    int factor   //!< unitless
+) {
+    /* multiply */ return value * factor;  // done
+}
+/// A point.
+struct P {
+    float x;  ///< eastward, metres
+    float y;  /*!< northward, metres */
+};
+"""
+        self.same(before, after)
+        self.differ(before, after.replace("value * factor", "value + factor"))
+
+    def test_comment_markers_inside_literals_are_code(self) -> None:
+        base = 'const char* u = "http://example.com/*x*/"; char q = \'"\'; char s = \'\\\'\'; char b = \'\\\\\';\nint y = 1;\n'
+        self.same(base, base.replace("int y", "// about y\nint y"))
+        self.differ(base, base.replace("example.com", "example.org"))
+        self.differ(base, base.replace("/*x*/", ""))
+        # After the character literals above, a real comment must still be found.
+        self.same(base, base + "/* trailing */\n")
+
+    def test_raw_strings_end_only_at_their_delimiter(self) -> None:
+        base = 'auto r = R"sql(SELECT "a" -- not a comment )" // still raw\n)sql"; auto p = u8R"(x)"; int z = 0;\n'
+        self.same(base, base + "// after\n")
+        self.differ(base, base.replace("// still raw", "// changed raw"))
+        self.differ(base, base.replace("int z = 0;", "int z = 1;"))
+        # `R` is a raw-string prefix only directly before a quote.
+        macro = 'int R = 1; const char* s = "a" /* c */;\n'
+        self.same(macro, macro.replace(" /* c */", ""))
+
+    def test_prefixed_literals_and_digit_separators(self) -> None:
+        base = "auto a = L'x'; auto b = u8\"s // t\"; long n = 1'000'000; double d = 0x1p-3; char c = 'c';\n"
+        self.same(base, base.replace("long n", "/* count */ long n"))
+        self.differ(base, base.replace("1'000'000", "1'000'001"))
+        self.differ(base, base.replace("s // t", "s // u"))
+        # A digit separator is not the start of a character literal that swallows code.
+        sep = "int n = 1'0; int m = 2; // note\nint k = '3';\n"
+        self.differ(sep, sep.replace("int m = 2;", "int m = 5;"))
+        self.same(sep, sep.replace("// note", "// other note"))
+
+    def test_line_splices(self) -> None:
+        # A backslash at the end of a `//` comment makes the next line part of the comment.
+        spliced = "int a = 1; // note \\\nint hidden = 2;\nint b = 3;\n"
+        self.same(spliced, "int a = 1;\nint b = 3;\n")
+        self.differ(spliced, "int a = 1;\nint hidden = 2;\nint b = 3;\n")
+        # Inside code a splice is white space.
+        self.same("int a \\\n    = 1;\n", "int a = 1;\n")
+
+    def test_preprocessor_directives_keep_their_line_ends(self) -> None:
+        base = "#define AREA(w, h) ((w) * (h))\nint x;\n#include <net//proto.h>\n#include \"a//b.h\"\nint y;\n"
+        self.same(base, base.replace("#define AREA", "/** Area in square metres. */\n#define AREA"))
+        self.same(base, base.replace("((w) * (h))", "((w) * (h)) // macro"))
+        # Joining a line to a directive, or splitting one, changes the program.
+        self.differ(base, base.replace("((w) * (h))\nint x;", "((w) * (h)) int x;"))
+        self.differ(base, base.replace("#define AREA(w, h) ", "#define AREA(w, h)\n"))
+        # A continued directive is one directive; a comment may follow the backslash-free end.
+        multi = "#define SQ(x) ((x) * \\\n               (x))\nint z;\n"
+        self.same(multi, multi.replace("(x))\n", "(x))  /* square */\n"))
+        self.differ(multi, multi.replace(" \\\n", "\n"))
+        # `//` inside an angle-bracket header name is not a comment.
+        self.differ(base, base.replace("net//proto.h", "net//other.h"))
+        self.differ(base, base.replace("a//b.h", "a//c.h"))
+
+    def test_block_comments_do_not_nest_and_unterminated_literals_stop_at_the_line_end(self) -> None:
+        self.same("/* a /* b */ int x; /* c */\n", "int x;\n")
+        disabled = "#if 0\ndon't touch this\n#endif\nint live = 1;\n"
+        self.same(disabled, disabled + "// tail\n")
+        self.differ(disabled, disabled.replace("int live = 1;", "int live = 2;"))
+        self.assertEqual(cdc.code_only("a.hpp", "int x;")[0], "tokens")
+        for suffix in sorted(cdc.CPP):
+            self.assertEqual(cdc.code_only("f" + suffix, "/* c */ int x; // d\n"), ("tokens", ["int", "x", ";"]))
+
+
 class TestCliGitIntegration(unittest.TestCase):
     def test_strict_flag_catches_skip_and_new(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

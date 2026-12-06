@@ -58,6 +58,12 @@ INSTALL = "install.py"
 GUIDE = "instructions/COMMENTING.md"
 SECTION = "instructions/AGENTS-commenting-section.md"
 CHECKER = "skills/annotate-code/scripts/comment_diff_check.py"
+# Scripts whose text a SKILL.md also holds, in an embedded block that must stay identical.
+EMBEDDED_IN = {
+    CHECKER: "skills/annotate-code/SKILL.md",
+    "skills/annotate-code/scripts/comment_load.py": "skills/annotate-code/SKILL.md",
+    "skills/sync-skills-repo/scripts/sync_classify.py": "skills/sync-skills-repo/SKILL.md",
+}
 LUA_DOCS = "instructions/lint/check_lua_docs.py"
 PATHS = "instructions/lint/check_portable_paths.py"
 MDW = "instructions/lint/check_markdown_width.py"
@@ -209,6 +215,31 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old="    if not old.strip():\n        new += PROJECT_RULES_STUB", new="    if True:\n        new += PROJECT_RULES_STUB"),
     dict(id="project-heading-inside-block", why="a new AGENTS.md no longer shows where the project's own rules go",
          file=INSTALL, old="        new += PROJECT_RULES_STUB           # only", new="        pass                                # only"),
+    # ---- C++ ---------------------------------------------------------------------------
+    dict(id="cpp-raw-string-ends-early", why="C++ checker ends a raw string at the first quote, so code after it is read as a string",
+         file=CHECKER, old="            if word in _CPP_RAW_PREFIXES and src.startswith('\"', after):", new="            if False:"),
+    dict(id="cpp-spliced-comment-ends-early", why="C++ checker treats a line joined to a // comment by a backslash as code",
+         file=CHECKER, old='                j += 2 if src[j] == "\\\\" and src.startswith("\\n", j + 1) else 1', new="                j += 1"),
+    dict(id="cpp-directive-line-end-lost", why="C++ checker accepts code moved into or out of a preprocessor directive",
+         file=CHECKER, old="            if directive:\n                flush()\n                tokens.append(NL)\n", new=""),
+    dict(id="cpp-digit-separator-opens-literal", why="C++ checker reads the quote in 1'000 as the start of a character literal",
+         file=CHECKER, old="        number = _CPP_NUMBER.match(src, i)\n", new="        number = None\n"),
+    dict(id="cpp-header-name-read-as-comment", why="C++ checker reads // inside #include <a//b.h> as a comment",
+         file=CHECKER, old='        if include and ch == "<":', new="        if False:"),
+    dict(id="cpp-not-dispatched", why="C++ files are reported as an unsupported type",
+         file=CHECKER, old='    if ext in CPP:\n        return ("tokens", strip_cpp(src))\n', new=""),
+    dict(id="cpp-gate-passes-without-doxygen", why="the C++ gate reports a pass when Doxygen is not installed",
+         file="instructions/lint/check_cpp_docs.py", old="              f\"Install it from {DOXYGEN_URL} and run this check again.\")\n        return 2", new="              f\"Install it from {DOXYGEN_URL} and run this check again.\")\n        return 0"),
+    dict(id="cpp-gate-misses-undocumented-file", why="the C++ gate passes a file Doxygen checks nothing in",
+         file="instructions/lint/check_cpp_docs.py", old="    findings = missing_file_comments(root, files)", new="    findings = []"),
+    dict(id="cpp-gate-ignores-doxygen-failure", why="the C++ gate reports a pass when Doxygen ended with an error",
+         file="instructions/lint/check_cpp_docs.py", old="        if run.returncode != 0:", new="        if False:"),
+    dict(id="cpp-gate-checks-vendored-code", why="the C++ gate hands Doxygen vendored code the project did not write",
+         file="instructions/lint/check_cpp_docs.py", old="        for pattern in skip:\n            if pattern.endswith(\"/\") and name.startswith(pattern):\n                return False", new="        for pattern in skip:\n            if False:\n                return False"),
+    dict(id="cpp-doxygen-note-missing", why="the installer says nothing when the C++ gate's tool is not installed",
+         file=INSTALL, needs="python3", old="        if cfg.tool and shutil.which(cfg.tool) is None:", new="        if False:"),
+    dict(id="cpp-voice-score-skips-line-comments", why="the voice score ignores /// doc comments in C++",
+         file="skills/annotate-code/scripts/comment_load.py", old='|((?:^[ \\t]*//[/!][^\\n]*\\n)+)", re.S | re.M)', new='", re.S | re.M)'),
     # ---- guidance for the project's languages only ------------------------------------
     dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
          file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | set(manifest.get("files", {}))', new="    owned = set()"),
@@ -314,7 +345,7 @@ MUTATIONS: list[dict] = [
          file="README.md", old="| `cargo clippy --all-targets -- -D missing_docs` and", new="| `cargo clippy -- -D missing_docs` and"),
     dict(id="lint-config-renamed", why="a lint config is renamed; installer, README and guide still use the old name",
          file="instructions/lint/luarc-docs.json", rename="instructions/lint/luarc.json"),
-    dict(id="checker-edited-alone", why="checker script edited without its embedded copy in SKILL.md",
+    dict(id="checker-edited-alone", alone=True, why="checker script edited without its embedded copy in SKILL.md",
          file=CHECKER, old='NL = "\\n"', new='NL = "\\n"  # edited'),
     dict(id="checker-new-language-undocumented", why="checker gains a file type the docs do not list",
          file=CHECKER, old='LUA = {".lua"}', new='LUA = {".lua", ".luau"}'),
@@ -335,7 +366,7 @@ MUTATIONS: list[dict] = [
     dict(id="ruff-convention-changed", why="shipped ruff config enforces a different docstring style than the guide",
          file="instructions/lint/ruff-docstrings.toml", old='convention = "google"',
          new='convention = "numpy"', needs="ruff"),
-    dict(id="voice-counter-edited-alone", why="comment_load.py edited without its embedded copy in SKILL.md",
+    dict(id="voice-counter-edited-alone", alone=True, why="comment_load.py edited without its embedded copy in SKILL.md",
          file="skills/annotate-code/scripts/comment_load.py", old="if len(names) > 2:", new="if len(names) > 3:"),
     dict(id="voice-section-renumbered", why="the guide's Voice section stops being section 10, which the skill and counter cite",
          file=GUIDE, old="## 10. Voice: write for a reader with a small working memory", new="## 11. Voice"),
@@ -576,6 +607,30 @@ CAUGHT_BY: dict[str, str] = {
         "test_repo_hygiene.TestRepoHygiene.test_every_compiled_guide_keeps_its_sections_and_passes_the_markdown_gate",
     "with-references-forgotten":
         "test_install.TestLanguages.test_with_references_keeps_the_reading_for_the_maintainer_and_is_remembered",
+    "cpp-raw-string-ends-early":
+        "test_comment_diff_check.TestCppStrip.test_raw_strings_end_only_at_their_delimiter",
+    "cpp-spliced-comment-ends-early":
+        "test_comment_diff_check.TestCppStrip.test_line_splices",
+    "cpp-directive-line-end-lost":
+        "test_comment_diff_check.TestCppStrip.test_preprocessor_directives_keep_their_line_ends",
+    "cpp-digit-separator-opens-literal":
+        "test_comment_diff_check.TestCppStrip.test_prefixed_literals_and_digit_separators",
+    "cpp-header-name-read-as-comment":
+        "test_comment_diff_check.TestCppStrip.test_preprocessor_directives_keep_their_line_ends",
+    "cpp-not-dispatched":
+        "test_comment_diff_check.TestCppStrip.test_block_comments_do_not_nest_and_unterminated_literals_stop_at_the_line_end",
+    "cpp-gate-passes-without-doxygen":
+        "test_lint_configs.TestCppGate.test_a_gate_that_could_not_run_does_not_pass",
+    "cpp-gate-misses-undocumented-file":
+        "test_lint_configs.TestCppGate.test_findings_are_doxygens_warnings_and_files_without_a_file_comment",
+    "cpp-gate-ignores-doxygen-failure":
+        "test_lint_configs.TestCppGate.test_a_gate_that_could_not_run_does_not_pass",
+    "cpp-gate-checks-vendored-code":
+        "test_lint_configs.TestCppGate.test_clean_project_passes_and_doxygen_gets_only_the_projects_files",
+    "cpp-doxygen-note-missing":
+        "test_install.TestLanguages.test_cpp_project_gets_its_rules_its_gate_and_a_note_when_doxygen_is_missing",
+    "cpp-voice-score-skips-line-comments":
+        "test_comment_load.TestSentenceRules.test_each_supported_language_is_read",
 }
 
 
@@ -667,6 +722,16 @@ def audit_one(repo: Path, m: dict) -> tuple[str | None, float]:
     return caught_by, time.monotonic() - start
 
 
+def mutated_files(m: dict) -> list[str]:
+    """Return the files a text mutation is planted in: its own, and the skill that embeds it.
+
+    A mutation marked `alone=True` is planted in its own file only. It exists to show that
+    the test comparing the two copies notices when they differ.
+    """
+    embedded = [] if m.get("alone") else [EMBEDDED_IN[m["file"]]] if m["file"] in EMBEDDED_IN else []
+    return [m["file"], *embedded]
+
+
 def apply_mutation(repo: Path, m: dict) -> dict[Path, bytes | None]:
     """Plant one mutation in the scratch copy.
 
@@ -688,10 +753,15 @@ def apply_mutation(repo: Path, m: dict) -> dict[Path, bytes | None]:
         saved[target] = None
         path.rename(target)
         return saved
-    text = path.read_text(encoding="utf-8")
-    if text.count(m["old"]) != 1:
-        raise ValueError(f"{m['id']}: expected exactly one match in {m['file']}, found {text.count(m['old'])}")
-    path.write_text(text.replace(m["old"], m["new"]), encoding="utf-8")
+    # A script that a skill embeds is mutated in both places, so that the test of the
+    # script's behaviour decides, not the test that the two copies are identical.
+    for rel in mutated_files(m):
+        target = repo / rel
+        saved.setdefault(target, target.read_bytes())
+        text = target.read_text(encoding="utf-8")
+        if text.count(m["old"]) != 1:
+            raise ValueError(f"{m['id']}: expected exactly one match in {rel}, found {text.count(m['old'])}")
+        target.write_text(text.replace(m["old"], m["new"]), encoding="utf-8")
     return saved
 
 
@@ -722,8 +792,9 @@ def main() -> int:
     args = ap.parse_args()
     chosen = [m for m in MUTATIONS if not args.k or args.k in m["id"] or args.k in m["why"]]
     runnable = [m for m in chosen if not m.get("needs") or shutil.which(m["needs"])]
-    stale = [f"{m['id']}: {m['file']}" for m in runnable
-             if "old" in m and (REPO_ROOT / m["file"]).read_text(encoding="utf-8").count(m["old"]) != 1]
+    stale = [f"{m['id']}: {rel}" for m in runnable if "old" in m
+             for rel in mutated_files(m)
+             if (REPO_ROOT / rel).read_text(encoding="utf-8").count(m["old"]) != 1]
     if stale:
         print("These mutations are stale: the text they replace is not in the file exactly once.\n"
               "Update each one to match the code as it is now.\n  " + "\n  ".join(stale))

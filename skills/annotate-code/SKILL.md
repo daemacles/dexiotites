@@ -34,9 +34,10 @@ This skill runs in two settings:
    - If any file reports `FAIL` or `NEW`, stop and ask the user to commit a
      baseline first.
    - If any file reports `SKIP` (unsupported language: the checker supports
-     Kotlin `.kt`/`.kts`, Rust `.rs`, Python `.py`, and Lua `.lua`), tell the
-     user automated comment-only verification does not support that file type,
-     and ask whether to proceed using manual `git diff` inspection + build
+     Kotlin `.kt`/`.kts`, Rust `.rs`, Python `.py`, Lua `.lua`, and C++ `.cpp`,
+     `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.ipp`, `.h`), tell the user
+     automated comment-only verification does not support that file type, and
+     ask whether to proceed using manual `git diff` inspection + build
      verification instead.
    - If the project isn't a git repository, tell the user the change can't be
      verified and ask whether to proceed.
@@ -142,7 +143,8 @@ changed.
 
 Line breaks are ignored except where the language gives them meaning: in Kotlin, a
 line break outside `(...)` and `[...]` can end a statement, so it is kept as a token
-there and moving code across such a break counts as a code change.
+there and moving code across such a break counts as a code change. In C++ the end of a
+preprocessor directive is kept in the same way.
 
 Usage:
     python3 comment_diff_check.py                         # all files changed vs HEAD
@@ -152,7 +154,8 @@ Usage:
 Exit status: 0 if every checked file is comment-only, 1 if code changed, 2 on usage or
 git errors. Under --strict a NEW or SKIP file also gives 1.
 
-Supported file types: .kt and .kts for Kotlin, .rs for Rust, .py for Python, .lua for Lua.
+Supported file types: .kt and .kts for Kotlin, .rs for Rust, .py for Python, .lua for Lua,
+and .cpp, .cc, .cxx, .hpp, .hh, .hxx, .ipp and .h for C++.
 Other files report SKIP. A file that is untracked or newly added has no base version and
 reports NEW.
 Requires Python 3.9 or newer.
@@ -169,6 +172,7 @@ from pathlib import Path
 
 C_LIKE = {".kt", ".kts", ".rs"}
 LUA = {".lua"}
+CPP = {".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".ipp", ".h"}
 
 # Separates identifiers/numbers from punctuation so wrapping `f(a, b)` across lines
 # to comment individual parameters keeps the exact same token stream, while preserving
@@ -479,6 +483,148 @@ def _lua_long_bracket_level(src: str, i: int) -> int:
     return j - i - 1 if j < len(src) and src[j] == "[" else -1
 
 
+# A C++ preprocessing number: digits, letters, dots, digit separators (`1'000`) and signed
+# exponents (`1e-5`, `0x1p+3`). Matching it whole keeps a digit separator from being read
+# as the start of a character literal.
+_CPP_NUMBER = re.compile(r"\.?\d(?:[eEpP][+-]|'[0-9A-Za-z_]|[0-9A-Za-z_.])*")
+_CPP_IDENT = re.compile(r"[A-Za-z_]\w*")
+# Identifiers that, directly before a quote, are part of the literal and not a name.
+_CPP_RAW_PREFIXES = {"R", "LR", "uR", "UR", "u8R"}
+_CPP_PREFIXES = {"L", "u", "U", "u8"}
+# Directives that may be followed by a header name in angle brackets.
+_CPP_INCLUDES = {"include", "include_next", "import", "embed"}
+
+
+def strip_cpp(src: str) -> list[str]:
+    """Return the code of a C++ file as tokens with comments removed.
+
+    Args:
+        src: Full source text of the file.
+
+    Returns:
+        The tokens of the code, in order. String and character literals are one token each,
+        kept verbatim with their prefix. A line break that ends a preprocessor directive is
+        kept as the token `NL`, because moving code into or out of a directive changes the
+        program; every other line break is dropped.
+
+    Lexical rules followed: a backslash at the end of a line joins it to the next, also
+    inside a `//` comment, which then runs on; `/* */` comments do not nest; a raw string
+    `R"delim(...)delim"` ends only at its own delimiter and holds no escapes; the header
+    name of `#include <...>` is one token, so `//` inside it is not a comment. An
+    unterminated string or character literal ends at the end of its line.
+    """
+    tokens: list[str] = []
+    code: list[str] = []            # code text gathered since the last literal or comment
+    i, n = 0, len(src)
+    line_start = True               # only white space so far on this logical line
+    directive = False               # inside a preprocessor directive
+    include = False                 # the directive is `#include` and its name is still to come
+
+    def flush() -> None:
+        tokens.extend(TOKEN_RE.findall("".join(code)))
+        code.clear()
+
+    def quoted_end(start: int, quote: str) -> int:
+        """Return the index after the literal whose opening quote is at `start`."""
+        j = start + 1
+        while j < n and src[j] != "\n":
+            if src[j] == "\\" and j + 1 < n:
+                j += 2
+            elif src[j] == quote:
+                return j + 1
+            else:
+                j += 1
+        return j
+
+    while i < n:
+        ch = src[i]
+        if ch == "\\" and src.startswith("\n", i + 1):          # line splice: the line goes on
+            i += 2
+            continue
+        if ch == "\n":
+            if directive:
+                flush()
+                tokens.append(NL)
+            line_start, directive, include = True, False, False
+            code.append(" ")
+            i += 1
+            continue
+        if src.startswith("//", i):
+            j = i
+            while j < n and src[j] != "\n":
+                j += 2 if src[j] == "\\" and src.startswith("\n", j + 1) else 1
+            code.append(" ")
+            i = j
+            continue
+        if src.startswith("/*", i):
+            end = src.find("*/", i + 2)
+            code.append(" ")
+            i = n if end == -1 else end + 2
+            continue
+        if ch in " \t\r\f\v":
+            code.append(ch)
+            i += 1
+            continue
+        if ch == "#" and line_start:
+            directive, line_start = True, False
+            name = re.match(r"#[ \t]*(\w+)", src[i:])
+            include = bool(name) and name.group(1) in _CPP_INCLUDES
+            code.append(ch)
+            i += 1
+            continue
+        line_start = False
+        if include and ch == "<":                               # a header name, kept whole
+            end = src.find(">", i)
+            stop = src.find("\n", i)
+            if end != -1 and (stop == -1 or end < stop):
+                flush()
+                tokens.append(src[i:end + 1])
+                i, include = end + 1, False
+                continue
+        number = _CPP_NUMBER.match(src, i)
+        if number:
+            code.append(number.group(0))
+            i = number.end()
+            continue
+        ident = _CPP_IDENT.match(src, i)
+        if ident:
+            word, after = ident.group(0), ident.end()
+            if include and word not in _CPP_INCLUDES:           # `#include NAME`: no header name
+                include = False
+            if word in _CPP_RAW_PREFIXES and src.startswith('"', after):
+                open_paren = src.find("(", after)
+                delimiter = src[after + 1:open_paren] if open_paren != -1 else None
+                if delimiter is not None and len(delimiter) <= 16 and not re.search(r'[\s\\")]', delimiter):
+                    close = src.find(")" + delimiter + '"', open_paren)
+                    end = n if close == -1 else close + len(delimiter) + 2
+                    flush()
+                    tokens.append(src[i:end])
+                    i = end
+                    continue
+            if word in _CPP_PREFIXES and after < n and src[after] in "\"'":
+                end = quoted_end(after, src[after])
+                flush()
+                tokens.append(src[i:end])
+                i = end
+                continue
+            code.append(word)
+            i = after
+            continue
+        if ch in "\"'":
+            end = quoted_end(i, ch)
+            flush()
+            tokens.append(src[i:end])
+            i = end
+            include = False
+            continue
+        code.append(ch)
+        i += 1
+    flush()
+    if directive:
+        tokens.append(NL)
+    return tokens
+
+
 def _is_str_expr(stmt: ast.stmt) -> bool:
     """True if `stmt` is a bare string literal statement (`Expr(Constant(str))`)."""
     return (
@@ -521,7 +667,7 @@ def code_only(path: str, src: str) -> tuple[str, list[str]] | None:
 
     Returns:
         A pair of kind and items, or None for an unsupported file type. The kind is
-        `tokens` for Kotlin, Rust and Lua and `ast` for Python; two versions of a file hold
+        `tokens` for Kotlin, Rust, Lua and C++ and `ast` for Python; two versions of a file hold
         the same code exactly when their items are equal.
     """
     ext = Path(path).suffix
@@ -529,6 +675,8 @@ def code_only(path: str, src: str) -> tuple[str, list[str]] | None:
         return ("tokens", strip_c_like(src, rust=(ext == ".rs")))
     if ext in LUA:
         return ("tokens", strip_lua(src))
+    if ext in CPP:
+        return ("tokens", strip_cpp(src))
     if ext == ".py":
         return ("ast", strip_python(src))
     return None
@@ -647,7 +795,8 @@ Usage:
     python3 comment_load.py [--fail-over SCORE] FILE [FILE ...]
 
 Doc comments recognized: `/** ... */` (Kotlin), `///` and `//!` runs (Rust), triple-quoted
-docstrings (Python), `---` runs (Lua). Other file types are reported as SKIP.
+docstrings (Python), `---` runs (Lua), and `/** ... */`, `/*! ... */`, `///` and `//!` (C++).
+Other file types are reported as SKIP.
 
 Warnings (the number in brackets is the rule in section 10):
     W1 [10.2.1]  first sentence contains a code name, a number or a path
@@ -671,7 +820,7 @@ import re
 import sys
 from pathlib import Path
 
-# Per file suffix: a pattern whose group 1 is one doc comment's raw text.
+# Per file suffix: a pattern whose matching group is one doc comment's raw text.
 DOC_PATTERNS = {
     ".kt": re.compile(r"/\*\*(.*?)\*/", re.S),
     ".kts": re.compile(r"/\*\*(.*?)\*/", re.S),
@@ -679,6 +828,9 @@ DOC_PATTERNS = {
     ".py": re.compile(r'^[ \t]*[rR]?"""(.*?)"""', re.S | re.M),
     ".lua": re.compile(r"((?:^[ \t]*---[^\n]*\n)+)", re.M),
 }
+# C++ has two doc-comment forms, so its pattern has two groups; the one that matched is used.
+_CPP_DOC = re.compile(r"/\*[*!](.*?)\*/|((?:^[ \t]*//[/!][^\n]*\n)+)", re.S | re.M)
+DOC_PATTERNS.update({suffix: _CPP_DOC for suffix in (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".ipp", ".h")})
 LINE_PREFIX = re.compile(r"^\s*(?:\*|//[/!]|---)? ?")
 TAG_LINE = re.compile(r"^\s*(?:[@\\]\w+|---@|\w[\w ]*:\s*$|#+ )")
 CODE_NAME = re.compile(r"`[^`\n]+`|\[[A-Za-z_][\w.]*\]")
@@ -779,8 +931,9 @@ def report(path: Path) -> tuple[int, int, list[str]] | None:
     private = set(PRIVATE_DECL.findall(source)) if path.suffix in (".kt", ".kts") else set()
     total, lines = 0, []
     for match in pattern.finditer(source):
-        first_line = source.count("\n", 0, match.start(1)) + 1
-        for index, (offset, text) in enumerate(sentences(prose_lines(match.group(1)))):
+        group = match.lastindex or 1
+        first_line = source.count("\n", 0, match.start(group)) + 1
+        for index, (offset, text) in enumerate(sentences(prose_lines(match.group(group)))):
             total += 1
             for check in check_sentence(text, index == 0, private):
                 excerpt = text if len(text) <= 70 else text[:67] + "..."

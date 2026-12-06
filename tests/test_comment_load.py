@@ -84,6 +84,12 @@ class TestSentenceRules(unittest.TestCase):
         self.assertEqual(sorted(warnings_for(".rs", rust)[1]), ["W1", "W2", "W3"])
         self.assertEqual(sorted(warnings_for(".py", python)[1]), ["W1", "W6"])
         self.assertEqual(sorted(warnings_for(".lua", lua)[1]), ["W1", "W2"])
+        block = "/**\n * Adds `a`, `b` and `c` (wrapping).\n * @param a the `1` value (ignored)\n */\nint f(int a);\n"
+        lines = "/// Returns the size.\n/// It reads `a`, `b` and `c`.\nint g();\n//! Qt style with `x`.\nint h();\n"
+        for suffix in (".cpp", ".hpp", ".h"):
+            self.assertEqual(sorted(warnings_for(suffix, block)[1]), ["W1", "W2", "W3"])
+            self.assertEqual(sorted(warnings_for(suffix, lines)[1]), ["W1", "W2"])
+        self.assertEqual(warnings_for(".cc", "/* a plain comment with `a`, `b`, `c` */\n// and `1`\nint x;\n")[0], 0)
 
     def test_report_is_advisory_unless_a_limit_is_given(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

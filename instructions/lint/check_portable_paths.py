@@ -59,9 +59,10 @@ LANGUAGES: dict[str, tuple[str, ...]] = {
     "Rust": (".rs",),
     "Python": (".py",),
     "Lua": (".lua",),
+    "C++": (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".ipp", ".h"),
 }
 OTHER_SUFFIXES = (
-    ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx", ".ipp", ".js", ".mjs", ".cjs",
+    ".c", ".js", ".mjs", ".cjs",
     ".jsx", ".ts", ".mts", ".cts", ".tsx", ".go", ".java", ".cs", ".swift", ".m", ".mm", ".rb",
     ".php", ".pl", ".sh", ".bash", ".zsh", ".fish", ".ps1", ".r", ".jl", ".scala", ".dart",
     ".ex", ".exs", ".erl", ".hs", ".ml", ".fs", ".zig", ".nim", ".sql", ".vue", ".svelte",

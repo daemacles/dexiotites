@@ -12,7 +12,7 @@ workflow skills built along the way.
 | `instructions/AGENTIC-ENGINEERING.md`, `instructions/AGENT-HARNESSES.md` | Opt-in guides for projects that agents build from written specs, and for projects that build agent tooling. Installed with `--with-agentic`. |
 | `instructions/rules/` | Rule files the installer copies into a project's `.agents/rules/`: the opt-in personal defaults, and a pointer rule kept for projects that still use `PROJECT_INSTRUCTIONS.md`. |
 | `instructions/AGENTS-commenting-section.md`, `instructions/AGENTS-engineering-section.md` | Short sections the installer places in a project's `AGENTS.md` so every agent session loads the core rules of each guide. `instructions/AGENTS-agentic-section.md` joins them with `--with-agentic`. |
-| `instructions/lint/` | Doc-linter configs that enforce the mechanical part of the commenting standard (Kotlin, Rust, Python, Lua), and the engineering guide's gate script. See [Doc linters](#doc-linters-tier-1). |
+| `instructions/lint/` | Doc-linter configs that enforce the mechanical part of the commenting standard (Kotlin, Rust, Python, Lua, C++), and the engineering guide's gate scripts. See [Doc linters](#doc-linters-tier-1). |
 | `skills/` | One folder per skill (see [Skills](#skills)). |
 | `MAINTENANCE.md` | Authoring and review checklist for updating skills, instructions, and verifiers (especially with smaller models). |
 | `docs/DECISIONS.md` | Why the repo is built as it is: decisions and their reasons, the evidence that changed a decision, and open threads. Not installed into projects. |
@@ -44,7 +44,7 @@ The standard has four parts, from most to least judgment:
    comments only.
 4. A doc linter (Tier 1): mechanically checks that public declarations are
    documented and that documented parameters match the code. Supported
-   languages: Kotlin, Rust, Python, Lua.
+   languages: Kotlin, Rust, Python, Lua, C++.
 
 How each agent finds them:
 - **Antigravity** reads `AGENTS.md` and discovers skills in
@@ -235,6 +235,7 @@ prints what to merge by hand.
 | Python | `instructions/lint/ruff-docstrings.toml` as `ruff.toml`. | Any existing ruff config: merge the tables by hand (in `pyproject.toml`, prefix them with `tool.ruff.`). | `ruff check --select D .` |
 | Lua | `instructions/lint/luarc-docs.json` as `.luarc.json`, and `instructions/lint/check_lua_docs.py` as `scripts/check_lua_docs.py`. | An existing `.luarc.json`: merge the two `diagnostics.*` objects into it. The checker script is installed either way. | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` and `python3 scripts/check_lua_docs.py .` |
 | Kotlin | `instructions/lint/detekt-comments.yml` as `config/detekt/detekt-comments.yml`. | The Gradle plugin block below. | `./gradlew detekt` |
+| C++ | `instructions/lint/check_cpp_docs.py` as `scripts/check_cpp_docs.py`. It holds Doxygen's settings and runs Doxygen, so no Doxyfile is added. | Installing Doxygen 1.9 or newer (https://www.doxygen.nl/download.html); the installer prints a note when it is not on the PATH. Vendored code goes in `.cpp-docs-ignore`. | `python3 scripts/check_cpp_docs.py .` |
 
 Clippy checks presence and `# Errors`/`# Panics`/`# Safety`/`SAFETY:`; rustdoc
 checks `[links]`. The Rust gate denies only the documentation lints, so clippy's
@@ -247,6 +248,18 @@ named function for a description and one `---@param` line per parameter, and
 every file for a header. It skips the folders listed in `workspace.ignoreDir` of
 the project's `.luarc.json`, so both commands leave out the same files. It needs
 Python 3.9 or newer.
+
+**C++ gate.** Doxygen is the only widely used tool that reports a declaration
+with no doc comment; the compiler's `-Wdocumentation` checks only comments that
+exist. Doxygen has two habits that get in the way of a gate, and
+`check_cpp_docs.py` deals with both. It checks nothing in a file that has no
+`@file` comment, so the script reports such a file itself. It must write output
+to report anything, so the script sends that output to a temporary folder. The
+script passes Doxygen only the project's own C++ files, and exits with status 2
+when Doxygen is missing, so a gate that could not run is never read as a pass.
+Private members are not required to have doc comments. **This gate has not been
+run against a real Doxygen in this repository's test environment**; its tests
+use a stand-in program, and one test runs the real tool where it is installed.
 
 **Kotlin build file (detekt 2.0).** The 2.0 line is required for Kotlin 2.2+ /
 Gradle 9 / AGP 9; at the time of writing it is an alpha, so the version is
@@ -360,7 +373,7 @@ the project's names and kept its machinery as an unstated requirement.
 | Claude Code (project install) | `/annotate-code path/to/File.kt`, or ask: "annotate `src/tracking/` per COMMENTING.md". |
 | Antigravity (project or global install) | Ask in plain language ("annotate `src/tracking/` per COMMENTING.md"). The agent activates the skill from its description. |
 | Claude desktop app (account skill) | Connect the project folder, then `/annotate-code <path>` or ask. The account version writes its embedded checker to a temporary file. |
-| By hand | `python3 .agents/skills/annotate-code/scripts/comment_diff_check.py --strict <files>` from the project root. With `--strict`, exit code 0 guarantees every named file is a supported type (`.kt`, `.kts`, `.rs`, `.py`, `.lua`), has a `HEAD` baseline, and changed comments only. Without `--strict`, unsupported (`SKIP`) and untracked (`NEW`) files are reported without failing whole-repo `git diff` scans. |
+| By hand | `python3 .agents/skills/annotate-code/scripts/comment_diff_check.py --strict <files>` from the project root. With `--strict`, exit code 0 guarantees every named file is a supported type (`.kt`, `.kts`, `.rs`, `.py`, `.lua`, or for C++ `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.ipp`, `.h`), has a `HEAD` baseline, and changed comments only. Without `--strict`, unsupported (`SKIP`) and untracked (`NEW`) files are reported without failing whole-repo `git diff` scans. |
 
 ## Extending to a new language or harness
 
@@ -504,7 +517,7 @@ Code, Claude Desktop). Installed in every project:
 
 | Skill | What it does | External requirements |
 |---|---|---|
-| `annotate-code` | Comment-only retrofit of existing code (Kotlin, Rust, Python, Lua) to `COMMENTING.md`, verified by `scripts/comment_diff_check.py` and the project's doc linter, then checked against the guide's voice rules with `scripts/comment_load.py` and a read-through. | The project's `COMMENTING.md`; git, with target files committed (the checker compares against `HEAD`); Python 3.9+. The project's build command and doc linter (detekt, `cargo clippy`/`cargo doc`, ruff, or lua-language-server; see [Doc linters](#doc-linters-tier-1)) when the project has them. |
+| `annotate-code` | Comment-only retrofit of existing code (Kotlin, Rust, Python, Lua, C++) to `COMMENTING.md`, verified by `scripts/comment_diff_check.py` and the project's doc linter, then checked against the guide's voice rules with `scripts/comment_load.py` and a read-through. | The project's `COMMENTING.md`; git, with target files committed (the checker compares against `HEAD`); Python 3.9+. The project's build command and doc linter (detekt, `cargo clippy`/`cargo doc`, ruff, or lua-language-server; see [Doc linters](#doc-linters-tier-1)) when the project has them. |
 | `distill-spec` | Distills a finished working conversation into a standalone RFC-2119 functional spec (with cold-read subagent check and optional evaluation harness). | Subagent tool for the cold-read test (optional; falls back to asking you to paste the spec into a fresh chat). Past-chats tool or session transcript to re-read summarized turns (optional; unreachable turns are marked as gaps). |
 | `write-retrospective` | Writes the next part of a project's `docs/RETROSPECTIVE.md`: a readable synthesis of a span of work, for the user to reread as external memory, with what worked and what did not, lessons, the options compared and the patterns behind the project's goals. | Git, to commit the part (optional; without it the part is only saved). Session transcripts (optional; work known only through summaries is named as such). |
 

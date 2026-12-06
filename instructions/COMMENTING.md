@@ -37,6 +37,8 @@ A few sentences, not an essay.
 - Python: a module docstring.
 - Lua: a `--` comment block (or `--[[ ... ]]`) at the top, followed by a blank
   line. Not `---`, which marks a doc comment for the next declaration.
+- C++: a `/** @file ... */` block at the top, above the include guard or
+  `#pragma once`. Doxygen checks nothing in a file that has no `@file` comment.
 - Other languages: a comment block at the top of the file, in the form section
   6 gives.
 <!-- dexiotites:end-by-language -->
@@ -196,6 +198,28 @@ one up.
 
 <!-- dexiotites:end-only -->
 
+<!-- dexiotites:only C++ -->
+### C++
+- Doc comments are Doxygen comments: `/** ... */` directly above the
+  declaration, or a run of `///` lines. A comment after a member or an
+  enumerator on the same line is `///<`.
+- Document a declaration once, where it is declared: in the header for what a
+  header declares, at the definition for everything else. Two copies drift.
+- Use `@param name` for each parameter, with `@param[out]` or `@param[in,out]`
+  when the function writes through it; `@tparam` for each template parameter;
+  `@return`; and `@throws` for each exception a caller should handle.
+- For every pointer and reference that crosses the interface, state who owns
+  the object and how long it must stay valid. Say which exceptions escape,
+  unless the signature says `noexcept`.
+- Document a macro above its `#define`. A comment after the backslash that
+  continues a macro's line breaks the macro.
+- **Block comments do not nest.** The first `*/` ends the comment, also inside
+  a path or a pattern such as `src/*/main.cpp`. Write such text in a `//`
+  comment, or reword it.
+- **Never end a `//` comment line with a backslash.** It joins the next line to
+  the comment, and a line of code disappears without an error.
+<!-- dexiotites:end-only -->
+
 <!-- dexiotites:only Other -->
 ### Other languages
 These rules are for a language that has no part of its own in this section.
@@ -273,6 +297,7 @@ fails on documentation findings only:
 | Rust | rustc, clippy and rustdoc lints, `rust-cargo-lints.toml` | `cargo clippy --all-targets -- -D missing_docs` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` |
 | Python | ruff (pydocstyle, Google convention), `ruff-docstrings.toml` | `ruff check --select D .` |
 | Lua | lua-language-server (LuaLS), `luarc-docs.json`; `check_lua_docs.py` for the functions LuaLS passes | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` and `python3 scripts/check_lua_docs.py .` |
+| C++ | Doxygen 1.9 or newer, run by `check_cpp_docs.py` | `python3 scripts/check_cpp_docs.py .` |
 <!-- dexiotites:end-by-language -->
 
 A language with no row here has no doc linter; review is its only check.
@@ -281,6 +306,14 @@ A language with no row here has no doc linter; review is its only check.
 LuaLS checks only global functions and local functions assigned to a field of
 the module table. `check_lua_docs.py` checks every named function, so a script
 that returns a table of local functions is covered too.
+<!-- dexiotites:end-only -->
+
+<!-- dexiotites:only C++ -->
+`check_cpp_docs.py` holds Doxygen's settings, so the project needs no Doxyfile
+for this gate, and Doxygen's output goes to a temporary folder. It checks the
+project's own C++ files, and reports a file with no `@file` comment. Code the
+project did not write is listed in `.cpp-docs-ignore`. When Doxygen is not
+installed, the script says so and exits with status 2: the gate has not passed.
 <!-- dexiotites:end-only -->
 
 - **New projects:** the gate must pass before you finish any change.

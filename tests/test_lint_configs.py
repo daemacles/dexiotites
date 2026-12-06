@@ -199,5 +199,120 @@ class TestDocLinterConfigs(unittest.TestCase):
                         self.assertIn(finding, res.stdout)
 
 
+# A stand-in for Doxygen. It reads the configuration from standard input, as the real program
+# does when its argument is `-`, and writes the warnings named in FAKE_DOXYGEN_WARNINGS to the
+# log file the configuration names. FAKE_DOXYGEN_STATUS sets its exit status.
+FAKE_DOXYGEN = """#!/usr/bin/env python3
+import os, re, sys
+config = sys.stdin.read()
+assert sys.argv[1:] == ["-"], sys.argv
+log = re.search(r'WARN_LOGFILE\\s*=\\s*"([^"]+)"', config).group(1)
+inputs = re.search(r'INPUT\\s*=\\s*(.*)', config).group(1)
+with open(os.environ["FAKE_DOXYGEN_SEEN"], "w") as seen:
+    seen.write(inputs)
+with open(log, "w") as out:
+    for line in os.environ.get("FAKE_DOXYGEN_WARNINGS", "").split("|"):
+        if line:
+            out.write(os.path.join(os.getcwd(), line) + "\\n")
+sys.exit(int(os.environ.get("FAKE_DOXYGEN_STATUS", "0")))
+"""
+
+
+class TestCppGate(unittest.TestCase):
+    """`check_cpp_docs.py`: what it hands to Doxygen, and what it makes of the answer."""
+
+    GATE = "python3 scripts/check_cpp_docs.py ."
+
+    def _project(self, tmp: str, case: str) -> Path:
+        proj = Path(tmp) / case
+        shutil.copytree(FIXTURES / "cpp" / case, proj)
+        (proj / "scripts").mkdir()
+        shutil.copy(LINT / "check_cpp_docs.py", proj / "scripts" / "check_cpp_docs.py")
+        return proj
+
+    def _env(self, tmp: str, with_doxygen: bool = True, **extra: str) -> dict[str, str]:
+        """Build an environment whose PATH holds python3 and git, and the stand-in if asked."""
+        tools = Path(tmp) / ("tools-with" if with_doxygen else "tools-without")
+        if not tools.exists():
+            tools.mkdir()
+            for name in ("python3", "git"):
+                (tools / name).symlink_to(shutil.which(name))
+            if with_doxygen:
+                (tools / "doxygen").write_text(FAKE_DOXYGEN)
+                (tools / "doxygen").chmod(0o755)
+        return {**os.environ, "PATH": str(tools), "FAKE_DOXYGEN_SEEN": str(Path(tmp) / "seen.txt"), **extra}
+
+    def _gate(self, proj: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
+        return subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True, env=env)
+
+    def test_gate_command_is_the_guides(self) -> None:
+        self.assertEqual(gate_commands("C++"), [self.GATE])
+
+    def test_clean_project_passes_and_doxygen_gets_only_the_projects_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._project(tmp, "good")
+            (proj / "third_party").mkdir()
+            (proj / "third_party" / "lib.hpp").write_text("int undocumented();\n")
+            (proj / ".cpp-docs-ignore").write_text("# not ours\nthird_party/\n")
+            (proj / "notes.txt").write_text("not C++\n")
+            res = self._gate(proj, self._env(tmp))
+            self.assertEqual((res.returncode, res.stdout), (0, "cpp docs: no findings (2 files)\n"), res.stderr)
+            self.assertEqual((Path(tmp) / "seen.txt").read_text(), '"src/geo.cpp" "src/geo.hpp"')
+            self.assertEqual(sorted(p.name for p in proj.iterdir()),
+                             [".cpp-docs-ignore", "notes.txt", "scripts", "src", "third_party"],
+                             "Doxygen's output must not be left in the project")
+
+    def test_findings_are_doxygens_warnings_and_files_without_a_file_comment(self) -> None:
+        warnings = ("src/geo.hpp:11: warning: Member area(double width_m, double height_m) (function) "
+                    "of namespace geo is not documented.|"
+                    "src/geo.hpp:18: warning: The following parameter of geo::perimeter(double width_m, "
+                    "double height_m) is not documented:")
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._project(tmp, "bad")
+            res = self._gate(proj, self._env(tmp, FAKE_DOXYGEN_WARNINGS=warnings))
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            lines = res.stdout.splitlines()
+            self.assertEqual(lines[0], "src/nofile.hpp:1: no `@file` doc comment; Doxygen checks nothing in a "
+                                       "file without one")
+            self.assertEqual(lines[1:3], warnings.split("|"), "paths must be relative to the project")
+            self.assertIn("3 finding(s)", res.stdout)
+
+    def test_a_gate_that_could_not_run_does_not_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._project(tmp, "good")
+            missing = self._gate(proj, self._env(tmp, with_doxygen=False))
+            self.assertEqual(missing.returncode, 2)
+            self.assertIn("Doxygen is not installed or not on the PATH, so 2 files could not be checked",
+                          missing.stdout)
+            self.assertIn("https://www.doxygen.nl/download.html", missing.stdout)
+            failed = self._gate(proj, self._env(tmp, FAKE_DOXYGEN_STATUS="3"))
+            self.assertEqual(failed.returncode, 2)
+            self.assertIn("doxygen failed", failed.stderr)
+            # With no C++ file there is nothing to run Doxygen for, installed or not.
+            shutil.rmtree(proj / "src")
+            empty = self._gate(proj, self._env(tmp, with_doxygen=False))
+            self.assertEqual((empty.returncode, empty.stdout), (0, "cpp docs: no files to check\n"))
+
+    def test_installer_owned_files_are_left_out(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = self._project(tmp, "good")
+            (proj / "src" / "shipped.h").write_text("int undocumented();\n")
+            (proj / ".dexiotites.json").write_text('{"files": {"src/shipped.h": "0"}}')
+            res = self._gate(proj, self._env(tmp))
+            self.assertEqual(res.stdout, "cpp docs: no findings (2 files)\n", res.stderr)
+
+    @unittest.skipUnless(shutil.which("doxygen"), "doxygen not available")
+    def test_with_the_real_doxygen(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            good = subprocess.run(self.GATE, cwd=self._project(tmp, "good"), shell=True, capture_output=True, text=True)
+            self.assertEqual((good.returncode, good.stdout), (0, "cpp docs: no findings (2 files)\n"), good.stderr)
+            bad = subprocess.run(self.GATE, cwd=self._project(tmp, "bad"), shell=True, capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+            self.assertIn("src/nofile.hpp:1: no `@file` doc comment", bad.stdout)
+            self.assertRegex(bad.stdout, r"src/geo\.hpp:\d+: warning: .*area.* is not documented")
+            self.assertRegex(bad.stdout, r"src/geo\.hpp:\d+: warning: .*perimeter")
+            self.assertRegex(bad.stdout, r"src/geo\.hpp:\d+: warning: .*x_m.* is not documented")
+
+
 if __name__ == "__main__":
     unittest.main()

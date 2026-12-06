@@ -1005,6 +1005,27 @@ class TestLanguages(InstallTestCase):
                 self.assertEqual("- Other languages: a comment block" in guide, "Other" in languages)
                 self.assertEqual("From the GneissFind project" in guide, "Kotlin" in languages)
 
+    def test_cpp_project_gets_its_rules_its_gate_and_a_note_when_doxygen_is_missing(self) -> None:
+        proj = self.project(files={"src/geo.cpp": "int f();\n", "include/geo.h": "int f();\n"})
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.languages(proj), ["C++"])
+        self.assertEqual(self.parts(proj), ["C++"])
+        self.assertEqual((proj / "scripts/check_cpp_docs.py").read_bytes(),
+                         (self.source / "instructions/lint/check_cpp_docs.py").read_bytes())
+        guide = (proj / "docs/COMMENTING.md").read_text()
+        self.assertIn("python3 scripts/check_cpp_docs.py .", guide)
+        self.assertIn("- C++: a `/** @file ... */` block", guide)
+        note = "`doxygen` is not on the PATH"
+        self.assertEqual(note in res.stdout, shutil.which("doxygen") is None)
+        if shutil.which("doxygen") is None:
+            self.assertIn("https://www.doxygen.nl/download.html", res.stdout)
+        # A C file is not C++: it gets the general rules and no Doxygen gate.
+        plain_c = self.project("c", {"main.c": "int main(void) { return 0; }\n"})
+        self.assertEqual(self.install(plain_c).returncode, 0)
+        self.assertEqual(self.languages(plain_c), ["Other"])
+        self.assertFalse((plain_c / "scripts/check_cpp_docs.py").exists())
+
     def test_a_language_that_appears_later_is_noticed_and_added(self) -> None:
         proj = self.project(files={"tool.lua": "print(1)\n"})
         self.assertEqual(self.install(proj).returncode, 0)

@@ -209,12 +209,22 @@ Projects report faults and suggestions as GitHub issues
   2. Interpolated strings containing nested quotes and `//` URLs
      (`"${f("https://...")}"`).
   3. Language-specific raw strings (`"""`, `$$"..."`, `r#""#`, `br#""#`,
-     `cr#""#`) and char escapes (`'\\'`, `'\''`, `'\u0027'`).
+     `cr#""#`, C++ `R"d(...)d"`) and char escapes (`'\\'`, `'\''`, `'\u0027'`).
+     Also a quote that is not a literal at all: the C++ digit separator in
+     `1'000`.
   4. Exit codes and agent instructions when a target file is untracked (`NEW`)
      or an unsupported language (`SKIP`).
   5. Line breaks the language treats as meaningful (Kotlin statement ends
-     outside `()`/`[]`), and comment syntaxes that collide with operators (Lua
-     `--` vs `//` floor division; `]]` inside a Lua long comment).
+     outside `()`/`[]`; the end of a C++ preprocessor directive), and comment
+     syntaxes that collide with operators (Lua `--` vs `//` floor division; `]]`
+     inside a Lua long comment).
+  6. A comment that swallows code: a C++ `//` comment whose line ends in a
+     backslash runs on to the next line.
+- **A gate that needs a tool this repo cannot install is tested with a
+  stand-in:** a small program on the test's `PATH` that plays the tool, plus one
+  test that runs the real tool where it exists. Say in the README that the real
+  tool was not run here. *(Doxygen could not be installed in the session that
+  wrote the C++ gate.)*
 - **`comment_load.py` is advisory:** it counts the sentence rules of
   `COMMENTING.md` §10 and never blocks. When a rule in §10 changes, change the
   matching check and its test in `tests/test_comment_load.py`.

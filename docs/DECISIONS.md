@@ -177,6 +177,22 @@ scripted in Lua.
     its master, and `--with-references` installs them.
   - Considered and not done: leaving out the `annotate-code` scripts for a
     project with no supported language. The skill would need a second form.
+- **C++ is the fifth language with full support (2026-12-06).** `.h` counts as
+  C++; plain C gets the general rules.
+  - The doc gate is Doxygen, because no compiler flag requires a doc comment.
+    A script of ours runs it, for three reasons. Doxygen checks nothing in a
+    file without a `@file` comment, so the script reports such files itself.
+    Doxygen must write output to warn at all, so the script sends that output
+    to a temporary folder. And a missing Doxygen must not read as a pass, so
+    the script exits with status 2 and prints where to get it.
+  - **Not verified:** the gate has never run against a real Doxygen. It could
+    not be installed in the session that wrote it. The settings follow
+    Doxygen's documentation; the tests use a stand-in program, and one test
+    runs the real tool where it is installed. The first run on a machine that
+    has Doxygen is the real test.
+  - The comment-only checker has its own C++ lexer, not the Kotlin and Rust
+    one: C++ comments do not nest, a backslash joins lines, and the end of a
+    preprocessor directive matters.
 - **Both shipped rule files are `always_on`.** Antigravity loads a file in
   `.agents/rules/` only if it starts with trigger frontmatter (E15). The pointer
   to a legacy `PROJECT_INSTRUCTIONS.md` applies before any task, and the
