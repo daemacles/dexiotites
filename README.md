@@ -116,6 +116,7 @@ is in place.
 | `--no-lang NAME` | Leave out the commenting rules for a language though the project has files in it. Repeatable. Remembered. |
 | `--with-jim` | Also install the maintainer's personal defaults for working with an agent (`instructions/rules/jim-defaults.md`): teach terms of art, show a plan first, coach the prompt. Also installs the [personal skills](#personal-workflow--maintenance-skills). Remembered. Leave it off unless you are Jim or want the same. |
 | `--with-agentic` | Also install the two [opt-in engineering guides](#engineering-guides) and their `AGENTS.md` section. Remembered. Use it for a project that agents build from written specs, or that builds agent tooling. |
+| `--with-bug-lints` / `--no-bug-lints` | Also install `scripts/check_bug_patterns.py`, a gate that runs each language's linter for bug patterns only, or remove it again. Remembered. See [Bug-pattern gate](#bug-pattern-gate-opt-in). |
 | `--no-lint` / `--lint` | Leave out (and remove) the doc-linter configs and the gate script, or turn them back on. Remembered. |
 | `--force` | Replace conflicting files. Local edits in them are lost. |
 
@@ -288,6 +289,47 @@ detekt {
     // baseline = file("detekt-baseline.xml")
 }
 ```
+
+### Bug-pattern gate (opt-in)
+
+`--with-bug-lints` installs one script,
+`instructions/lint/check_bug_patterns.py` as `scripts/check_bug_patterns.py`,
+and adds its gate command to the installed engineering guide. Without the
+option, the installer prints one `INFO` line on every run saying the gate is
+available; turn it on unless the project already runs a linter for bug patterns.
+
+A bug pattern is code that is almost certainly a mistake whatever the project's
+style. The gate leaves formatting, naming and complexity alone: those are the
+project's policy, and a general linter's defaults for them would compete with
+it.
+
+| Language | Tool | Rules | Run against the real tool here |
+|---|---|---|---|
+| Python | ruff | `F`, `E9`, `PLE`, `B` without `B008`, `B904`, `B905` | Yes |
+| Rust | `cargo clippy` | The `correctness` and `suspicious` groups, denied | Yes |
+| C++ | clang-tidy | `bugprone-*` and `clang-analyzer-*`, without `bugprone-easily-swappable-parameters` | Yes (LLVM 18) |
+| TypeScript, JavaScript | Biome | The recommended rules of `correctness` and `suspicious`, without `noExplicitAny` | Yes (2.6.10) |
+| Kotlin | detekt command-line program | The `potential-bugs` rule set | **No** |
+| Lua | none | The doc gate already runs lua-language-server with its default diagnostics on, which report undefined globals and the like | |
+
+- **The script holds each tool's settings** and passes them by path, so a
+  project's own `ruff.toml`, `biome.json` or `.clang-tidy` is neither read nor
+  changed. Nothing is merged, and there is no config for the installer to
+  collide with.
+- **The installer installs no tool.** It names each one the project's languages
+  need and that it cannot find, with where to get it. Biome is the project's
+  own dependency: `npm install --save-dev --save-exact @biomejs/biome`.
+- **A missing tool is exit status 2, not a pass.**
+- **C++ needs the project's compile flags**: `compile_commands.json` in the
+  project root or `build/`, or `compile_flags.txt` in the root. Without them
+  clang-tidy runs with `-std=c++17` alone, and the script says so.
+- **Kotlin is unverified.** detekt was not installed where the gate was
+  written. Its command line follows detekt's documentation and has only met a
+  stand-in program. A project that runs detekt through Gradle and has no
+  command-line detekt gets exit status 2.
+- **Lua has no separate tool** because a config of ours would drop the globals
+  a project declares in its own `.luarc.json`, and every one of them would be
+  reported as undefined.
 
 ### Engineering guides
 

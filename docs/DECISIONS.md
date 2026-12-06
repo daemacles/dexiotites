@@ -215,6 +215,32 @@ scripted in Lua.
     from code without parsing, and a checker that guards behavior must not
     guess. The doc gate does read those files, because a wrong guess there
     costs one missed or one false finding, not a changed program.
+- **The bug-pattern gate is opt-in and holds its own settings (2026-12-06).**
+  `--with-bug-lints` installs one script, `check_bug_patterns.py`, which runs
+  ruff, clippy, clang-tidy, detekt and Biome on the languages a project has.
+  - **Scope: bug patterns only.** Formatting, naming and complexity limits are
+    a project's policy. A general linter's defaults for them would compete with
+    that policy and produce findings a task cannot fix inside its scope.
+  - **Opt-in**, because a project may already run these tools. The installer
+    prints one `INFO` line on every run until the option is on. It prints the
+    line whether or not the project has a linter: it cannot tell reliably.
+  - **One script, no config files.** The first design installed a config per
+    tool. Each tool discovers its config by name, so a shipped `ruff.toml` or
+    `biome.json` would have changed the project's own runs and collided with
+    the doc-linter config's rival check. The script writes the settings to a
+    temporary folder and passes the path.
+  - **The installer installs no tool**; it names the missing ones. Biome is a
+    project dependency the maintainer chose to leave as a printed `npm` line.
+  - **Lua has no entry.** The doc gate already runs lua-language-server with
+    its default diagnostics. A second config would drop the globals a project
+    declares in `.luarc.json`.
+  - **Not verified: Kotlin.** detekt was not installed. The command line
+    follows its documentation and has met only a stand-in. Projects that run
+    detekt through Gradle get exit status 2 from the script until a
+    command-line detekt is installed.
+  - ruff, clippy 0.1.97, clang-tidy 18 and Biome 2.6.10 were run on a sample
+    with a bug and on a sample with style faults only. The suite runs Biome
+    only where `BIOME_BIN` names it or it is on the `PATH`.
 - **Both shipped rule files are `always_on`.** Antigravity loads a file in
   `.agents/rules/` only if it starts with trigger frontmatter (E15). The pointer
   to a legacy `PROJECT_INSTRUCTIONS.md` applies before any task, and the

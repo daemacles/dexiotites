@@ -240,6 +240,17 @@ Projects report faults and suggestions as GitHub issues
   test that runs the real tool where it exists. Say in the README that the real
   tool was not run here. *(Doxygen could not be installed in the session that
   wrote the C++ gate.)*
+- **A gate that runs other tools keeps their settings to itself.**
+  `check_bug_patterns.py` writes each linter's settings to a temporary folder
+  and names the file on the command line. Do not ship a config under a name the
+  tool discovers (`ruff.toml`, `biome.json`, `.clang-tidy`): it would change
+  what the project's own runs of that tool report, and the installer would
+  have to merge it. Test such a gate twice: with stand-in programs for what it
+  tells each tool and how statuses combine, and with each real tool on a sample
+  that has a bug and a sample that has style faults only.
+- **Run a linter's sample through the tool before trusting it as a test.** A
+  rule moves between tools: comparing with `f64::NAN` was a clippy error and is
+  now a compiler warning, so a sample built on it passed the gate.
 - **`comment_load.py` is advisory:** it counts the sentence rules of
   `COMMENTING.md` §10 and never blocks. When a rule in §10 changes, change the
   matching check and its test in `tests/test_comment_load.py`.

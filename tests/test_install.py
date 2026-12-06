@@ -120,6 +120,7 @@ class InstallTestCase(unittest.TestCase):
     def agent_part(self, guide: str) -> str:
         """Return a master guide up to its sections for the human reader, which are not installed."""
         text = (self.source / "instructions" / guide).read_text()
+        text = re.sub(r"<!-- dexiotites:with [^>]*-->\n.*?<!-- dexiotites:end-with -->\n\n?", "", text, flags=re.S)
         return text.split("<!-- dexiotites:repo-only -->", 1)[0]
 
     def edit_source(self, rel: str, old: str, new: str) -> None:
@@ -1086,6 +1087,52 @@ class TestLanguages(InstallTestCase):
             self.assertNotIn("## Sources", text)
         self.assertIn("Exemplar codebases", (proj / "docs/COMMENTING.md").read_text())
         self.assertEqual(self.install(proj, "--check").returncode, 0)
+
+    def test_bug_gate_is_opt_in_announced_remembered_and_removable(self) -> None:
+        gate, info = "scripts/check_bug_patterns.py", "INFO: a bug-pattern gate is available for Python, TypeScript"
+        proj = self.project(files={"a.py": "x = 1\n", "b.ts": "let b = 1;\n", "tool.lua": "print(1)\n"})
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn(info + ": rerun with --with-bug-lints.", res.stdout)
+        self.assertFalse((proj / gate).exists())
+        guide = proj / "docs/SOFTWARE-ENGINEERING.md"
+        self.assertNotIn("check_bug_patterns", guide.read_text())
+        self.assertNotIn("dexiotites:with", guide.read_text())
+
+        res = self.install(proj, "--with-bug-lints")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertNotIn("INFO:", res.stdout)
+        self.assertEqual((proj / gate).read_bytes(),
+                         (self.source / "instructions/lint/check_bug_patterns.py").read_bytes())
+        self.assertIn("`python3 scripts/check_bug_patterns.py .` must also pass", guide.read_text())
+        self.assertNotIn("dexiotites:with", guide.read_text())
+        self.assertTrue(json.loads((proj / ".dexiotites.json").read_text())["with_bug_lints"])
+        # Biome is the project's to install: the installer says how, and says nothing once it is there.
+        note = "TypeScript: `biome` is not installed"
+        self.assertEqual(note in res.stdout, shutil.which("biome") is None)
+        if shutil.which("biome") is None:
+            self.assertIn("npm install --save-dev --save-exact @biomejs/biome", res.stdout)
+        self.assertEqual("Python: `ruff` is not installed" in res.stdout, shutil.which("ruff") is None)
+        self.assertNotIn("Lua:", res.stdout.split("languages:", 1)[1].split("\n", 1)[1])
+        (proj / "node_modules/.bin").mkdir(parents=True)
+        (proj / "node_modules/.bin/biome").write_text("")
+        (proj / ".gitignore").write_text("node_modules/\n")
+        res = self.install(proj)                                       # remembered without the flag
+        self.assertNotIn(note, res.stdout)
+        self.assertNotIn("INFO:", res.stdout)
+        self.assertTrue((proj / gate).is_file())
+        # The installed script does not make the project one that needs itself checked.
+        self.assertEqual(self.languages(proj), ["Python", "Lua", "TypeScript"])
+
+        res = self.install(proj, "--no-bug-lints")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertFalse((proj / gate).exists())
+        self.assertNotIn("check_bug_patterns", guide.read_text())
+        self.assertNotIn("with_bug_lints", json.loads((proj / ".dexiotites.json").read_text()))
+        self.assertIn(info, self.install(proj).stdout)
+        # A project in languages the gate has no tool for is not told about it.
+        other = self.project("other", {"tool.lua": "print(1)\n", "main.c": "int main(void) { return 0; }\n"})
+        self.assertNotIn("INFO:", self.install(other).stdout)
 
     def test_lang_and_no_lang_are_remembered(self) -> None:
         proj = self.project(files={"tool.lua": "print(1)\n", "old.py": "x = 1\n"})

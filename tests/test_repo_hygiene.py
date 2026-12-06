@@ -242,6 +242,20 @@ class TestRepoHygiene(unittest.TestCase):
                     self.fail(f"Invalid JSON in {path.relative_to(REPO_ROOT)}: {exc}")
 
 
+    def test_guide_parts_for_an_installer_option(self) -> None:
+        """A `with` block is kept only when its option is on, and its option must be known."""
+        install = self._install()
+        text = "a\n<!-- dexiotites:with bug-lints -->\nb\n<!-- dexiotites:end-with -->\nc\n"
+        self.assertEqual(install.compile_guide(text, ["Other"]), "a\nc\n")
+        self.assertEqual(install.compile_guide(text, ["Other"], options=("bug-lints",)), "a\nb\nc\n")
+        for broken in (text.replace("bug-lints", "nonsense"), text.replace("<!-- dexiotites:end-with -->\n", ""),
+                       text.replace("end-with", "end-only")):
+            with self.assertRaises(install.InstallError):
+                install.compile_guide(broken, ["Other"], options=("bug-lints",))
+        guide = (REPO_ROOT / "instructions" / "SOFTWARE-ENGINEERING.md").read_text(encoding="utf-8")
+        self.assertIn("check_bug_patterns.py", install.compile_guide(guide, ["Other"], options=("bug-lints",)))
+        self.assertNotIn("check_bug_patterns.py", install.compile_guide(guide, ["Other"]))
+
     def test_mutation_audit_runs_every_test_module(self) -> None:
         """A test module the audit does not list is never run against a mutant."""
         audit = (REPO_ROOT / "tests" / "mutation_audit.py").read_text(encoding="utf-8")
@@ -270,7 +284,8 @@ class TestRepoHygiene(unittest.TestCase):
 
     # Files in instructions/lint/ that enforce a guide other than COMMENTING.md.
     LINT_FILE_GUIDES = {"check_portable_paths.py": "SOFTWARE-ENGINEERING.md",
-                        "check_markdown_width.py": "SOFTWARE-ENGINEERING.md"}
+                        "check_markdown_width.py": "SOFTWARE-ENGINEERING.md",
+                        "check_bug_patterns.py": "SOFTWARE-ENGINEERING.md"}
 
     def test_lint_configs_are_documented_and_tested(self) -> None:
         """Each file in instructions/lint/ is referenced by the README, its guide, and the lint tests.
@@ -372,7 +387,8 @@ class TestRepoHygiene(unittest.TestCase):
                 self.assertEqual([n for n in map(re.escape, others)
                                   if re.search(rf"(?m)^### {n}$|^\| {n} \||^- {n}:", text)], [],
                                  f"{guide} for {chosen} still holds another language's part")
-            everything = install.compile_guide(master, names, guide, references=True)
+            everything = install.compile_guide(master, names, guide, references=True,
+                                               options=tuple(install.GUIDE_OPTIONS))
             self.assertEqual(everything.split(), re.sub(r"<!-- dexiotites:[^>]*-->", "", master).split())
             self.assertNotIn("## Sources", everything)
 

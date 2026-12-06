@@ -199,6 +199,31 @@ class TestDocLinterConfigs(unittest.TestCase):
                         self.assertIn(finding, res.stdout)
 
 
+class TestBugPatternGate(unittest.TestCase):
+    """The command the engineering guide gives for `check_bug_patterns.py`, on a project.
+
+    What the script does with each linter is tested in tests/test_check_bug_patterns.py.
+    """
+
+    def test_the_guides_command_runs_the_script(self) -> None:
+        guide = (REPO_ROOT / "instructions" / "SOFTWARE-ENGINEERING.md").read_text(encoding="utf-8")
+        part = guide.split("<!-- dexiotites:with bug-lints -->", 1)[1].split("<!-- dexiotites:end-with -->", 1)[0]
+        (gate,) = re.findall(r"`(python3 scripts/check_bug_patterns\.py [^`]*)`", part)
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            (proj / "scripts").mkdir()
+            shutil.copy(LINT / "check_bug_patterns.py", proj / "scripts" / "check_bug_patterns.py")
+            if shutil.which("ruff") is None:
+                self.skipTest("ruff is not installed")
+            # Without a manifest the copied script is a project file, and passes its own rules.
+            res = _run(gate, proj)
+            self.assertEqual((res.returncode, res.stdout), (0, "bug patterns: no findings (1 file)\n"), res.stderr)
+            (proj / "a.py").write_text("def f():\n    return undefined_name\n")
+            res = _run(gate, proj)
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn("a.py:2:12: F821", res.stdout)
+
+
 class TestJsGate(unittest.TestCase):
     """`check_js_docs.py` on a compliant and a non-compliant project, by the guide's command."""
 

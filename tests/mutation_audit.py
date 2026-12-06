@@ -51,7 +51,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 _FAILED_TEST = re.compile(r"^(?:FAIL|ERROR): \S+ \(tests\.([\w.]+)\)", re.M)
 # Fast modules first: the audit stops at the first module that fails.
 MODULES = ["test_repo_hygiene", "test_sync_classify", "test_comment_diff_check", "test_comment_load",
-           "test_check_lua_docs", "test_check_js_docs", "test_check_portable_paths",
+           "test_check_lua_docs", "test_check_js_docs", "test_check_bug_patterns", "test_check_portable_paths",
            "test_check_markdown_width", "test_install", "test_lint_configs"]
 
 INSTALL = "install.py"
@@ -68,6 +68,7 @@ LUA_DOCS = "instructions/lint/check_lua_docs.py"
 PATHS = "instructions/lint/check_portable_paths.py"
 MDW = "instructions/lint/check_markdown_width.py"
 JSD = "instructions/lint/check_js_docs.py"
+BUGS = "instructions/lint/check_bug_patterns.py"
 ENG_GUIDE = "instructions/SOFTWARE-ENGINEERING.md"
 
 # (id, description, file, text to find exactly once, replacement). A replacement of None
@@ -286,12 +287,45 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old='    "JavaScript": (".js", ".mjs", ".cjs", ".jsx"),\n', new=""),
     dict(id="js-voice-score-skips-jsdoc", why="the voice score ignores doc comments in JavaScript and TypeScript",
          file="skills/annotate-code/scripts/comment_load.py", old='                     for suffix in (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")})', new="                     for suffix in ()})"),
+    # ---- bug-pattern gate ------------------------------------------------------------
+    dict(id="bug-gate-missing-tool-passes", why="the bug gate reports a pass when a linter is not installed",
+         file=BUGS, old='        print("bug patterns: not passed, because a tool is missing or failed", file=sys.stderr)\n        return 2', new='        print("bug patterns: not passed, because a tool is missing or failed", file=sys.stderr)\n        return 0'),
+    dict(id="bug-gate-findings-pass", why="the bug gate reports a pass when a linter found something",
+         file=BUGS, old="            elif status:\n                failed.append(name)", new="            elif False:\n                failed.append(name)"),
+    dict(id="bug-gate-failed-run-passes", why="the bug gate reports a pass when detekt ended with an error",
+         file=BUGS, old="    return {0: 0, 2: 1}.get(status, 2), output", new="    return {0: 0, 2: 1}.get(status, 0), output"),
+    dict(id="bug-gate-reads-project-settings", why="ruff runs with the project's settings, so its style rules decide the bug gate",
+         file=BUGS, old='                                 "--config", str(config), "--"], files, root)', new='                                 "--"], files, root)'),
+    dict(id="bug-gate-style-rules", why="the bug gate fails on style: a long line, a name's case", needs="ruff",
+         file=BUGS, old='select = ["F", "E9", "PLE", "B"]', new='select = ["F", "E", "N", "PLE", "B"]'),
+    dict(id="bug-gate-clippy-warns-only", why="clippy's bug groups are warnings, which do not fail the bug gate",
+         file=BUGS, old='"-D", "clippy::correctness", "-D", "clippy::suspicious"], root)', new='"-W", "clippy::correctness", "-W", "clippy::suspicious"], root)'),
+    dict(id="bug-gate-headers-to-clang-tidy", why="headers are handed to clang-tidy as if they were source files",
+         file=BUGS, old='CPP_SOURCES = (".cpp", ".cc", ".cxx")', new='CPP_SOURCES = (".cpp", ".cc", ".cxx", ".hpp")'),
+    dict(id="bug-gate-ignores-compile-commands", why="clang-tidy is not told where the project's compile commands are",
+         file=BUGS, old="    if database is not None:", new="    if False:"),
+    dict(id="bug-gate-checks-owned-files", why="the bug gate lints files the installer owns",
+         file=BUGS, old="        if name in owned or not (root / path).is_file():", new="        if not (root / path).is_file():"),
+    dict(id="bug-gate-clippy-without-crate", why="clippy is run where there is no Cargo.toml",
+         file=BUGS, old=' or (check is check_rust and not (root / "Cargo.toml").is_file())', new=""),
+    dict(id="bug-gate-one-long-command", why="every file goes on one command line, which a large project overflows",
+         file=BUGS, old="CHUNK = 200", new="CHUNK = 100000"),
+    dict(id="bug-gate-installed-unasked", why="the bug gate is installed in a project that did not opt in",
+         file=INSTALL, old='    bug_lints = bool(manifest.get("with_bug_lints")) if bug_lints is None else bug_lints', new="    bug_lints = bug_lints is not False"),
+    dict(id="bug-gate-not-remembered", why="the next install removes the bug gate unless the option is repeated",
+         file=INSTALL, old='        **({"with_bug_lints": True} if bug_lints else {}),\n', new=""),
+    dict(id="bug-gate-not-announced", why="a project that has not opted in is never told the bug gate exists",
+         file=INSTALL, old='    if linted and not manifest.get("with_bug_lints"):', new="    if False:"),
+    dict(id="bug-gate-text-in-every-guide", why="every project's guide demands a gate script it may not have",
+         file=INSTALL, old="                keep = option.group(1).strip() in options", new="                keep = True"),
+    dict(id="bug-gate-missing-tool-unsaid", why="the installer does not say which linter the bug gate needs and cannot find",
+         file=INSTALL, old="        if used and shutil.which(program) is None and not local.is_file():", new="        if False:"),
     # ---- guidance for the project's languages only ------------------------------------
     dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
-         file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | set(manifest.get("files", {}))', new="    owned = set()"),
+         file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | {BUG_GATE} | set(manifest.get("files", {}))', new="    owned = set()"),
     dict(id="guide-keeps-other-languages-blocks", why="a project's guide holds the rule blocks of languages it does not use",
-         file=INSTALL, old='        if block in ("only", "repo-only") and not keep:',
-         new='        if block == "repo-only" and not keep:'),
+         file=INSTALL, old='        if block in ("only", "with", "repo-only") and not keep:',
+         new='        if block in ("with", "repo-only") and not keep:'),
     dict(id="guide-keeps-other-languages-rows", why="a project's guide lists the linters of languages it does not use",
          file=INSTALL, old="                if named and not any(n in languages for n in named):", new="                if False:"),
     dict(id="guide-without-general-rules", why="a project with no listed language gets a guide with no language rules at all",
@@ -709,6 +743,38 @@ CAUGHT_BY: dict[str, str] = {
         "test_check_js_docs.TestWhatNeedsADocComment.test_only_the_first_overload_is_checked",
     "js-gate-checks-vendored-code": "test_check_js_docs.TestFilesAndCommandLine.test_which_files_are_read",
     "js-gate-checks-declaration-files": "test_check_js_docs.TestFilesAndCommandLine.test_which_files_are_read",
+    "bug-gate-missing-tool-passes":
+        "test_check_bug_patterns.TestWithStandInTools.test_a_missing_tool_is_not_a_pass",
+    "bug-gate-findings-pass":
+        "test_check_bug_patterns.TestWithStandInTools.test_findings_fail_and_name_the_tool",
+    "bug-gate-failed-run-passes":
+        "test_check_bug_patterns.TestWithStandInTools.test_detekt_and_ruff_statuses_tell_findings_from_a_failed_run",
+    "bug-gate-reads-project-settings":
+        "test_check_bug_patterns.TestWithStandInTools.test_each_language_gets_its_tool_and_its_own_settings",
+    "bug-gate-style-rules":
+        "test_check_bug_patterns.TestWithRealTools.test_ruff",
+    "bug-gate-clippy-warns-only":
+        "test_check_bug_patterns.TestWithStandInTools.test_each_language_gets_its_tool_and_its_own_settings",
+    "bug-gate-headers-to-clang-tidy":
+        "test_check_bug_patterns.TestWithStandInTools.test_each_language_gets_its_tool_and_its_own_settings",
+    "bug-gate-ignores-compile-commands":
+        "test_check_bug_patterns.TestWithStandInTools.test_clang_tidy_uses_the_projects_compile_flags",
+    "bug-gate-checks-owned-files":
+        "test_check_bug_patterns.TestWithStandInTools.test_which_files_are_handed_over",
+    "bug-gate-clippy-without-crate":
+        "test_check_bug_patterns.TestWithStandInTools.test_a_tool_runs_only_where_its_language_is",
+    "bug-gate-one-long-command":
+        "test_check_bug_patterns.TestWithStandInTools.test_many_files_go_to_a_tool_in_several_runs",
+    "bug-gate-installed-unasked":
+        "test_install.TestLanguages.test_bug_gate_is_opt_in_announced_remembered_and_removable",
+    "bug-gate-not-remembered":
+        "test_install.TestLanguages.test_bug_gate_is_opt_in_announced_remembered_and_removable",
+    "bug-gate-not-announced":
+        "test_install.TestLanguages.test_bug_gate_is_opt_in_announced_remembered_and_removable",
+    "bug-gate-text-in-every-guide":
+        "test_repo_hygiene.TestRepoHygiene.test_guide_parts_for_an_installer_option",
+    "bug-gate-missing-tool-unsaid":
+        "test_install.TestLanguages.test_bug_gate_is_opt_in_announced_remembered_and_removable",
 }
 
 

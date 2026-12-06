@@ -31,6 +31,9 @@ What it puts in a project. All of it is plain files, so a fresh clone needs noth
                                        scripts/check_cpp_docs.py (C++; it runs Doxygen),
                                        scripts/check_js_docs.py (TypeScript, JavaScript),
                                        config/detekt/detekt-comments.yml (Kotlin)
+    scripts/check_bug_patterns.py      with `--with-bug-lints`, a gate that runs each language's
+                                       linter (ruff, clippy, clang-tidy, detekt, Biome) for
+                                       bug patterns only, with settings it holds itself
     scripts/check_portable_paths.py    the engineering guide's finish gate, in every project:
     scripts/check_markdown_width.py    no home-directory paths, and Markdown wrapped at 80
     .dexiotites.json                   manifest: source commit, options, hash of each copied file
@@ -159,6 +162,10 @@ ONLY_RE = re.compile(r"^<!-- dexiotites:only ([^>]*?) -->\s*$")
 END_ONLY = "<!-- dexiotites:end-only -->"
 BY_LANGUAGE = "<!-- dexiotites:by-language -->"
 END_BY_LANGUAGE = "<!-- dexiotites:end-by-language -->"
+WITH_RE = re.compile(r"^<!-- dexiotites:with ([^>]*?) -->\s*$")
+END_WITH = "<!-- dexiotites:end-with -->"
+# The parts a guide can hold for an option of this script: marker name -> manifest key.
+GUIDE_OPTIONS = {"bug-lints": "with_bug_lints"}
 REPO_ONLY = "<!-- dexiotites:repo-only -->"
 END_REPO_ONLY = "<!-- dexiotites:end-repo-only -->"
 # What an installed guide holds in place of the sections for the human reader.
@@ -232,6 +239,24 @@ LINT_CONFIGS = (
                manual_step="the detekt Gradle plugin block is a manual edit; see 'Kotlin build "
                            "file' in the dexiotites README"),
 )
+
+
+# The bug-pattern gate: one script, installed with `--with-bug-lints`. It holds each
+# linter's settings itself, so nothing is merged into a config the project owns.
+BUG_GATE = "scripts/check_bug_patterns.py"
+# Program -> (the languages it checks, how to get it). Lua has no entry: its doc gate
+# already runs the language server with its default diagnostics on.
+BUG_TOOLS = {
+    "ruff": (("Python",), "see https://docs.astral.sh/ruff/installation/"),
+    "cargo": (("Rust",), "install Rust with clippy from https://rustup.rs/"),
+    "clang-tidy": (("C++",), "see https://clang.llvm.org/extra/clang-tidy/"),
+    "detekt": (("Kotlin",), "install the detekt command-line program from "
+                            "https://detekt.dev/docs/gettingstarted/cli"),
+    "biome": (("TypeScript", "JavaScript"), "run `npm install --save-dev --save-exact @biomejs/biome` "
+                                            "in the project"),
+}
+BUG_LINTS_INFO = ("INFO: a bug-pattern gate is available for {languages}: rerun with --with-bug-lints. "
+                  "Recommended unless this project already runs a linter for bug patterns.")
 
 
 @dataclass(frozen=True)
@@ -519,7 +544,8 @@ def choose_languages(detected: list[str], manifest: dict, add: list[str],
     return chosen or [OTHER], added, excluded
 
 
-def compile_guide(text: str, languages: list[str], where: str = "guide", references: bool = False) -> str:
+def compile_guide(text: str, languages: list[str], where: str = "guide", references: bool = False,
+                  options: tuple[str, ...] = ()) -> str:
     """Return a guide with only the parts for the given languages, and no markers.
 
     A guide's master holds rules for every language. Two kinds of marker, each on a line of
@@ -534,19 +560,23 @@ def compile_guide(text: str, languages: list[str], where: str = "guide", referen
     - `<!-- dexiotites:repo-only -->` to `<!-- dexiotites:end-repo-only -->`: reading for
       the human maintainer, which an agent does not need. The lines between are left out
       unless `references` is set, and `SOURCES_NOTE` takes their place once.
+    - `<!-- dexiotites:with bug-lints -->` to `<!-- dexiotites:end-with -->`: the lines
+      between are kept if the named option, a key of `GUIDE_OPTIONS`, is in `options`.
 
     Args:
         text: The master guide.
         languages: Names from `LANGUAGES`, or `OTHER`.
         where: The guide's file name, for error messages and for the link to the master.
         references: True to keep the sections for the human reader.
+        options: The installer options that are on, as keys of `GUIDE_OPTIONS`.
 
     Returns:
         The compiled guide. Section numbers and headings outside `only` blocks are unchanged,
         so a citation of a section by number holds in every project.
 
     Raises:
-        InstallError: if a marker names an unknown language, or markers are nested or unclosed.
+        InstallError: if a marker names an unknown language or option, or markers are nested
+            or unclosed.
     """
     known = (*LANGUAGES, OTHER)
     labels = {**{name: name for name in LANGUAGES}, "Other languages": OTHER}
@@ -557,10 +587,13 @@ def compile_guide(text: str, languages: list[str], where: str = "guide", referen
     noted = False                       # whether `SOURCES_NOTE` has been written
     for number, line in enumerate(text.split("\n"), 1):
         only = ONLY_RE.match(line)
+        option = WITH_RE.match(line)
         stripped = line.strip()
-        if only or stripped in (BY_LANGUAGE, END_ONLY, END_BY_LANGUAGE, REPO_ONLY, END_REPO_ONLY):
-            opening = bool(only) or stripped in (BY_LANGUAGE, REPO_ONLY)
-            closes = {END_ONLY: "only", END_BY_LANGUAGE: "by-language", END_REPO_ONLY: "repo-only"}.get(stripped)
+        if only or option or stripped in (BY_LANGUAGE, END_ONLY, END_BY_LANGUAGE, REPO_ONLY, END_REPO_ONLY,
+                                          END_WITH):
+            opening = bool(only or option) or stripped in (BY_LANGUAGE, REPO_ONLY)
+            closes = {END_ONLY: "only", END_BY_LANGUAGE: "by-language", END_REPO_ONLY: "repo-only",
+                      END_WITH: "with"}.get(stripped)
             if opening == (block is not None) or (closes and closes != block):
                 raise InstallError(f"{where}:{number}: marker is nested, unclosed or unopened")
             if only:
@@ -569,16 +602,21 @@ def compile_guide(text: str, languages: list[str], where: str = "guide", referen
                 if unknown:
                     raise InstallError(f"{where}:{number}: unknown language {', '.join(unknown)}")
                 keep = any(n in languages for n in names)
+            if option:
+                if option.group(1).strip() not in GUIDE_OPTIONS:
+                    raise InstallError(f"{where}:{number}: unknown option {option.group(1).strip()}")
+                keep = option.group(1).strip() in options
             if stripped == REPO_ONLY:
                 keep = references
                 if not references and not noted:
                     out.extend(SOURCES_NOTE.format(url=f"{SOURCE_URL}/blob/main/instructions/{where}").split("\n"))
                     noted = True
-            kind = "only" if only else "repo-only" if stripped == REPO_ONLY else "by-language"
+            kind = ("only" if only else "with" if option else "repo-only" if stripped == REPO_ONLY
+                    else "by-language")
             block = kind if opening else None
             item_kept = True
             continue
-        if block in ("only", "repo-only") and not keep:
+        if block in ("only", "with", "repo-only") and not keep:
             continue
         if block == "by-language":
             if line.startswith("|"):
@@ -599,6 +637,27 @@ def compile_guide(text: str, languages: list[str], where: str = "guide", referen
 
 
 # --------------------------------------------------------------------------- copied files
+
+
+def bug_tool_notes(project: Path, languages: list[str]) -> list[Change]:
+    """Name the linters the bug-pattern gate needs for this project and cannot find.
+
+    Args:
+        project: Root of the target project. Biome installed in its `node_modules` counts.
+        languages: The project's languages, from `choose_languages`.
+
+    Returns:
+        One note per missing program, with where to get it. The installer installs none of
+        them: each is the project's or the machine's to install.
+    """
+    notes: list[Change] = []
+    for program, (names, how) in BUG_TOOLS.items():
+        used = [name for name in names if name in languages]
+        local = project / "node_modules" / ".bin" / program
+        if used and shutil.which(program) is None and not local.is_file():
+            notes.append(Change(BUG_GATE, "note", f"{' and '.join(used)}: `{program}` is not installed, so the "
+                                                  f"bug-pattern gate cannot pass on this machine; {how}"))
+    return notes
 
 
 def lint_files(source: Path, project: Path, files: list[str],
@@ -656,7 +715,8 @@ def _read_text(path: Path) -> str:
 def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
                 lint: bool, files: list[str], rules: list[str],
                 guides: tuple[str, ...] = CORE_GUIDES,
-                languages: list[str] | None = None, references: bool = False) -> list[Change]:
+                languages: list[str] | None = None, references: bool = False,
+                bug_lints: bool = False) -> list[Change]:
     """Plan every verbatim file copy, and removal of copies dexiotites no longer ships.
 
     Args:
@@ -671,6 +731,7 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
         languages: The languages to keep in a compiled guide, from `choose_languages`. None
             keeps every language.
         references: True to keep each guide's sections for the human reader.
+        bug_lints: True to install the bug-pattern gate script and the guide text for it.
 
     Returns:
         One `Change` per shipped file (status `create`, `update`, `unchanged` or `conflict`),
@@ -689,12 +750,16 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
     if lint:
         configs, notes = lint_files(source, project, files, recorded)
         shipped.update(configs)
+    if bug_lints:
+        shipped[BUG_GATE] = source / "instructions" / "lint" / Path(BUG_GATE).name
+        notes.extend(bug_tool_notes(project, languages or []))
 
     # A guide is not copied as it is: only the parts for this project's languages are
     # installed, and its sections for the human reader are left in the dexiotites repository.
     keep = [*LANGUAGES, OTHER] if languages is None else languages
     compiled = {f"docs/{guide}": compile_guide((source / "instructions" / guide).read_text(encoding="utf-8"),
-                                               keep, guide, references).encode("utf-8")
+                                               keep, guide, references,
+                                               ("bug-lints",) if bug_lints else ()).encode("utf-8")
                 for guide in guides}
 
     changes: list[Change] = []
@@ -1070,7 +1135,7 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
          force: bool = False, with_jim: bool = False,
          no_skills: list[str] | None = None, with_agentic: bool = False,
          with_lang: list[str] | None = None, no_lang: list[str] | None = None,
-         with_references: bool = False) -> tuple[list[Change], dict]:
+         with_references: bool = False, bug_lints: bool | None = None) -> tuple[list[Change], dict]:
     """Compute every change needed to bring one project up to date with the source.
 
     Args:
@@ -1091,6 +1156,8 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
             `--no-lang`. The manifest remembers them.
         with_references: Keep each guide's sections for the human reader. Once set, the
             manifest remembers it.
+        bug_lints: True to install the bug-pattern gate, False to remove it, None to reuse
+            the manifest's choice (default False).
 
     Returns:
         The planned changes, and the manifest to write if any managed content changes.
@@ -1116,12 +1183,13 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     dropped_imports = [] if legacy else [PROJECT_FILE]
 
     files = project_files(project)
-    owned = {cfg.dest for cfg in LINT_CONFIGS} | set(manifest.get("files", {}))
+    owned = {cfg.dest for cfg in LINT_CONFIGS} | {BUG_GATE} | set(manifest.get("files", {}))
     languages, lang_added, lang_excluded = choose_languages(
         detect_languages(files, owned), manifest, with_lang or [], no_lang or [])
     with_references = with_references or bool(manifest.get("with_references"))
+    bug_lints = bool(manifest.get("with_bug_lints")) if bug_lints is None else bug_lints
     changes = plan_copies(source, project, manifest, skills, lint, files, rules, guides, languages,
-                          with_references)
+                          with_references, bug_lints)
     changes.extend(plan_project_file(project))
     changes.append(plan_agents_md(source, project, sections))
     for harness in HARNESSES:
@@ -1147,10 +1215,12 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
         **({"with_jim": True} if with_jim else {}),
         **({"with_agentic": True} if with_agentic else {}),
         **({"with_references": True} if with_references else {}),
+        **({"with_bug_lints": True} if bug_lints else {}),
         "files": dict(sorted(hashes.items())),
     }
     old_view = {k: manifest.get(k) for k in ("skills", "skills_excluded", "lint", "files", "with_jim",
-                                             "with_agentic", "with_references", "languages", "languages_added",
+                                             "with_agentic", "with_references", "with_bug_lints", "languages",
+                                             "languages_added",
                                              "languages_excluded")}
     content_changed = any(c.status in ("create", "update", "remove") for c in changes)
     if content_changed or old_view != {k: new_manifest.get(k) for k in old_view}:
@@ -1294,8 +1364,12 @@ def run(source: Path, project: Path, args: argparse.Namespace) -> int:
     lint = False if args.no_lint else (True if args.lint else None)
     changes, manifest = plan(source, project, args.skill, lint, args.force, args.with_jim,
                              args.no_skill, args.with_agentic, args.lang, args.no_lang,
-                             args.with_references)
+                             args.with_references,
+                             False if args.no_bug_lints else (True if args.with_bug_lints else None))
     print(f"  languages: {', '.join(manifest['languages'])} (the commenting guide holds rules for these)")
+    linted = [name for names, _ in BUG_TOOLS.values() for name in names if name in manifest["languages"]]
+    if linted and not manifest.get("with_bug_lints"):
+        print("  " + BUG_LINTS_INFO.format(languages=", ".join(linted)))
 
     conflicts = [c for c in changes if c.status == "conflict"]
     pending = [c for c in changes if c.status in ("create", "update", "remove")]
@@ -1390,6 +1464,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--with-references", action="store_true",
                     help="keep each guide's sections for the human reader (sources and further "
                          "reading), which are otherwise left in the dexiotites repository; remembered")
+    ap.add_argument("--with-bug-lints", action="store_true",
+                    help="also install scripts/check_bug_patterns.py, a gate that runs each language's "
+                         "linter for bug patterns only, with settings of its own; remembered")
+    ap.add_argument("--no-bug-lints", action="store_true", help="remove the bug-pattern gate again")
     ap.add_argument("--dont-add", action="store_true",
                     help="install or update the files but do not `git add` or commit them")
     ap.add_argument("--no-lint", action="store_true",

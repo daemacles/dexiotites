@@ -194,6 +194,25 @@ good enough, whether a milestone is met.
 - Neither script checks a file the dexiotites installer owns. Each prints how
   many files it read, or `no files to check` when it read none.
 
+<!-- dexiotites:with bug-lints -->
+**Bug patterns.** `python3 scripts/check_bug_patterns.py .` must also pass
+before you finish any change.
+
+- It runs one linter per language the project has, for bug patterns only: code
+  that is almost certainly a mistake whatever the project's style. The tools
+  are ruff (Python), clippy (Rust), clang-tidy (C++), detekt (Kotlin) and Biome
+  (TypeScript, JavaScript). The script holds each tool's rule selection, so the
+  project's own linter settings neither change the result nor are changed.
+- Fix the code. A finding that is intended is silenced where it occurs, with the
+  tool's own marker and the reason on the same line. Never widen the script's
+  ignore file, `.bug-lint-ignore`, to hide a finding: it is for code the project
+  did not write.
+- Exit status 2 means a tool is not installed or could not run. That is not a
+  pass: say so in your report, with the script's message.
+- clang-tidy needs the project's compile flags, from `compile_commands.json` or
+  `compile_flags.txt`. Errors about missing headers mean it did not get them.
+<!-- dexiotites:end-with -->
+
 The other sections have no mechanical gate. The project's own checks enforce
 section 2, and review enforces the rest.
 
