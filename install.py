@@ -109,7 +109,8 @@ AGENTIC_GUIDES = ("AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md")
 AGENTIC_SECTION = Path("instructions") / "AGENTS-agentic-section.md"
 
 BEGIN = ("<!-- dexiotites:begin (managed by dexiotites install.py: rerun it to update; "
-         "edits inside this block are overwritten) -->")
+         "edits inside this block are overwritten; to report a fault in it or in an installed "
+         "file, see docs/SOFTWARE-ENGINEERING.md section 12) -->")
 END = "<!-- dexiotites:end -->"
 BEGIN_RE = re.compile(r"^<!-- dexiotites:begin\b.*-->\s*$")
 # The section heading, with any numbering the project gave it ("## 6. Code Comments ...").

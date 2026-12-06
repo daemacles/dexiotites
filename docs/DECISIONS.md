@@ -148,6 +148,18 @@ scripted in Lua.
   - The installer does not move a project's text. While the old file holds
     text, the pointer and the import stay and a note is printed. Once it is
     empty or gone, the installer removes all three.
+- **Projects report upstream as GitHub issues, written as observations (decided
+  2026-12-05).** Considered and set aside: a branch in the maintainer's working
+  clone (one machine only, and nothing announces it), a request branch on
+  GitHub, and a patch file. All three hand over a fix, and the fix decision
+  belongs upstream for the reasons E19 shows. A patch may be attached to an
+  issue when the fix is mechanical.
+  - Tested the same day: Claude Code, Antigravity and OpenCode on the
+    maintainer's machine each ran `gh` against the repository, and a cloud
+    session filed and closed issue #1 through `gh api`. `gh issue create` is
+    refused in cloud sessions, so the guide gives both commands.
+  - An agent asks before filing, because the repository is public. A project
+    may lift that in its own rules.
 - **Both shipped rule files are `always_on`.** Antigravity loads a file in
   `.agents/rules/` only if it starts with trigger frontmatter (E15). The pointer
   to a legacy `PROJECT_INSTRUCTIONS.md` applies before any task, and the

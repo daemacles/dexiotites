@@ -135,6 +135,16 @@ in that project's `AGENTS.md`, outside the dexiotites block. Rules for every
 project go in the masters in this repo; then rerun the installer in each
 project. `--check` in a project tells you whether it is behind.
 
+### Reporting a fault or a suggestion
+
+An agent working in a project reports a fault in an installed file, or a
+suggestion, as an issue on this repository. `docs/SOFTWARE-ENGINEERING.md`
+section 12 tells it what to include, what to leave out of a public report, and
+the command: `gh issue create -R daemacles/dexiotites`. It shows you the report
+first and files when you agree. That needs the GitHub command-line tool, `gh`,
+signed in on the machine (`gh auth login`). The installed scripts and the
+`AGENTS.md` block point to that section.
+
 ### Projects that have a `PROJECT_INSTRUCTIONS.md`
 
 Earlier versions created `PROJECT_INSTRUCTIONS.md` for a project's own rules,

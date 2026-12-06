@@ -293,6 +293,36 @@ class TestRepoHygiene(unittest.TestCase):
                              capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
+    def test_projects_are_told_how_to_report_upstream(self) -> None:
+        """Every installed thing an agent must not edit says where a fault in it is reported.
+
+        The guide's section 12 holds the instructions. They name this repository, give the
+        command that works in a cloud session as well as the usual one, and match the issue
+        template's fields.
+        """
+        guide = " ".join(_logical_lines((REPO_ROOT / "instructions" / "SOFTWARE-ENGINEERING.md")
+                                        .read_text(encoding="utf-8").split("\n## 12.", 1)[1].split("\n## ", 1)[0]))
+        repo = "daemacles/dexiotites"
+        self.assertIn(f"gh issue create -R {repo} ", guide)
+        self.assertIn(f"gh api repos/{repo}/issues ", guide)
+        self.assertIn("Ask before filing", guide)
+        template = (REPO_ROOT / ".github" / "ISSUE_TEMPLATE" / "report.md").read_text(encoding="utf-8")
+        self.assertTrue(template.startswith("---\nname: "), "GitHub ignores a template without frontmatter")
+        for field in ("Installed commit", "What was observed", "What was expected", "Suggestion"):
+            self.assertIn(field, template)
+        self.assertIn("public", template)
+        pointer = "docs/SOFTWARE-ENGINEERING.md section 12"
+        sys.path.insert(0, str(REPO_ROOT))
+        try:
+            import install
+        finally:
+            sys.path.pop(0)
+        for script in sorted(LINT_DIR.glob("check_*.py")):
+            self.assertIn(pointer, " ".join(script.read_text(encoding="utf-8").split()),
+                          f"{script.name} does not say where to report a fault")
+        self.assertIn(pointer, install.BEGIN, "the AGENTS.md block does not say where to report a fault")
+        self.assertRegex(install.BEGIN, install.BEGIN_RE)
+
     def test_check_scripts_share_one_rule_for_installer_owned_files(self) -> None:
         """Every shipped check script leaves out installer-owned files, by the same function.
 
@@ -362,7 +392,7 @@ class TestRepoHygiene(unittest.TestCase):
         "SOFTWARE-ENGINEERING.md": {1: "Who this is for", 2: "Checks decide", 3: "Fix the cause",
                                     4: "Stay inside", 5: "truth in files", 6: "portable",
                                     7: "defect escapes", 8: "Human acceptance", 9: "Enforcement",
-                                    10: "numbers", 11: "Markdown"},
+                                    10: "numbers", 11: "Markdown", 12: "upstream"},
         "AGENTIC-ENGINEERING.md": {1: "Premises", 2: "Specifications", 3: "Architecture",
                                    4: "Verification", 5: "Defect Escape", 6: "Prohibited", 7: "Numbers"},
         "AGENT-HARNESSES.md": {1: "Audit the Harness", 2: "Ergonomics", 3: "Telemetry",

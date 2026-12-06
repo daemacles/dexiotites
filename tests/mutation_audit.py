@@ -209,6 +209,15 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old="    if not old.strip():\n        new += PROJECT_RULES_STUB", new="    if True:\n        new += PROJECT_RULES_STUB"),
     dict(id="project-heading-inside-block", why="a new AGENTS.md no longer shows where the project's own rules go",
          file=INSTALL, old="        new += PROJECT_RULES_STUB           # only", new="        pass                                # only"),
+    # ---- reporting upstream -----------------------------------------------------------
+    dict(id="report-pointer-missing-from-block", why="the AGENTS.md block no longer says where to report a fault",
+         file=INSTALL, old='         "file, see docs/SOFTWARE-ENGINEERING.md section 12) -->")', new='         "file, tell the user) -->")'),
+    dict(id="report-pointer-missing-from-script", why="an installed script no longer says where to report a fault in it",
+         file=PATHS, old="a fault in it, see docs/SOFTWARE-ENGINEERING.md section 12.", new="a fault in it, tell the user."),
+    dict(id="report-command-names-wrong-repo", why="the guide sends reports to a repository that does not exist",
+         file="instructions/SOFTWARE-ENGINEERING.md", old="gh issue create -R daemacles/dexiotites ", new="gh issue create -R daemacles/dexiotites.git "),
+    dict(id="report-cloud-command-missing", why="the guide gives no command that works where `gh issue create` is refused",
+         file="instructions/SOFTWARE-ENGINEERING.md", old="gh api repos/daemacles/dexiotites/issues ", new="gh issue create "),
     # ---- the Markdown width gate ------------------------------------------------------
     dict(id="mdwidth-wraps-tables", why="the Markdown gate reports, and its fix would break, a table row",
          file=MDW, old=r"(#{1,6}\s|\||<|", new=r"(#{1,6}\s|<|"),
@@ -512,6 +521,14 @@ CAUGHT_BY: dict[str, str] = {
         "test_check_portable_paths.TestFileSelection.test_clean_files_report_checked_count_and_skip_binary",
     "paths-count-includes-binary":
         "test_check_portable_paths.TestFileSelection.test_clean_files_report_checked_count_and_skip_binary",
+    "report-pointer-missing-from-block":
+        "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
+    "report-pointer-missing-from-script":
+        "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
+    "report-command-names-wrong-repo":
+        "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
+    "report-cloud-command-missing":
+        "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
 }
 
 

@@ -175,6 +175,21 @@ time and reports any that the suite fails to catch.
   the README. Add new sections at the end; the hygiene tests fail on a
   renumbering.
 
+### Taking in a report from a project
+
+Projects report faults and suggestions as GitHub issues
+(`SOFTWARE-ENGINEERING.md` §12, `.github/ISSUE_TEMPLATE/report.md`).
+
+- **Check the premise first:** read the file and its history before accepting
+  what the report says happened. *(A report called an output line a regression;
+  `git log -S` showed the script had never printed anything else.)*
+- **Look for the same fault in sibling files:** a reporter sees one script.
+- **Weigh a suggested rule against other projects:** adopt, adopt in part, or
+  decline, and say which in the issue.
+- **A fix needs a test and a mutation,** like any other change here.
+- **Record the outcome** as an evidence entry in `docs/DECISIONS.md` when the
+  report changed a decision, and close the issue with the commit.
+
 ## 4. Editing parsers, lexers, or verification scripts
 
 - **Mandatory regression tests in `tests/`:** Cover all four failure classes
