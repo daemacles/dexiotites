@@ -160,6 +160,17 @@ scripted in Lua.
     refused in cloud sessions, so the guide gives both commands.
   - An agent asks before filing, because the repository is public. A project
     may lift that in its own rules.
+- **The commenting guide is compiled per project (decided 2026-12-06).** A
+  project gets the rules its languages need and no others, to save context and
+  to keep rules it cannot use from diluting the ones it can. The master keeps
+  every language in one file, with markers; the installer filters it.
+  - Measured on the master of that day: a one-language guide is 78% to 85% of
+    the all-languages guide by characters. The saving is modest because most of
+    the guide is not about any language. It grows with each language added.
+  - Section numbers do not change, because other files cite them.
+  - Detection is by file suffix among the project's own files. The gate script
+    prints a note when a new language appears, and does not fail.
+  - Considered and not done: compiling other files too. See section 4.
 - **Both shipped rule files are `always_on`.** Antigravity loads a file in
   `.agents/rules/` only if it starts with trigger frontmatter (E15). The pointer
   to a legacy `PROJECT_INSTRUCTIONS.md` applies before any task, and the

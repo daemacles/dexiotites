@@ -91,7 +91,7 @@ is in place.
 
 | Installed in the project | Purpose |
 |---|---|
-| `docs/COMMENTING.md` | The full commenting standard. |
+| `docs/COMMENTING.md` | The commenting standard, compiled for this project: the general rules, plus the parts for the languages the project has files in. Source in any other language gets a short general part. The file is smaller and holds no rules the project cannot use. |
 | `docs/SOFTWARE-ENGINEERING.md` | The engineering-practice guide; see [Engineering guides](#engineering-guides). With `--with-agentic`, also `docs/AGENTIC-ENGINEERING.md` and `docs/AGENT-HARNESSES.md`. |
 | `scripts/check_portable_paths.py` | The engineering guide's finish gate, from `instructions/lint/check_portable_paths.py`. Installed in every project. |
 | `scripts/check_markdown_width.py` | The second finish gate, from `instructions/lint/check_markdown_width.py`: Markdown prose wrapped at 80 columns, with a `--fix` mode. Installed in every project. |
@@ -111,6 +111,8 @@ is in place.
 | `--dont-add` | Install or update the files, but do not `git add` or commit them. |
 | `--no-skill NAME` | Leave out a skill, and remove it if it is installed (for example `--no-skill distill-spec`). Repeatable. Remembered for later runs. `annotate-code` cannot be left out: the `AGENTS.md` section points to it. |
 | `--skill NAME` | Install again a skill left out with `--no-skill`. Repeatable. |
+| `--lang NAME` | Install the commenting rules for a language the project has no file in yet (for example `--lang Rust`). Repeatable. Remembered. |
+| `--no-lang NAME` | Leave out the commenting rules for a language though the project has files in it. Repeatable. Remembered. |
 | `--with-jim` | Also install the maintainer's personal defaults for working with an agent (`instructions/rules/jim-defaults.md`): teach terms of art, show a plan first, coach the prompt. Also installs the [personal skills](#personal-workflow--maintenance-skills). Remembered. Leave it off unless you are Jim or want the same. |
 | `--with-agentic` | Also install the two [opt-in engineering guides](#engineering-guides) and their `AGENTS.md` section. Remembered. Use it for a project that agents build from written specs, or that builds agent tooling. |
 | `--no-lint` / `--lint` | Leave out (and remove) the doc-linter configs and the gate script, or turn them back on. Remembered. |
@@ -134,6 +136,23 @@ is installed twice.
 in that project's `AGENTS.md`, outside the dexiotites block. Rules for every
 project go in the masters in this repo; then rerun the installer in each
 project. `--check` in a project tells you whether it is behind.
+
+### Guidance for the project's languages only
+
+The installer looks at the suffixes of the project's own files and compiles
+`docs/COMMENTING.md` from the master: the rules every language shares, the part
+for each language found, and a general part when the project has source in a
+language without rules of its own. It prints the languages it chose, and the
+manifest records them.
+
+- **A language that appears later:** `scripts/check_portable_paths.py` prints a
+  note naming it, and `install.py --check` reports the project as out of date.
+  Rerun the installer to add its rules.
+- **To override detection,** use `--lang` and `--no-lang`.
+- **What is not counted:** files the installer owns, dot-folders, and build
+  folders such as `target`, `build` and `node_modules`.
+- **Section numbers are the same in every project,** so a citation such as
+  "`docs/COMMENTING.md` §8" always holds.
 
 ### Reporting a fault or a suggestion
 
@@ -354,7 +373,8 @@ each row.
 
 | # | Where | What to add | What checks it |
 |---|---|---|---|
-| 1 | `instructions/COMMENTING.md` §6 | A subsection for the language: doc-comment syntax, how parameters, return values and failures are written, the file-header form, known pitfalls. | Review only. This is the judgment part. |
+| 0 | `install.py` and `instructions/lint/check_portable_paths.py` | The language's name and file suffixes in `LANGUAGES`, in both files, and its suffixes removed from `OTHER_SUFFIXES`. | `test_gate_script_knows_the_same_languages_as_the_installer` |
+| 1 | `instructions/COMMENTING.md` §6 | A subsection for the language, between `<!-- dexiotites:only Name -->` and `<!-- dexiotites:end-only -->`: doc-comment syntax, how parameters, return values and failures are written, known pitfalls. Also a `- Name:` item for the file-header form in §2.1. | The wording is review only. `test_every_compiled_guide_keeps_its_sections_and_passes_the_markdown_gate` checks the markers. |
 | 2 | `skills/annotate-code/scripts/comment_diff_check.py` | A function that strips comments from the language's source, wired into `code_only` under the new file suffix. Write the tests first: `MAINTENANCE.md` §4 lists the lexer failure classes to cover. | `tests/test_comment_diff_check.py` |
 | 3 | `skills/annotate-code/SKILL.md` | Replace the fenced block under `<!-- embedded-file: scripts/comment_diff_check.py -->` with the script's new contents, and add the suffix where the skill lists supported types. | Hygiene tests: byte parity, and `test_checker_languages_are_documented_everywhere` (add the new suffix set to its `supported`) |
 | 4 | `instructions/lint/` | A doc-linter config that enforces documentation rules only, with a header saying what it matches in the guide. | `tests/test_lint_configs.py` |

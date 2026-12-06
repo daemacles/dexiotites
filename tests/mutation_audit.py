@@ -194,7 +194,7 @@ MUTATIONS: list[dict] = [
     dict(id="paths-checker-no-allow-mark", why="the allow mark stops working, so a correct path cannot be accepted",
          file=PATHS, old="        if ALLOW_MARK in line:\n            continue\n", new=""),
     dict(id="paths-checker-no-ignore-file", why="the ignore file stops working",
-         file=PATHS, old="    skip, owned = ignore_patterns(root), installed_files(root)\n",
+         file=PATHS, old="    skip, owned = (ignore_patterns(root) if use_ignore_file else []), installed_files(root)\n",
          new="    skip, owned = [], installed_files(root)\n"),
     dict(id="paths-checker-reads-ignored-files", why="the gate reads files git ignores, such as build output",
          file=PATHS, old='"ls-files", "--cached", "--others", "--exclude-standard"]', new='"ls-files", "--cached", "--others"]'),
@@ -209,6 +209,24 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old="    if not old.strip():\n        new += PROJECT_RULES_STUB", new="    if True:\n        new += PROJECT_RULES_STUB"),
     dict(id="project-heading-inside-block", why="a new AGENTS.md no longer shows where the project's own rules go",
          file=INSTALL, old="        new += PROJECT_RULES_STUB           # only", new="        pass                                # only"),
+    # ---- guidance for the project's languages only ------------------------------------
+    dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
+         file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | set(manifest.get("files", {}))', new="    owned = set()"),
+    dict(id="guide-keeps-other-languages-blocks", why="a project's guide holds the rule blocks of languages it does not use",
+         file=INSTALL, old='        if block == "only" and not keep:', new="        if False:"),
+    dict(id="guide-keeps-other-languages-rows", why="a project's guide lists the linters of languages it does not use",
+         file=INSTALL, old="                if named and not any(n in languages for n in named):", new="                if False:"),
+    dict(id="guide-without-general-rules", why="a project with no listed language gets a guide with no language rules at all",
+         file=INSTALL, old="    return chosen or [OTHER], added, excluded", new="    return chosen, added, excluded"),
+    dict(id="no-lang-forgotten", why="a language left out with --no-lang comes back on the next run",
+         file=INSTALL, old='                if (n in drop or n in manifest.get("languages_excluded", [])) and n not in add]',
+         new="                if n in drop and n not in add]"),
+    dict(id="new-language-not-noticed", why="the gate says nothing when a language appears that the guide has no rules for",
+         file=PATHS, old="    if new:\n        # A note, not a finding", new="    if False:\n        # A note, not a finding"),
+    dict(id="left-out-language-nagged", why="the gate keeps reporting a language the project chose to leave out",
+         file=PATHS, old='    settled = {*have, *manifest.get("languages_excluded", [])}', new="    settled = {*have}"),
+    dict(id="gate-language-table-drifts", why="the gate script and the installer disagree about which suffixes are Rust",
+         file=PATHS, old='    "Rust": (".rs",),', new='    "Rust": (".rs", ".rlib"),'),
     # ---- reporting upstream -----------------------------------------------------------
     dict(id="report-pointer-missing-from-block", why="the AGENTS.md block no longer says where to report a fault",
          file=INSTALL, old='         "file, see docs/SOFTWARE-ENGINEERING.md section 12) -->")', new='         "file, tell the user) -->")'),
@@ -529,6 +547,22 @@ CAUGHT_BY: dict[str, str] = {
         "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
     "report-cloud-command-missing":
         "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
+    "installed-scripts-make-project-python":
+        "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",
+    "guide-keeps-other-languages-blocks":
+        "test_repo_hygiene.TestRepoHygiene.test_every_compiled_guide_keeps_its_sections_and_passes_the_markdown_gate",
+    "guide-keeps-other-languages-rows":
+        "test_repo_hygiene.TestRepoHygiene.test_every_compiled_guide_keeps_its_sections_and_passes_the_markdown_gate",
+    "no-lang-forgotten":
+        "test_install.TestLanguages.test_lang_and_no_lang_are_remembered",
+    "new-language-not-noticed":
+        "test_install.TestLanguages.test_a_language_that_appears_later_is_noticed_and_added",
+    "left-out-language-nagged":
+        "test_install.TestLanguages.test_lang_and_no_lang_are_remembered",
+    "gate-language-table-drifts":
+        "test_repo_hygiene.TestRepoHygiene.test_gate_script_knows_the_same_languages_as_the_installer",
+    "guide-without-general-rules":
+        "test_install.TestLanguages.test_other_languages_get_the_general_rules",
 }
 
 

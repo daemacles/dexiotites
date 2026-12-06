@@ -7,6 +7,7 @@ so lower-tier models cannot introduce structural drift.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import shutil
@@ -292,6 +293,82 @@ class TestRepoHygiene(unittest.TestCase):
         res = subprocess.run(["ruff", "check", "--no-cache", "--select", "D", "."], cwd=REPO_ROOT,
                              capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def _install(self):
+        """Import the installer module from the repository root."""
+        sys.path.insert(0, str(REPO_ROOT))
+        try:
+            import install
+        finally:
+            sys.path.remove(str(REPO_ROOT))
+        return install
+
+    def test_guide_compiler_keeps_and_drops_the_right_lines(self) -> None:
+        """`compile_guide` keeps a language's lines only for that language, and keeps the rest."""
+        install = self._install()
+        master = "\n".join([
+            "# Guide", "", "<!-- dexiotites:by-language -->", "- Kotlin: block comment.",
+            "- Lua: dashes,", "  on two lines.", "- Other languages: whatever fits.", "- A plain item.",
+            "<!-- dexiotites:end-by-language -->", "", "<!-- dexiotites:only Kotlin, Rust -->", "### Kotlin and Rust",
+            "Shared text.", "<!-- dexiotites:end-only -->", "", "<!-- dexiotites:by-language -->",
+            "| Language | Tool |", "|---|---|", "| Kotlin | detekt |", "| x | Lua |",
+            "<!-- dexiotites:end-by-language -->", "", "Always.", ""])
+        lua = install.compile_guide(master, ["Lua"])
+        self.assertEqual(lua, "\n".join([
+            "# Guide", "", "- Lua: dashes,", "  on two lines.", "- A plain item.", "",
+            "| Language | Tool |", "|---|---|", "| x | Lua |", "", "Always.", ""]))
+        both = install.compile_guide(master, ["Kotlin", "Other"])
+        self.assertIn("### Kotlin and Rust\nShared text.", both)
+        self.assertIn("- Other languages: whatever fits.", both)
+        self.assertNotIn("Lua", both)
+        self.assertNotIn("dexiotites:", both)
+        for broken in ("<!-- dexiotites:only Cobol -->\nx\n<!-- dexiotites:end-only -->",
+                       "<!-- dexiotites:only Lua -->\nx", "x\n<!-- dexiotites:end-only -->",
+                       "<!-- dexiotites:only Lua -->\n<!-- dexiotites:by-language -->\n"
+                       "<!-- dexiotites:end-by-language -->\n<!-- dexiotites:end-only -->",
+                       "<!-- dexiotites:by-language -->\nx\n<!-- dexiotites:end-only -->"):
+            with self.subTest(broken=broken), self.assertRaises(install.InstallError):
+                install.compile_guide(broken, ["Lua"])
+
+    def test_every_compiled_guide_keeps_its_sections_and_passes_the_markdown_gate(self) -> None:
+        """Whatever a project's languages, the guide has the same numbered sections and wraps at 80.
+
+        Other files cite the guide's sections by number, and the Markdown gate does not check
+        installed files in a project, so both are checked here for every single language.
+        """
+        install = self._install()
+        spec = importlib.util.spec_from_file_location("check_markdown_width", LINT_DIR / "check_markdown_width.py")
+        width = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(width)
+        for guide in install.COMPILED_GUIDES:
+            master = (REPO_ROOT / "instructions" / guide).read_text(encoding="utf-8")
+            headings = re.findall(r"^## .*$", master, re.M)
+            names = [*install.LANGUAGES, install.OTHER]
+            self.assertIn(f"only {install.OTHER} -->", master, f"{guide} has no rules for other languages")
+            for name in install.LANGUAGES:
+                self.assertRegex(master, rf"(?m)^<!-- dexiotites:only {name} -->\n### {name}$",
+                                 f"{guide} has no marked part for {name}")
+            for chosen in ([name] for name in names):
+                text = install.compile_guide(master, chosen, guide)
+                self.assertEqual(re.findall(r"^## .*$", text, re.M), headings, f"{guide} for {chosen}")
+                self.assertEqual(width.check_text(text, guide), [], f"{guide} for {chosen}")
+                others = [n for n in install.LANGUAGES if n not in chosen]
+                self.assertEqual([n for n in others if re.search(rf"(?m)^### {n}$|^\| {n} \||^- {n}:", text)], [],
+                                 f"{guide} for {chosen} still holds another language's part")
+            everything = install.compile_guide(master, names, guide)
+            self.assertEqual(everything.split(), re.sub(r"<!-- dexiotites:[^>]*-->", "", master).split())
+
+    def test_gate_script_knows_the_same_languages_as_the_installer(self) -> None:
+        """`check_portable_paths.py` carries copies of three installer tables; they must match."""
+        install = self._install()
+        spec = importlib.util.spec_from_file_location("check_portable_paths", LINT_DIR / "check_portable_paths.py")
+        gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        self.assertEqual(gate.LANGUAGES, install.LANGUAGES)
+        self.assertEqual(gate.OTHER_SUFFIXES, install.OTHER_SUFFIXES)
+        self.assertEqual(gate.SKIP_DIRS, install.SKIP_DIRS)
+        for name, suffixes in install.LANGUAGES.items():
+            self.assertFalse(set(suffixes) & set(install.OTHER_SUFFIXES), f"{name}'s suffixes are also in OTHER_SUFFIXES")
 
     def test_projects_are_told_how_to_report_upstream(self) -> None:
         """Every installed thing an agent must not edit says where a fault in it is reported.

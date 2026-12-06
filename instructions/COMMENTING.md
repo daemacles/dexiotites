@@ -2,14 +2,13 @@
 
 This guide is for AI coding agents and the humans who review their work. It
 applies to all source in the project it is installed in (conventionally at
-`docs/COMMENTING.md`). Language-specific rules for Kotlin, Rust, Python and Lua
-are in section 6; the linters that enforce the mechanical part of this guide are
-in section 8.
+`docs/COMMENTING.md`). Rules for each language the project uses are in section
+6; the linters that enforce the mechanical part of this guide are in section 8.
 
 ## 1. Who the comments are for
 
-The reader is an experienced engineer who can read Kotlin, Rust, Python and Lua
-well enough to follow any line. What they lack is time. **Comments exist so the
+The reader is an experienced engineer who can read the project's languages well
+enough to follow any line. What they lack is time. **Comments exist so the
 reader can understand what a file, type or function is *for*, and how to call
 it, without reading its body.**
 
@@ -32,11 +31,15 @@ At the top of each source file: what the file is for and its place in the
 system: what feeds it, what consumes its output, and the main types it defines.
 A few sentences, not an essay.
 
+<!-- dexiotites:by-language -->
 - Kotlin: a `/* ... */` block above `package`.
 - Rust: `//!` module docs.
 - Python: a module docstring.
 - Lua: a `--` comment block (or `--[[ ... ]]`) at the top, followed by a blank
   line. Not `---`, which marks a doc comment for the next declaration.
+- Other languages: a comment block at the top of the file, in the form section
+  6 gives.
+<!-- dexiotites:end-by-language -->
 
 ### 2.2 Types (classes, interfaces, objects, enums, data classes, structs, traits)
 Every non-trivial type, **including private ones**, gets a doc comment stating:
@@ -139,6 +142,7 @@ one up.
 
 ## 6. Language specifics
 
+<!-- dexiotites:only Kotlin -->
 ### Kotlin
 - Doc comments are KDoc: `/** ... */` directly above the declaration, Markdown
   formatting.
@@ -150,6 +154,9 @@ one up.
   block comments nest, so this opens a new comment and breaks compilation. Write
   `src/**` + "`.kt` files" or use a `//` comment.
 
+<!-- dexiotites:end-only -->
+
+<!-- dexiotites:only Rust -->
 ### Rust
 - `//!` for module/crate docs, `///` for items. Use the standard sections where
   they apply: `# Errors`, `# Panics`, `# Safety`, `# Examples`.
@@ -158,6 +165,9 @@ one up.
 - **Code blocks in `///` and `//!` are compiled and run as doctests.** Mark
   anything that is not runnable Rust as ` ```text ` or ` ```ignore `.
 
+<!-- dexiotites:end-only -->
+
+<!-- dexiotites:only Python -->
 ### Python
 - Docstrings (Google style: `Args:`, `Returns:`, `Raises:`, `Attributes:`). Type
   hints don't replace units: write `distance_m: float` or state "meters" in the
@@ -165,6 +175,9 @@ one up.
   `Attributes:` section, `#` comments, or attribute docstrings immediately below
   the field.
 
+<!-- dexiotites:end-only -->
+
+<!-- dexiotites:only Lua -->
 ### Lua
 - Doc comments are `---` lines directly above the declaration, using LuaLS
   (LuaCATS) annotations: a description, then `---@param name type description`
@@ -181,7 +194,33 @@ one up.
   the first `]]` (for example in `t[a[1]]`), and long comments don't nest. If
   the text contains `]]`, use a level: `--[==[ ... ]==]`.
 
-## 7. Example (Kotlin, from the GneissFind project)
+<!-- dexiotites:end-only -->
+
+<!-- dexiotites:only Other -->
+### Other languages
+These rules are for a language that has no part of its own in this section.
+- Write doc comments in the form the language's standard documentation tool
+  reads, directly above the declaration. If the language has no such tool, use
+  its ordinary comment syntax in the same place.
+- Sections 1 to 5 and section 10 apply unchanged: a file header, a contract for
+  every non-trivial type and function, units, and reasons that come from a
+  source.
+- Name each parameter and the return value with the tags that tool defines. If
+  it defines none, write one line per parameter: its name, then its meaning.
+- Before saving, check that the comment's text does not contain the sequence
+  that ends a comment in that language.
+- No doc linter is installed for these languages, and the `annotate-code`
+  checker reports their files as `SKIP`. Say in your report that their comments
+  were not checked mechanically.
+<!-- dexiotites:end-only -->
+
+## 7. Example
+
+A worked before-and-after example is installed for the languages that have one.
+So far that is Kotlin.
+
+<!-- dexiotites:only Kotlin -->
+From the GneissFind project.
 
 Before: generated code. The doc lists spec numbers, says nothing about
 parameters or return value, and leaves the threading contract out.
@@ -215,6 +254,7 @@ After: purpose first, constants linked rather than copied, contract stated.
  *   are treated as the same stone.
  */
 ```
+<!-- dexiotites:end-only -->
 
 ## 8. Enforcement with doc linters (Tier 1)
 
@@ -226,21 +266,31 @@ for review. The dexiotites installer adds the configuration for each language a
 project uses (the masters are in that repo's `instructions/lint/`). Each gate
 fails on documentation findings only:
 
+<!-- dexiotites:by-language -->
 | Language | Tool and config | Finish-gate command (must pass) |
 |---|---|---|
 | Kotlin | detekt 2.0, `detekt-comments.yml` | `./gradlew detekt` |
 | Rust | rustc, clippy and rustdoc lints, `rust-cargo-lints.toml` | `cargo clippy --all-targets -- -D missing_docs` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` |
 | Python | ruff (pydocstyle, Google convention), `ruff-docstrings.toml` | `ruff check --select D .` |
 | Lua | lua-language-server (LuaLS), `luarc-docs.json`; `check_lua_docs.py` for the functions LuaLS passes | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` and `python3 scripts/check_lua_docs.py .` |
+<!-- dexiotites:end-by-language -->
 
+A language with no row here has no doc linter; review is its only check.
+
+<!-- dexiotites:only Lua -->
 LuaLS checks only global functions and local functions assigned to a field of
 the module table. `check_lua_docs.py` checks every named function, so a script
 that returns a table of local functions is covered too.
+<!-- dexiotites:end-only -->
 
 - **New projects:** the gate must pass before you finish any change.
 - **Projects that adopted the linter after code existed:** fix every finding in
   the files you changed; pre-existing findings elsewhere are not part of your
-  change. (Kotlin projects record them in a detekt baseline file instead.)
+  change.
+<!-- dexiotites:only Kotlin -->
+- Kotlin projects record pre-existing findings in a detekt baseline file
+  instead.
+<!-- dexiotites:end-only -->
 - Fix findings by writing real documentation. Never satisfy a linter with
   placeholder text, and never suppress a finding unless the user agrees.
 
@@ -409,6 +459,7 @@ judged by reading, with that report as input.
 These are well known for comments that teach the reader. They are worth browsing
 for calibration.
 
+<!-- dexiotites:by-language -->
 | Project | Language | What to look at |
 |---|---|---|
 | SQLite (`src/`) | C | The project states its source is over a third comments: object meanings, invariants, and intent at the top of every function. |
@@ -419,6 +470,7 @@ for calibration.
 | AndroidX (Jetpack) | Kotlin | Follows the AndroidX KDoc guideline that every parameter and property is documented. |
 | PostgreSQL (`src/backend/access/nbtree/README` and neighbors) | C | Per-subsystem design READMEs next to the code: design comments at directory scale. |
 | Neovim (`runtime/lua/vim/`) | Lua | Public functions documented with LuaLS annotations from a fixed template; the help pages are generated from them. |
+<!-- dexiotites:end-by-language -->
 
 ## References (for the human reader)
 

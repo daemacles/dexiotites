@@ -131,8 +131,10 @@ class TestFreshInstall(InstallTestCase):
         res = self.install(proj)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
-        self.assertEqual((proj / "docs/COMMENTING.md").read_bytes(),
-                         (self.source / "instructions/COMMENTING.md").read_bytes())
+        guide = (proj / "docs/COMMENTING.md").read_text()
+        master = (self.source / "instructions/COMMENTING.md").read_text()
+        self.assertEqual(re.findall(r"^## .*$", guide, re.M), re.findall(r"^## .*$", master, re.M))
+        self.assertNotIn("dexiotites:", guide, "a compiler marker was installed")
         checker = proj / ".agents/skills/annotate-code/scripts/comment_diff_check.py"
         self.assertTrue(os.access(checker, os.X_OK), "checker lost its executable bit")
         self.assertEqual(os.readlink(proj / ".claude/skills/annotate-code"),
@@ -151,6 +153,7 @@ class TestFreshInstall(InstallTestCase):
 
         manifest = json.loads((proj / ".dexiotites.json").read_text())
         self.assertEqual(manifest["skills"], PORTABLE_SKILLS)
+        self.assertEqual(manifest["languages"], ["Rust", "Lua"])
         self.assertNotIn("skills_excluded", manifest)
         for rel, digest in manifest["files"].items():
             self.assertEqual(hashlib.sha256((proj / rel).read_bytes()).hexdigest(), digest, rel)
@@ -946,6 +949,93 @@ class TestCommit(InstallTestCase):
         self.assertEqual(git(proj, "rev-parse", "HEAD"), head)
         self.assertTrue((proj / "docs/COMMENTING.md").is_file())
         self.assertEqual(git(proj, "diff", "--cached", "--name-only"), "", "the user's index must be untouched")
+
+
+class TestLanguages(InstallTestCase):
+    """The commenting guide a project gets holds rules for its own languages and no others."""
+
+    GATE = "python3 scripts/check_portable_paths.py ."
+
+    def parts(self, proj: Path) -> list[str]:
+        """Return the names of the language parts in the project's installed section 6."""
+        guide = (proj / "docs/COMMENTING.md").read_text()
+        section = guide.split("\n## 6.", 1)[1].split("\n## ", 1)[0]
+        return re.findall(r"^### (.*)$", section, re.M)
+
+    def languages(self, proj: Path) -> list[str]:
+        return json.loads((proj / ".dexiotites.json").read_text())["languages"]
+
+    def test_guide_holds_only_the_projects_languages(self) -> None:
+        proj = self.project(files={"tool.lua": "print(1)\n", "README.md": "x\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        self.assertEqual(self.parts(proj), ["Lua"])
+        self.assertEqual(self.languages(proj), ["Lua"])
+        # The list of sources at the end is for the human reader and is the same in every project.
+        guide = (proj / "docs/COMMENTING.md").read_text().split("\n## References", 1)[0]
+        for absent in ("KDoc", "doctests", "Google style", "detekt", "cargo clippy", "ruff check",
+                       "From the GneissFind project", "kotlinx.coroutines"):
+            self.assertNotIn(absent, guide)
+        for present in ("LuaCATS", "lua-language-server --check", "- Lua: a `--` comment block"):
+            self.assertIn(present, guide)
+        # The scripts the installer adds are Python. They must not make this a Python project.
+        self.assertEqual(self.install(proj).returncode, 0)
+        self.assertEqual(self.languages(proj), ["Lua"])
+        self.assertEqual(self.install(proj, "--check").returncode, 0)
+
+    def test_other_languages_get_the_general_rules(self) -> None:
+        cases = {"go": ({"main.go": "package main\n", "a.py": "x = 1\n"}, ["Python", "Other languages"],
+                        ["Python", "Other"]),
+                 "docs-only": ({"README.md": "x\n"}, ["Other languages"], ["Other"]),
+                 "kotlin": ({"app/Main.kt": "fun main() {}\n"}, ["Kotlin"], ["Kotlin"])}
+        for name, (files, parts, languages) in cases.items():
+            with self.subTest(name=name):
+                proj = self.project(name, files)
+                self.assertEqual(self.install(proj).returncode, 0)
+                self.assertEqual(self.parts(proj), parts)
+                self.assertEqual(self.languages(proj), languages)
+                guide = (proj / "docs/COMMENTING.md").read_text()
+                self.assertEqual("- Other languages: a comment block" in guide, "Other" in languages)
+                self.assertEqual("From the GneissFind project" in guide, "Kotlin" in languages)
+
+    def test_a_language_that_appears_later_is_noticed_and_added(self) -> None:
+        proj = self.project(files={"tool.lua": "print(1)\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        clean = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
+        self.assertNotIn("note:", clean.stdout)
+
+        (proj / "src").mkdir()
+        (proj / "src" / "lib.rs").write_text("pub fn f() {}\n")
+        (proj / "build").mkdir()
+        (proj / "build" / "gen.kt").write_text("fun g() {}\n")       # a build folder: not counted
+        git(proj, "add", "-A")
+        git(proj, "commit", "-qm", "add rust")
+        noted = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
+        self.assertEqual(noted.returncode, 0, "the note must not fail the gate")
+        self.assertRegex(noted.stdout, r"(?m)^note: this project now has files in Rust, and docs/COMMENTING.md")
+        self.assertNotIn("Kotlin", noted.stdout)
+        self.assertEqual(self.install(proj, "--check").returncode, 1)
+
+        self.assertEqual(self.install(proj).returncode, 0)
+        self.assertEqual(self.parts(proj), ["Rust", "Lua"])
+        after = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
+        self.assertNotIn("note:", after.stdout)
+        self.assertEqual(self.install(proj, "--check").returncode, 0)
+
+    def test_lang_and_no_lang_are_remembered(self) -> None:
+        proj = self.project(files={"tool.lua": "print(1)\n", "old.py": "x = 1\n"})
+        res = self.install(proj, "--lang", "rust", "--no-lang", "Python")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("languages: Rust, Lua", res.stdout)
+        self.assertEqual(self.parts(proj), ["Rust", "Lua"])
+        self.assertEqual(self.install(proj).returncode, 0)             # remembered without the flags
+        self.assertEqual(self.parts(proj), ["Rust", "Lua"])
+        gate = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
+        self.assertNotIn("note:", gate.stdout, "a language left out by choice must not be reported")
+        self.assertEqual(self.install(proj, "--lang", "Python", "--no-lang", "Rust").returncode, 0)
+        self.assertEqual(self.parts(proj), ["Python", "Lua"])
+        bad = self.install(proj, "--lang", "Cobol")
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("unknown language: Cobol", bad.stderr)
 
 
 class TestProjectAndPersonalInstructions(InstallTestCase):

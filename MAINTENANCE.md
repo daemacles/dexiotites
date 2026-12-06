@@ -144,6 +144,12 @@ time and reports any that the suite fails to catch.
 - **One rule for installer-owned files:** every `check_*.py` carries the same
   `installed_files` function and leaves those files out. A test compares the
   copies. *(One gate exempted a file that its sibling checked.)*
+- **Language-specific text in a compiled guide sits inside markers:**
+  `<!-- dexiotites:only Name -->` around a block, or
+  `<!-- dexiotites:by-language -->` around a table or list whose rows and items
+  name their language. Text outside the markers reaches every project, so it
+  must not name a tool, tag or syntax of one language. Section headings stay
+  outside the markers: other files cite them by number.
 - **Installed text must pass the installed gate:** the guides and scripts land
   in projects as tracked files. Write example paths with placeholders
   (`/home/<name>/…`), or `check_portable_paths.py` will fail on dexiotites' own
