@@ -39,6 +39,9 @@ A few sentences, not an essay.
   line. Not `---`, which marks a doc comment for the next declaration.
 - C++: a `/** @file ... */` block at the top, above the include guard or
   `#pragma once`. Doxygen checks nothing in a file that has no `@file` comment.
+- TypeScript: a `/** ... */` block at the top with `@packageDocumentation`, or
+  a plain `/* ... */` block where the project does not generate API pages.
+- JavaScript: a `/** ... */` block at the top with `@file`.
 - Other languages: a comment block at the top of the file, in the form section
   6 gives.
 <!-- dexiotites:end-by-language -->
@@ -220,6 +223,42 @@ one up.
   the comment, and a line of code disappears without an error.
 <!-- dexiotites:end-only -->
 
+<!-- dexiotites:only TypeScript -->
+### TypeScript
+- Doc comments are TSDoc: `/** ... */` directly above the declaration, above
+  any decorators.
+- Use `@param name - description` for each parameter, `@typeParam T -` for each
+  type parameter, `@returns`, and `@throws` for each error a caller should
+  handle. Do not repeat a type in the comment: the signature holds it. Link a
+  symbol with `{@link Name}`.
+- Document every exported `interface`, `type`, `enum` and `namespace`, and each
+  property whose meaning, unit or allowed values the type does not show.
+- State what a returned promise resolves to and when it rejects. Say whether a
+  function changes an argument it was given.
+- `@inheritDoc` and `@override` stand for the documentation of the member they
+  point to; add only what differs.
+- **Block comments do not nest.** The first `*/` ends the comment, also inside
+  a path, a pattern such as `src/*/index.ts`, or a regular expression. Write
+  such text in a `//` comment, or reword it.
+- A `//` comment is never documentation. Tools read only `/** ... */`.
+<!-- dexiotites:end-only -->
+
+<!-- dexiotites:only JavaScript -->
+### JavaScript
+- Doc comments are JSDoc: `/** ... */` directly above the declaration.
+- Use `@param {type} name description` for each parameter, with `[name]` when
+  it is optional; `@returns {type} description`; and `@throws {type}` for each
+  error a caller should handle. The type belongs in the comment, because the
+  signature has none. Describe an object's shape once with `@typedef` and
+  `@property`, and refer to it by name.
+- State what a returned promise resolves to and when it rejects. Say whether a
+  function changes an argument it was given.
+- **Block comments do not nest.** The first `*/` ends the comment, also inside
+  a path, a pattern such as `src/*/index.js`, or a regular expression. Write
+  such text in a `//` comment, or reword it.
+- A `//` comment is never documentation. Tools read only `/** ... */`.
+<!-- dexiotites:end-only -->
+
 <!-- dexiotites:only Other -->
 ### Other languages
 These rules are for a language that has no part of its own in this section.
@@ -298,6 +337,8 @@ fails on documentation findings only:
 | Python | ruff (pydocstyle, Google convention), `ruff-docstrings.toml` | `ruff check --select D .` |
 | Lua | lua-language-server (LuaLS), `luarc-docs.json`; `check_lua_docs.py` for the functions LuaLS passes | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` and `python3 scripts/check_lua_docs.py .` |
 | C++ | Doxygen 1.9 or newer, run by `check_cpp_docs.py` | `python3 scripts/check_cpp_docs.py .` |
+| TypeScript | `check_js_docs.py` | `python3 scripts/check_js_docs.py .` |
+| JavaScript | `check_js_docs.py` | `python3 scripts/check_js_docs.py .` |
 <!-- dexiotites:end-by-language -->
 
 A language with no row here has no doc linter; review is its only check.
@@ -314,6 +355,16 @@ for this gate, and Doxygen's output goes to a temporary folder. It checks the
 project's own C++ files, and reports a file with no `@file` comment. Code the
 project did not write is listed in `.cpp-docs-ignore`. When Doxygen is not
 installed, the script says so and exits with status 2: the gate has not passed.
+<!-- dexiotites:end-only -->
+
+<!-- dexiotites:only TypeScript, JavaScript -->
+`check_js_docs.py` requires a header comment on every file, and a `/** ... */`
+comment with one `@param` line per plain parameter on every top-level function
+and class, every function assigned to a top-level variable, every exported
+TypeScript type, and every method that is not private. It does not check
+functions declared inside other functions. Code the project did not write is
+listed in `.js-docs-ignore`. In a file with JSX, a quote or `//` in the text
+between tags can hide the rest of that line from the check.
 <!-- dexiotites:end-only -->
 
 - **New projects:** the gate must pass before you finish any change.

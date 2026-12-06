@@ -11,7 +11,8 @@ changed.
 Line breaks are ignored except where the language gives them meaning: in Kotlin, a
 line break outside `(...)` and `[...]` can end a statement, so it is kept as a token
 there and moving code across such a break counts as a code change. In C++ the end of a
-preprocessor directive is kept in the same way.
+preprocessor directive is kept in the same way, and in JavaScript and TypeScript a line
+break outside `(...)` and `[...]`, where it can end a statement.
 
 Usage:
     python3 comment_diff_check.py                         # all files changed vs HEAD
@@ -22,7 +23,10 @@ Exit status: 0 if every checked file is comment-only, 1 if code changed, 2 on us
 git errors. Under --strict a NEW or SKIP file also gives 1.
 
 Supported file types: .kt and .kts for Kotlin, .rs for Rust, .py for Python, .lua for Lua,
-and .cpp, .cc, .cxx, .hpp, .hh, .hxx, .ipp and .h for C++.
+and .cpp, .cc, .cxx, .hpp, .hh, .hxx, .ipp and .h for C++, .js, .mjs and .cjs for
+JavaScript, and .ts, .mts and .cts for TypeScript. Files with JSX, .jsx and .tsx, are not
+supported: text between JSX tags follows other rules, and reading it as code could pass a
+change to it as a comment.
 Other files report SKIP. A file that is untracked or newly added has no base version and
 reports NEW.
 Requires Python 3.9 or newer.
@@ -40,6 +44,7 @@ from pathlib import Path
 C_LIKE = {".kt", ".kts", ".rs"}
 LUA = {".lua"}
 CPP = {".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".ipp", ".h"}
+JS = {".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"}
 
 # Separates identifiers/numbers from punctuation so wrapping `f(a, b)` across lines
 # to comment individual parameters keeps the exact same token stream, while preserving
@@ -492,6 +497,152 @@ def strip_cpp(src: str) -> list[str]:
     return tokens
 
 
+_JS_WORD = re.compile(r"[A-Za-z_$][\w$]*|\.?\d[\w.]*")
+_JS_FLAGS = re.compile(r"[A-Za-z]*")
+# Words after which a `/` starts a regular expression, not a division.
+_JS_REGEX_AFTER = {"return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw",
+                   "case", "do", "else", "yield", "await"}
+
+
+def strip_js(src: str) -> list[str]:
+    """Return the code of a JavaScript or TypeScript file as tokens with comments removed.
+
+    Args:
+        src: Full source text of the file. It must not hold JSX.
+
+    Returns:
+        The tokens of the code, in order. A string, a regular expression and each text part
+        of a template literal is one token, kept verbatim; the code inside a template's
+        `${...}` is tokenized, and comments there are removed. Each run of line breaks
+        outside `(...)` and `[...]` becomes one `NL` token, because a line break there can
+        end a statement.
+    """
+    tokens, _ = _scan_js(src, 0, in_template=False)
+    collapsed: list[str] = []
+    for tok in tokens:
+        if tok == NL and (not collapsed or collapsed[-1] == NL):
+            continue
+        collapsed.append(tok)
+    while collapsed and collapsed[-1] == NL:
+        collapsed.pop()
+    return collapsed
+
+
+def _scan_js(src: str, i: int, in_template: bool) -> tuple[list[str], int]:
+    """Tokenize JavaScript from index `i`, to the end or to the `}` that closes a `${`.
+
+    Args:
+        src: Full source text.
+        i: Index to start at.
+        in_template: True when scanning the expression of a template literal's `${...}`.
+            The scan then stops after the matching `}`, and line breaks are not kept.
+
+    Returns:
+        The tokens found, and the index after the last character read.
+
+    A `/` starts a regular expression when what precedes it cannot end an expression: an
+    operator, an opening bracket, `}`, a word from `_JS_REGEX_AFTER`, or the start of the
+    file. If no closing `/` follows on the same line, it is read as a division.
+    """
+    tokens: list[str] = []
+    code: list[str] = []            # code text gathered since the last literal or comment
+    stack: list[str] = []           # open brackets, innermost last
+    last = ""                       # what came before: "", "word", "keyword", "close", "literal", "punct"
+    n = len(src)
+
+    def flush() -> None:
+        tokens.extend(TOKEN_RE.findall("".join(code)))
+        code.clear()
+
+    def line_break() -> None:
+        if not in_template and (not stack or stack[-1] == "{"):
+            flush()
+            tokens.append(NL)
+
+    if i == 0 and src.startswith("#!"):                         # an interpreter line
+        end = src.find("\n")
+        end = n if end == -1 else end
+        tokens.append(src[:end])
+        i = end
+    while i < n:
+        ch = src[i]
+        if ch == "\n":
+            line_break()
+            code.append(" ")
+            i += 1
+        elif ch in " \t\r\f\v":
+            code.append(ch)
+            i += 1
+        elif src.startswith("//", i):
+            end = src.find("\n", i)
+            i = n if end == -1 else end
+            code.append(" ")
+        elif src.startswith("/*", i):
+            end = src.find("*/", i + 2)
+            end = n if end == -1 else end + 2
+            if "\n" in src[i:end]:
+                line_break()                                    # such a comment counts as a line break
+            code.append(" ")
+            i = end
+        elif ch in "\"'":
+            j = i + 1
+            while j < n and src[j] != "\n" and src[j] != ch:
+                j += 2 if src[j] == "\\" and j + 1 < n else 1
+            j = min(j + 1, n) if j < n and src[j] == ch else j
+            flush()
+            tokens.append(src[i:j])
+            i, last = j, "literal"
+        elif ch == "`":
+            flush()
+            j = start = i + 1
+            while j < n and src[j] != "`":
+                if src[j] == "\\" and j + 1 < n:
+                    j += 2
+                elif src.startswith("${", j):
+                    tokens.append("`" + src[start:j] + "${")
+                    inner, j = _scan_js(src, j + 2, in_template=True)
+                    tokens.extend(inner)
+                    start = j
+                else:
+                    j += 1
+            tokens.append("`" + src[start:j] + "`")
+            i, last = min(j + 1, n), "literal"
+        elif ch == "/" and last in ("", "punct", "keyword"):
+            j, in_class = i + 1, False
+            while j < n and src[j] != "\n" and (in_class or src[j] != "/"):
+                if src[j] == "\\" and j + 1 < n:
+                    j += 1
+                elif src[j] in "[]":
+                    in_class = src[j] == "["
+                j += 1
+            if j < n and src[j] == "/":
+                flags = _JS_FLAGS.match(src, j + 1)
+                flush()
+                tokens.append(src[i:flags.end()])
+                i, last = flags.end(), "literal"
+            else:
+                code.append(ch)
+                i, last = i + 1, "punct"
+        else:
+            word = _JS_WORD.match(src, i)
+            if word:
+                code.append(word.group(0))
+                i, last = word.end(), ("keyword" if word.group(0) in _JS_REGEX_AFTER else "word")
+                continue
+            if ch in "([{":
+                stack.append(ch)
+            elif ch in ")]}":
+                if ch == "}" and in_template and not stack:
+                    flush()
+                    return tokens, i + 1
+                if stack:
+                    stack.pop()
+            code.append(ch)
+            i, last = i + 1, ("close" if ch in ")]" else "punct")
+    flush()
+    return tokens, i
+
+
 def _is_str_expr(stmt: ast.stmt) -> bool:
     """True if `stmt` is a bare string literal statement (`Expr(Constant(str))`)."""
     return (
@@ -534,8 +685,8 @@ def code_only(path: str, src: str) -> tuple[str, list[str]] | None:
 
     Returns:
         A pair of kind and items, or None for an unsupported file type. The kind is
-        `tokens` for Kotlin, Rust, Lua and C++ and `ast` for Python; two versions of a file hold
-        the same code exactly when their items are equal.
+        `tokens` for Kotlin, Rust, Lua, C++, JavaScript and TypeScript, and `ast` for Python;
+        two versions of a file hold the same code exactly when their items are equal.
     """
     ext = Path(path).suffix
     if ext in C_LIKE:
@@ -544,6 +695,8 @@ def code_only(path: str, src: str) -> tuple[str, list[str]] | None:
         return ("tokens", strip_lua(src))
     if ext in CPP:
         return ("tokens", strip_cpp(src))
+    if ext in JS:
+        return ("tokens", strip_js(src))
     if ext == ".py":
         return ("ast", strip_python(src))
     return None

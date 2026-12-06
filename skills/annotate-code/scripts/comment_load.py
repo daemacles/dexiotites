@@ -11,8 +11,8 @@ Usage:
     python3 comment_load.py [--fail-over SCORE] FILE [FILE ...]
 
 Doc comments recognized: `/** ... */` (Kotlin), `///` and `//!` runs (Rust), triple-quoted
-docstrings (Python), `---` runs (Lua), and `/** ... */`, `/*! ... */`, `///` and `//!` (C++).
-Other file types are reported as SKIP.
+docstrings (Python), `---` runs (Lua), `/** ... */`, `/*! ... */`, `///` and `//!` (C++), and
+`/** ... */` (JavaScript, TypeScript). Other file types are reported as SKIP.
 
 Warnings (the number in brackets is the rule in section 10):
     W1 [10.2.1]  first sentence contains a code name, a number or a path
@@ -47,6 +47,9 @@ DOC_PATTERNS = {
 # C++ has two doc-comment forms, so its pattern has two groups; the one that matched is used.
 _CPP_DOC = re.compile(r"/\*[*!](.*?)\*/|((?:^[ \t]*//[/!][^\n]*\n)+)", re.S | re.M)
 DOC_PATTERNS.update({suffix: _CPP_DOC for suffix in (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".ipp", ".h")})
+# JSDoc and TSDoc comments have the same form as KDoc.
+DOC_PATTERNS.update({suffix: DOC_PATTERNS[".kt"]
+                     for suffix in (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")})
 LINE_PREFIX = re.compile(r"^\s*(?:\*|//[/!]|---)? ?")
 TAG_LINE = re.compile(r"^\s*(?:[@\\]\w+|---@|\w[\w ]*:\s*$|#+ )")
 CODE_NAME = re.compile(r"`[^`\n]+`|\[[A-Za-z_][\w.]*\]")

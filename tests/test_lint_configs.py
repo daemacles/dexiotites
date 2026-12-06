@@ -199,6 +199,34 @@ class TestDocLinterConfigs(unittest.TestCase):
                         self.assertIn(finding, res.stdout)
 
 
+class TestJsGate(unittest.TestCase):
+    """`check_js_docs.py` on a compliant and a non-compliant project, by the guide's command."""
+
+    def test_gate(self) -> None:
+        self.assertEqual(gate_commands("TypeScript"), gate_commands("JavaScript"))
+        (gate,) = gate_commands("TypeScript")
+        with tempfile.TemporaryDirectory() as tmp:
+            for case, should_pass in (("good", True), ("bad", False)):
+                proj = Path(tmp) / case
+                shutil.copytree(FIXTURES / "js" / case, proj)
+                (proj / "scripts").mkdir()
+                shutil.copy(LINT / "check_js_docs.py", proj / "scripts" / "check_js_docs.py")
+                res = _run(gate, proj)
+                self.assertEqual(res.returncode == 0, should_pass, f"{case}:\n{res.stdout}{res.stderr}")
+                if should_pass:
+                    self.assertEqual(res.stdout, "js docs: no findings (2 files)\n")
+                    continue
+                for finding in ("src/geo.ts:1: the file must start with a header comment",
+                                "src/geo.ts:3: type `Point` has no `/** */` doc comment",
+                                "src/geo.ts:8: function `area` has no `/** */` doc comment",
+                                "src/geo.ts:17: function `perimeter` has no `@param heightM` line",
+                                "src/geo.ts:21: function `distance` has no `/** */` doc comment",
+                                "src/geo.ts:25: method `Track.add` has no `/** */` doc comment",
+                                "src/geo.ts:27: method `Track.length` has no `/** */` doc comment"):
+                    self.assertIn(finding, res.stdout)
+                self.assertIn("7 finding(s)", res.stdout)
+
+
 # A stand-in for Doxygen. It reads the configuration from standard input, as the real program
 # does when its argument is `-`, and writes the warnings named in FAKE_DOXYGEN_WARNINGS to the
 # log file the configuration names. FAKE_DOXYGEN_STATUS sets its exit status.

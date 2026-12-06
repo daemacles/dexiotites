@@ -29,6 +29,7 @@ What it puts in a project. All of it is plain files, so a fresh clone needs noth
                                        ruff.toml (Python), .luarc.json and
                                        scripts/check_lua_docs.py (Lua),
                                        scripts/check_cpp_docs.py (C++; it runs Doxygen),
+                                       scripts/check_js_docs.py (TypeScript, JavaScript),
                                        config/detekt/detekt-comments.yml (Kotlin)
     scripts/check_portable_paths.py    the engineering guide's finish gate, in every project:
     scripts/check_markdown_width.py    no home-directory paths, and Markdown wrapped at 80
@@ -142,13 +143,14 @@ LANGUAGES: dict[str, tuple[str, ...]] = {
     "Python": (".py",),
     "Lua": (".lua",),
     "C++": (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".ipp", ".h"),
+    "TypeScript": (".ts", ".mts", ".cts", ".tsx"),
+    "JavaScript": (".js", ".mjs", ".cjs", ".jsx"),
 }
 # The name the guide's general rules go by, for source in a language not listed above.
 OTHER = "Other"
 # Suffixes of source files in languages that have no rules of their own.
 OTHER_SUFFIXES = (
-    ".c", ".js", ".mjs", ".cjs",
-    ".jsx", ".ts", ".mts", ".cts", ".tsx", ".go", ".java", ".cs", ".swift", ".m", ".mm", ".rb",
+    ".c", ".go", ".java", ".cs", ".swift", ".m", ".mm", ".rb",
     ".php", ".pl", ".sh", ".bash", ".zsh", ".fish", ".ps1", ".r", ".jl", ".scala", ".dart",
     ".ex", ".exs", ".erl", ".hs", ".ml", ".fs", ".zig", ".nim", ".sql", ".vue", ".svelte",
 )
@@ -218,6 +220,10 @@ LINT_CONFIGS = (
     # C++ has no config file: the script holds Doxygen's settings and runs it.
     LintConfig("C++", LANGUAGES["C++"], "check_cpp_docs.py", "scripts/check_cpp_docs.py",
                tool="doxygen", tool_url="https://www.doxygen.nl/download.html"),
+    # No linter this installer sets up requires doc comments in these two languages, so
+    # one script of ours checks both.
+    LintConfig("TypeScript and JavaScript", (*LANGUAGES["TypeScript"], *LANGUAGES["JavaScript"]),
+               "check_js_docs.py", "scripts/check_js_docs.py"),
     # The finish gate of the engineering guide: two scripts. They are no doc linters, but they
     # are installed, updated and switched off with `--no-lint` the same way.
     LintConfig("Every project", (), "check_portable_paths.py", "scripts/check_portable_paths.py"),

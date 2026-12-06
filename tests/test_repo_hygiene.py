@@ -242,6 +242,14 @@ class TestRepoHygiene(unittest.TestCase):
                     self.fail(f"Invalid JSON in {path.relative_to(REPO_ROOT)}: {exc}")
 
 
+    def test_mutation_audit_runs_every_test_module(self) -> None:
+        """A test module the audit does not list is never run against a mutant."""
+        audit = (REPO_ROOT / "tests" / "mutation_audit.py").read_text(encoding="utf-8")
+        listed = re.search(r"^MODULES = \[(.*?)\]", audit, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(listed)
+        modules = set(re.findall(r'"(test_\w+)"', listed.group(1)))
+        self.assertEqual(modules, {path.stem for path in (REPO_ROOT / "tests").glob("test_*.py")})
+
     def test_checker_languages_are_documented_everywhere(self) -> None:
         """Every extension the checker supports appears wherever supported types are listed."""
         sys.path.insert(0, str(CHECKER_DIR))
@@ -249,7 +257,7 @@ class TestRepoHygiene(unittest.TestCase):
             import comment_diff_check as cdc
         finally:
             sys.path.remove(str(CHECKER_DIR))
-        supported = sorted(cdc.C_LIKE | cdc.LUA | {".py"})
+        supported = sorted(cdc.C_LIKE | cdc.LUA | cdc.CPP | cdc.JS | {".py"})
         for ext in supported:
             self.assertIsNotNone(cdc.code_only("x" + ext, ""), f"code_only does not handle {ext}")
         places = {

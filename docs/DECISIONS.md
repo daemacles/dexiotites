@@ -193,6 +193,28 @@ scripted in Lua.
   - The comment-only checker has its own C++ lexer, not the Kotlin and Rust
     one: C++ comments do not nest, a backslash joins lines, and the end of a
     preprocessor directive matters.
+- **TypeScript and JavaScript are the sixth and seventh languages
+  (2026-12-06).** They are two entries, so a project gets TSDoc rules, JSDoc
+  rules or both: the two differ in where a parameter's type is written.
+  - The doc gate is a script of ours, `check_js_docs.py`, shared by both
+    languages. Biome 2.6.10 was installed and read: it has no rule that
+    requires a doc comment. The maintainer chose Biome for bug patterns plus
+    this script until Biome has such a rule. ESLint with a JSDoc plugin was the
+    alternative; it needs a Node toolchain and a config that competes with the
+    project's own.
+  - The script reads text, not a syntax tree. It checks declarations at the
+    top level of a file and methods of top-level classes, and nothing inside a
+    function. Known misses: a function assigned to a variable whose type
+    annotation holds `=>`; an anonymous default-exported class; text between
+    JSX tags, which is read as code.
+  - **Checked against real code, not against a reference tool.** It ran over
+    1500 files from installed npm packages without a crash; 28 findings drawn
+    at random were all real declarations. Nothing measured what it misses.
+  - The comment-only checker supports `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` and
+    `.cts`. It refuses `.jsx` and `.tsx`: text between JSX tags cannot be told
+    from code without parsing, and a checker that guards behavior must not
+    guess. The doc gate does read those files, because a wrong guess there
+    costs one missed or one false finding, not a changed program.
 - **Both shipped rule files are `always_on`.** Antigravity loads a file in
   `.agents/rules/` only if it starts with trigger frontmatter (E15). The pointer
   to a legacy `PROJECT_INSTRUCTIONS.md` applies before any task, and the

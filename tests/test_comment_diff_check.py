@@ -294,6 +294,88 @@ struct P {
             self.assertEqual(cdc.code_only("f" + suffix, "/* c */ int x; // d\n"), ("tokens", ["int", "x", ";"]))
 
 
+class TestJsStrip(unittest.TestCase):
+    def same(self, a: str, b: str) -> None:
+        self.assertEqual(cdc.strip_js(a), cdc.strip_js(b))
+
+    def differ(self, a: str, b: str) -> None:
+        self.assertNotEqual(cdc.strip_js(a), cdc.strip_js(b))
+
+    def test_comments_and_parameter_wrapping_are_not_code(self) -> None:
+        before = "export function scale(value, factor) {\n  return value * factor;\n}\nconst k = 2;\n"
+        after = """/** @file Scaling helpers. */
+
+/**
+ * Scales a value.
+ * @param {number} value the input, in counts
+ */
+export function scale(
+  value,   // in counts
+  factor   /* unitless */
+) {
+  // multiply
+  return value * factor; // done
+}
+/** The default factor. */
+const k = 2;
+"""
+        self.same(before, after)
+        self.differ(before, after.replace("value * factor", "value + factor"))
+        typed = "function f<T>(a: T, b: Array<string>): Promise<void> {}\n"
+        self.same(typed, "/** Doc. */\nfunction f<T>(\n  a: T, // first\n  b: Array<string>\n): Promise<void> {}\n")
+
+    def test_comment_markers_inside_strings_are_code(self) -> None:
+        base = "const u = \"http://example.com/*x*/\"; const q = '\\'// no'; const e = \"a\\\"//b\";\nlet y = 1;\n"
+        self.same(base, base.replace("let y", "// about y\nlet y"))
+        self.differ(base, base.replace("example.com", "example.org"))
+        self.differ(base, base.replace("// no", "// yes"))
+        self.differ(base, base.replace("//b", "//c"))
+
+    def test_template_literals_keep_text_and_lex_their_expressions(self) -> None:
+        base = "const t = `a // not a comment ${ f(`inner /* no */ ${x}`) } tail`;\nlet z = 0;\n"
+        self.same(base, base.replace("${ f(", "${ /* call */ f("))
+        self.same(base, base + "// after\n")
+        self.differ(base, base.replace("// not a comment", "// changed"))
+        self.differ(base, base.replace("/* no */", "/* yes */"))
+        self.differ(base, base.replace("let z = 0;", "let z = 1;"))
+        escaped = "const s = `tick \\` and \\${not} // text`; let w = 1; // real\n"
+        self.same(escaped, escaped.replace("// real", "// other"))
+        self.differ(escaped, escaped.replace("// text", "// changed"))
+
+    def test_regular_expressions_are_not_comments_and_division_is_not_a_regex(self) -> None:
+        base = "const re = /https?:\\/\\/[^/]+\\/\\/x/gi; const r2 = x.match(/[/]\\/\\//); // note\nlet a = b / c / d; // ratio\n"
+        self.same(base, base.replace("// note", "// other").replace("// ratio", "// changed"))
+        self.differ(base, base.replace("[^/]+", "[^/]*"))
+        self.differ(base, base.replace("b / c / d", "b / c * d"))
+        after_keyword = "function f(s) { return /\\/\\/ x/.test(s); }\nlet k = 1;\n"
+        self.same(after_keyword, after_keyword + "// tail\n")
+        self.differ(after_keyword, after_keyword.replace("// x", "// y").replace("\\/\\/ x", "\\/\\/ y"))
+        # After a value, `/` divides: the rest of the line must still be read as code.
+        # An unescaped `//` inside a character class does not start a comment.
+        self.differ("const r = /[//]/; let k = 1;\n", "const r = /[//]/; let k = 2;\n")
+        # A `/` after a name divides, also when a later `/` on the line could close a regex.
+        self.same("let q = a / 2; // one / two\n", "let q = a / 2; // 1 / 2 other\n")
+        divide = "let q = (a + b) / 2; let m = arr[0] / n; // halves\n"
+        self.same(divide, divide.replace("// halves", "// other"))
+        self.differ(divide, divide.replace("/ n", "/ m"))
+
+    def test_line_breaks_that_can_end_a_statement_are_kept(self) -> None:
+        self.differ("function f() {\n  return\n  x\n}\n", "function f() {\n  return x\n}\n")
+        self.differ("let a = b\n(c)\n", "let a = b (c)\n")
+        # Inside parentheses and square brackets a line break ends nothing.
+        self.same("f(a, b); let v = [1, 2];\n", "f(\n  a,\n  b\n); let v = [\n  1,\n  2\n];\n")
+        # A comment line between statements adds no break; a block comment with a line break is one.
+        self.same("a()\nb()\n", "a()\n// between\n\n/* and\n   more */\nb()\n")
+        self.differ("let x = a /* one line */ + b\n", "let x = a /* two\nlines */ + b\n")
+
+    def test_dispatch_and_unsupported_jsx(self) -> None:
+        for suffix in sorted(cdc.JS):
+            self.assertEqual(cdc.code_only("f" + suffix, "/* c */ let x; // d\n"), ("tokens", ["let", "x", ";"]))
+        for suffix in (".jsx", ".tsx"):
+            self.assertIsNone(cdc.code_only("f" + suffix, "let x;"), f"{suffix} holds JSX text, which is not lexed")
+        self.assertEqual(cdc.strip_js("#!/usr/bin/env node\n// c\nmain()\n"), ["#!/usr/bin/env node", "\n", "main", "(", ")"])
+
+
 class TestCliGitIntegration(unittest.TestCase):
     def test_strict_flag_catches_skip_and_new(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

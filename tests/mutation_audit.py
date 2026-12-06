@@ -51,8 +51,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 _FAILED_TEST = re.compile(r"^(?:FAIL|ERROR): \S+ \(tests\.([\w.]+)\)", re.M)
 # Fast modules first: the audit stops at the first module that fails.
 MODULES = ["test_repo_hygiene", "test_sync_classify", "test_comment_diff_check", "test_comment_load",
-           "test_check_lua_docs", "test_check_portable_paths", "test_check_markdown_width", "test_install",
-           "test_lint_configs"]
+           "test_check_lua_docs", "test_check_js_docs", "test_check_portable_paths",
+           "test_check_markdown_width", "test_install", "test_lint_configs"]
 
 INSTALL = "install.py"
 GUIDE = "instructions/COMMENTING.md"
@@ -67,6 +67,7 @@ EMBEDDED_IN = {
 LUA_DOCS = "instructions/lint/check_lua_docs.py"
 PATHS = "instructions/lint/check_portable_paths.py"
 MDW = "instructions/lint/check_markdown_width.py"
+JSD = "instructions/lint/check_js_docs.py"
 ENG_GUIDE = "instructions/SOFTWARE-ENGINEERING.md"
 
 # (id, description, file, text to find exactly once, replacement). A replacement of None
@@ -240,6 +241,51 @@ MUTATIONS: list[dict] = [
          file=INSTALL, needs="python3", old="        if cfg.tool and shutil.which(cfg.tool) is None:", new="        if False:"),
     dict(id="cpp-voice-score-skips-line-comments", why="the voice score ignores /// doc comments in C++",
          file="skills/annotate-code/scripts/comment_load.py", old='|((?:^[ \\t]*//[/!][^\\n]*\\n)+)", re.S | re.M)', new='", re.S | re.M)'),
+    # ---- JavaScript and TypeScript --------------------------------------------------
+    dict(id="js-template-text-read-as-code", why="JS checker lexes a template literal's text as code, so a // in it hides the rest of the line",
+         file=CHECKER, old='        elif ch == "`":\n            flush()', new='        elif ch == "\\0":\n            flush()'),
+    dict(id="js-regex-read-as-division", why="JS checker never reads /.../ as a regular expression, so a // inside one starts a comment",
+         file=CHECKER, old='        elif ch == "/" and last in ("", "punct", "keyword"):', new='        elif ch == "/" and last in ("never",):'),
+    dict(id="js-division-read-as-regex", why="JS checker reads a / after a name as the start of a regular expression",
+         file=CHECKER, old='        elif ch == "/" and last in ("", "punct", "keyword"):', new='        elif ch == "/" and last in ("", "punct", "keyword", "word", "close"):'),
+    dict(id="js-line-end-lost", why="JS checker accepts a statement-ending line break removed or added",
+         file=CHECKER, old='        if not in_template and (not stack or stack[-1] == "{"):\n            flush()\n            tokens.append(NL)', new='        if False:\n            flush()\n            tokens.append(NL)'),
+    dict(id="js-param-wrapping-rejected", why="JS checker rejects a parameter list wrapped to attach comments",
+         file=CHECKER, old='        if not in_template and (not stack or stack[-1] == "{"):\n            flush()\n            tokens.append(NL)', new='        if not in_template:\n            flush()\n            tokens.append(NL)'),
+    dict(id="js-not-dispatched", why="JavaScript and TypeScript files are reported as an unsupported type",
+         file=CHECKER, old='    if ext in JS:\n        return ("tokens", strip_js(src))\n', new=""),
+    dict(id="js-gate-accepts-missing-doc", why="the JS gate passes a function with no doc comment",
+         file=JSD, old='            findings.append((line_of(start), f"{what} has no `/** */` doc comment"))', new="            pass"),
+    dict(id="js-gate-accepts-missing-param", why="the JS gate passes a doc comment that leaves a parameter out",
+         file=JSD, old="                if name not in named:", new="                if False:"),
+    dict(id="js-gate-accepts-missing-header", why="the JS gate passes a file with no header comment",
+         file=JSD, old='        findings.append((1, "the file must start with a header comment"))', new="        pass"),
+    dict(id="js-gate-header-documents-first-declaration", why="the JS gate takes the file header for the first declaration's doc comment",
+         file=JSD, old="            return docs[k] if k != header else None", new="            return docs[k]"),
+    dict(id="js-gate-reads-strings-as-code", why="the JS gate counts a brace inside a string as the start of a block",
+         file=JSD, old='            blank(i + 1, j)\n            i, last = min(j + 1, n), "literal"', new='            i, last = min(j + 1, n), "literal"'),
+    dict(id="js-gate-reads-templates-as-code", why="the JS gate reports a declaration that is text inside a template literal",
+         file=JSD, old="            blank(i + 1, end - 1)", new="            pass"),
+    dict(id="js-gate-reads-regex-as-code", why="the JS gate counts a brace inside a regular expression as the start of a block",
+         file=JSD, old='        elif ch == "/" and last in ("", "punct", "keyword"):', new='        elif ch == "/" and last in ("never",):'),
+    dict(id="js-gate-skips-methods", why="the JS gate checks no class methods",
+         file=JSD, old="                        if at > brace and depth_at[at] == 1:", new="                        if False:"),
+    dict(id="js-gate-checks-private-methods", why="the JS gate demands doc comments on private methods",
+         file=JSD, old='    if name in _NOT_MEMBERS or name.startswith("#") or {"private", "protected", "set"} & set(modifiers):', new="    if name in _NOT_MEMBERS:"),
+    dict(id="js-gate-checks-nested-functions", why="the JS gate demands doc comments on functions declared inside functions",
+         file=JSD, old="        if depth_at[start] == 0:", new="        if True:"),
+    dict(id="js-gate-checks-every-overload", why="the JS gate demands a doc comment on every TypeScript overload",
+         file=JSD, old="        if what in seen:\n            return\n", new=""),
+    dict(id="js-gate-checks-vendored-code", why="the JS gate checks vendored code the project did not write",
+         file=JSD, old='            if pattern.endswith("/") and name.startswith(pattern):\n                return False', new='            if False:\n                return False'),
+    dict(id="js-gate-checks-declaration-files", why="the JS gate checks generated .d.ts and minified files",
+         file=JSD, old='        if path.suffix not in SUFFIXES or name.endswith((".d.ts", ".d.mts", ".d.cts", ".min.js")):', new="        if path.suffix not in SUFFIXES:"),
+    dict(id="js-gate-not-installed", why="a TypeScript project gets rules that name a gate script it was not given",
+         file=INSTALL, old='    LintConfig("TypeScript and JavaScript", (*LANGUAGES["TypeScript"], *LANGUAGES["JavaScript"]),\n               "check_js_docs.py", "scripts/check_js_docs.py"),\n', new=""),
+    dict(id="js-counted-as-other-language", why="a JavaScript project gets only the general rules",
+         file=INSTALL, old='    "JavaScript": (".js", ".mjs", ".cjs", ".jsx"),\n', new=""),
+    dict(id="js-voice-score-skips-jsdoc", why="the voice score ignores doc comments in JavaScript and TypeScript",
+         file="skills/annotate-code/scripts/comment_load.py", old='                     for suffix in (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")})', new="                     for suffix in ()})"),
     # ---- guidance for the project's languages only ------------------------------------
     dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
          file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | set(manifest.get("files", {}))', new="    owned = set()"),
@@ -631,6 +677,38 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestLanguages.test_cpp_project_gets_its_rules_its_gate_and_a_note_when_doxygen_is_missing",
     "cpp-voice-score-skips-line-comments":
         "test_comment_load.TestSentenceRules.test_each_supported_language_is_read",
+    "js-template-text-read-as-code":
+        "test_comment_diff_check.TestJsStrip.test_template_literals_keep_text_and_lex_their_expressions",
+    "js-line-end-lost": "test_comment_diff_check.TestJsStrip.test_line_breaks_that_can_end_a_statement_are_kept",
+    "js-param-wrapping-rejected":
+        "test_comment_diff_check.TestJsStrip.test_comments_and_parameter_wrapping_are_not_code",
+    "js-not-dispatched": "test_repo_hygiene.TestRepoHygiene.test_checker_languages_are_documented_everywhere",
+    "js-gate-accepts-missing-doc": "test_lint_configs.TestJsGate.test_gate",
+    "js-gate-accepts-missing-header": "test_check_js_docs.TestWhatNeedsADocComment.test_file_header",
+    "js-gate-skips-methods": "test_lint_configs.TestJsGate.test_gate",
+    "js-gate-not-installed": "test_install.TestLanguages.test_typescript_and_javascript_share_one_gate_script",
+    "js-counted-as-other-language":
+        "test_install.TestLanguages.test_typescript_and_javascript_share_one_gate_script",
+    "js-voice-score-skips-jsdoc": "test_comment_load.TestSentenceRules.test_each_supported_language_is_read",
+    "js-regex-read-as-division":
+        "test_comment_diff_check.TestJsStrip.test_regular_expressions_are_not_comments_and_division_is_not_a_regex",
+    "js-division-read-as-regex":
+        "test_comment_diff_check.TestJsStrip.test_regular_expressions_are_not_comments_and_division_is_not_a_regex",
+    "js-gate-header-documents-first-declaration":
+        "test_check_js_docs.TestWhatNeedsADocComment.test_classes_and_their_methods",
+    "js-gate-accepts-missing-param":
+        "test_check_js_docs.TestWhatNeedsADocComment.test_each_plain_parameter_needs_a_param_line",
+    "js-gate-reads-strings-as-code": "test_check_js_docs.TestTextThatIsNotCode.test_code_after_such_text_is_still_read",
+    "js-gate-reads-regex-as-code": "test_check_js_docs.TestTextThatIsNotCode.test_code_after_such_text_is_still_read",
+    "js-gate-reads-templates-as-code":
+        "test_check_js_docs.TestTextThatIsNotCode.test_declarations_inside_literals_and_comments_are_ignored",
+    "js-gate-checks-private-methods": "test_check_js_docs.TestWhatNeedsADocComment.test_classes_and_their_methods",
+    "js-gate-checks-nested-functions":
+        "test_check_js_docs.TestWhatNeedsADocComment.test_nested_functions_are_not_checked",
+    "js-gate-checks-every-overload":
+        "test_check_js_docs.TestWhatNeedsADocComment.test_only_the_first_overload_is_checked",
+    "js-gate-checks-vendored-code": "test_check_js_docs.TestFilesAndCommandLine.test_which_files_are_read",
+    "js-gate-checks-declaration-files": "test_check_js_docs.TestFilesAndCommandLine.test_which_files_are_read",
 }
 
 

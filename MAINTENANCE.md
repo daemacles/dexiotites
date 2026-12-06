@@ -220,6 +220,21 @@ Projects report faults and suggestions as GitHub issues
      inside a Lua long comment).
   6. A comment that swallows code: a C++ `//` comment whose line ends in a
      backslash runs on to the next line.
+  7. A character whose meaning depends on what came before it: in JavaScript
+     and TypeScript a `/` starts a regular expression after an operator and
+     divides after a value, and a regular expression may hold `//`, quotes and
+     braces.
+  8. Literals that hold code: a JavaScript template literal's `${...}` is code
+     inside text, and may hold further templates.
+- **A lexer that masks text must be tested through what the masking protects.**
+  A scanner that only matches at line starts never sees a declaration inside a
+  one-line string, so a test of that proves nothing; a brace inside the string
+  does change the block depth. *(Two mutants of `check_js_docs.py` survived
+  until its tests used braces.)*
+- **`tests/mutation_audit.py` lists the test modules it runs.** A new test
+  module must be added to `MODULES`; a hygiene test compares the list with the
+  files. *(`test_check_js_docs` was missing, and nine mutants survived that its
+  tests catch.)*
 - **A gate that needs a tool this repo cannot install is tested with a
   stand-in:** a small program on the test's `PATH` that plays the tool, plus one
   test that runs the real tool where it exists. Say in the README that the real

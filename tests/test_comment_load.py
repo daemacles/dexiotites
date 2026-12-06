@@ -89,6 +89,9 @@ class TestSentenceRules(unittest.TestCase):
         for suffix in (".cpp", ".hpp", ".h"):
             self.assertEqual(sorted(warnings_for(suffix, block)[1]), ["W1", "W2", "W3"])
             self.assertEqual(sorted(warnings_for(suffix, lines)[1]), ["W1", "W2"])
+        jsdoc = "/**\n * Adds `a`, `b` and `c` (wrapping).\n * @param {number} a the `1` value (ignored)\n */\nfunction f(a) {}\n"
+        for suffix in (".js", ".mjs", ".ts", ".tsx"):
+            self.assertEqual(sorted(warnings_for(suffix, jsdoc)[1]), ["W1", "W2", "W3"])
         self.assertEqual(warnings_for(".cc", "/* a plain comment with `a`, `b`, `c` */\n// and `1`\nint x;\n")[0], 0)
 
     def test_report_is_advisory_unless_a_limit_is_given(self) -> None:

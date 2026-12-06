@@ -12,7 +12,7 @@ workflow skills built along the way.
 | `instructions/AGENTIC-ENGINEERING.md`, `instructions/AGENT-HARNESSES.md` | Opt-in guides for projects that agents build from written specs, and for projects that build agent tooling. Installed with `--with-agentic`. |
 | `instructions/rules/` | Rule files the installer copies into a project's `.agents/rules/`: the opt-in personal defaults, and a pointer rule kept for projects that still use `PROJECT_INSTRUCTIONS.md`. |
 | `instructions/AGENTS-commenting-section.md`, `instructions/AGENTS-engineering-section.md` | Short sections the installer places in a project's `AGENTS.md` so every agent session loads the core rules of each guide. `instructions/AGENTS-agentic-section.md` joins them with `--with-agentic`. |
-| `instructions/lint/` | Doc-linter configs that enforce the mechanical part of the commenting standard (Kotlin, Rust, Python, Lua, C++), and the engineering guide's gate scripts. See [Doc linters](#doc-linters-tier-1). |
+| `instructions/lint/` | Doc-linter configs that enforce the mechanical part of the commenting standard (Kotlin, Rust, Python, Lua, C++, TypeScript, JavaScript), and the engineering guide's gate scripts. See [Doc linters](#doc-linters-tier-1). |
 | `skills/` | One folder per skill (see [Skills](#skills)). |
 | `MAINTENANCE.md` | Authoring and review checklist for updating skills, instructions, and verifiers (especially with smaller models). |
 | `docs/DECISIONS.md` | Why the repo is built as it is: decisions and their reasons, the evidence that changed a decision, and open threads. Not installed into projects. |
@@ -44,7 +44,7 @@ The standard has four parts, from most to least judgment:
    comments only.
 4. A doc linter (Tier 1): mechanically checks that public declarations are
    documented and that documented parameters match the code. Supported
-   languages: Kotlin, Rust, Python, Lua, C++.
+   languages: Kotlin, Rust, Python, Lua, C++, TypeScript, JavaScript.
 
 How each agent finds them:
 - **Antigravity** reads `AGENTS.md` and discovers skills in
@@ -236,6 +236,7 @@ prints what to merge by hand.
 | Lua | `instructions/lint/luarc-docs.json` as `.luarc.json`, and `instructions/lint/check_lua_docs.py` as `scripts/check_lua_docs.py`. | An existing `.luarc.json`: merge the two `diagnostics.*` objects into it. The checker script is installed either way. | `lua-language-server --check=. --checklevel=Warning --configpath=.luarc.json` and `python3 scripts/check_lua_docs.py .` |
 | Kotlin | `instructions/lint/detekt-comments.yml` as `config/detekt/detekt-comments.yml`. | The Gradle plugin block below. | `./gradlew detekt` |
 | C++ | `instructions/lint/check_cpp_docs.py` as `scripts/check_cpp_docs.py`. It holds Doxygen's settings and runs Doxygen, so no Doxyfile is added. | Installing Doxygen 1.9 or newer (https://www.doxygen.nl/download.html); the installer prints a note when it is not on the PATH. Vendored code goes in `.cpp-docs-ignore`. | `python3 scripts/check_cpp_docs.py .` |
+| TypeScript, JavaScript | `instructions/lint/check_js_docs.py` as `scripts/check_js_docs.py`, once for both languages. | Nothing. Vendored code goes in `.js-docs-ignore`. | `python3 scripts/check_js_docs.py .` |
 
 Clippy checks presence and `# Errors`/`# Panics`/`# Safety`/`SAFETY:`; rustdoc
 checks `[links]`. The Rust gate denies only the documentation lints, so clippy's
@@ -248,6 +249,15 @@ named function for a description and one `---@param` line per parameter, and
 every file for a header. It skips the folders listed in `workspace.ignoreDir` of
 the project's `.luarc.json`, so both commands leave out the same files. It needs
 Python 3.9 or newer.
+
+**TypeScript and JavaScript gate.** No linter this installer sets up requires
+doc comments in these languages: Biome, which the bug-pattern profile uses, has
+no such rule. `check_js_docs.py` fills the gap until it has one. It requires a
+header comment on every file, and a `/** ... */` comment with one `@param` line
+per plain parameter on top-level functions and classes, functions assigned to
+top-level variables, exported TypeScript types, and methods that are not
+private. It does not look inside functions. In a file with JSX, text between
+tags is read as code, so a quote or `//` there can hide the rest of that line.
 
 **C++ gate.** Doxygen is the only widely used tool that reports a declaration
 with no doc comment; the compiler's `-Wdocumentation` checks only comments that
@@ -373,7 +383,7 @@ the project's names and kept its machinery as an unstated requirement.
 | Claude Code (project install) | `/annotate-code path/to/File.kt`, or ask: "annotate `src/tracking/` per COMMENTING.md". |
 | Antigravity (project or global install) | Ask in plain language ("annotate `src/tracking/` per COMMENTING.md"). The agent activates the skill from its description. |
 | Claude desktop app (account skill) | Connect the project folder, then `/annotate-code <path>` or ask. The account version writes its embedded checker to a temporary file. |
-| By hand | `python3 .agents/skills/annotate-code/scripts/comment_diff_check.py --strict <files>` from the project root. With `--strict`, exit code 0 guarantees every named file is a supported type (`.kt`, `.kts`, `.rs`, `.py`, `.lua`, or for C++ `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.ipp`, `.h`), has a `HEAD` baseline, and changed comments only. Without `--strict`, unsupported (`SKIP`) and untracked (`NEW`) files are reported without failing whole-repo `git diff` scans. |
+| By hand | `python3 .agents/skills/annotate-code/scripts/comment_diff_check.py --strict <files>` from the project root. With `--strict`, exit code 0 guarantees every named file is a supported type (`.kt`, `.kts`, `.rs`, `.py`, `.lua`, for C++ `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.ipp`, `.h`, for JavaScript `.js`, `.mjs`, `.cjs`, or for TypeScript `.ts`, `.mts`, `.cts`; files with JSX, `.jsx` and `.tsx`, are not supported), has a `HEAD` baseline, and changed comments only. Without `--strict`, unsupported (`SKIP`) and untracked (`NEW`) files are reported without failing whole-repo `git diff` scans. |
 
 ## Extending to a new language or harness
 
@@ -400,6 +410,8 @@ each row.
 | 7 | `install.py` | One `LintConfig` entry in `LINT_CONFIGS`: suffixes, config name, where it is installed, and which file names mean a project already has its own config. A language whose linter leaves a gap may have a second entry for a checker script, as Lua has. | `tests/test_install.py` (copy `test_python_and_kotlin_configs`) |
 | 8 | `README.md` | The language and suffix wherever supported ones are listed, and a row in the [Doc linters](#doc-linters-tier-1) table. | Hygiene tests |
 
+- A new test module goes in `MODULES` in `tests/mutation_audit.py`, or the audit
+  never runs it; a hygiene test compares the list with the files.
 - A language with no usable doc linter can stop after row 3: the guide and the
   retrofit skill work without Tier 1.
 - A linter configured inside a file the project owns (as Rust's is, in
@@ -517,7 +529,7 @@ Code, Claude Desktop). Installed in every project:
 
 | Skill | What it does | External requirements |
 |---|---|---|
-| `annotate-code` | Comment-only retrofit of existing code (Kotlin, Rust, Python, Lua, C++) to `COMMENTING.md`, verified by `scripts/comment_diff_check.py` and the project's doc linter, then checked against the guide's voice rules with `scripts/comment_load.py` and a read-through. | The project's `COMMENTING.md`; git, with target files committed (the checker compares against `HEAD`); Python 3.9+. The project's build command and doc linter (detekt, `cargo clippy`/`cargo doc`, ruff, or lua-language-server; see [Doc linters](#doc-linters-tier-1)) when the project has them. |
+| `annotate-code` | Comment-only retrofit of existing code (Kotlin, Rust, Python, Lua, C++, TypeScript, JavaScript) to `COMMENTING.md`, verified by `scripts/comment_diff_check.py` and the project's doc linter, then checked against the guide's voice rules with `scripts/comment_load.py` and a read-through. | The project's `COMMENTING.md`; git, with target files committed (the checker compares against `HEAD`); Python 3.9+. The project's build command and doc linter (detekt, `cargo clippy`/`cargo doc`, ruff, or lua-language-server; see [Doc linters](#doc-linters-tier-1)) when the project has them. |
 | `distill-spec` | Distills a finished working conversation into a standalone RFC-2119 functional spec (with cold-read subagent check and optional evaluation harness). | Subagent tool for the cold-read test (optional; falls back to asking you to paste the spec into a fresh chat). Past-chats tool or session transcript to re-read summarized turns (optional; unreachable turns are marked as gaps). |
 | `write-retrospective` | Writes the next part of a project's `docs/RETROSPECTIVE.md`: a readable synthesis of a span of work, for the user to reread as external memory, with what worked and what did not, lessons, the options compared and the patterns behind the project's goals. | Git, to commit the part (optional; without it the part is only saved). Session transcripts (optional; work known only through summaries is named as such). |
 

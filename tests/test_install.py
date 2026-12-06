@@ -1026,6 +1026,28 @@ class TestLanguages(InstallTestCase):
         self.assertEqual(self.languages(plain_c), ["Other"])
         self.assertFalse((plain_c / "scripts/check_cpp_docs.py").exists())
 
+    def test_typescript_and_javascript_share_one_gate_script(self) -> None:
+        cases = {"ts": ({"src/a.ts": "let x = 1;\n", "ui/b.tsx": "let y = 1;\n"}, ["TypeScript"]),
+                 "js": ({"index.mjs": "let x = 1;\n"}, ["JavaScript"]),
+                 "both": ({"a.ts": "let x = 1;\n", "b.js": "let y = 1;\n"}, ["TypeScript", "JavaScript"])}
+        for name, (files, languages) in cases.items():
+            with self.subTest(name=name):
+                proj = self.project(name, files)
+                res = self.install(proj)
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                self.assertEqual(self.languages(proj), languages)
+                self.assertEqual(self.parts(proj), languages)
+                self.assertEqual((proj / "scripts/check_js_docs.py").read_bytes(),
+                                 (self.source / "instructions/lint/check_js_docs.py").read_bytes())
+                guide = (proj / "docs/COMMENTING.md").read_text()
+                self.assertEqual(guide.count("| `python3 scripts/check_js_docs.py .` |"), len(languages))
+                self.assertEqual("TSDoc" in guide, "TypeScript" in languages)
+                self.assertEqual("JSDoc" in guide, "JavaScript" in languages)
+                self.assertIn("`check_js_docs.py` requires a header comment", guide)
+                gate = subprocess.run("python3 scripts/check_js_docs.py .", cwd=proj, shell=True,
+                                      capture_output=True, text=True)
+                self.assertEqual(gate.returncode, 1, "the sample files have no header comment")
+
     def test_a_language_that_appears_later_is_noticed_and_added(self) -> None:
         proj = self.project(files={"tool.lua": "print(1)\n"})
         self.assertEqual(self.install(proj).returncode, 0)
