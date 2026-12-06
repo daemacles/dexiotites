@@ -668,6 +668,26 @@ Issue 2, filed 2026-12-06 against `9f25092` through the route of
   input, the command, the output, and a suggestion kept apart from the
   observation.
 
+### E21. Issues 3 and 4: a second project adopting the bug gate, the same day
+
+Filed 2026-12-06 against `be2247f` from `round-table-hub`.
+
+| Reported | Checked | Done |
+|---|---|---|
+| The bug gate's ruff run flags a class named in its own annotations, on Python 3.14 | True; reproduced with ruff 0.16.9. `--config FILE` stops ruff reading `requires-python` | The gate reads `target-version`, else `requires-python`, and writes `target-version` into its settings |
+| `@param {Array<{ id: string }>} rows` is cut at the first `}`, so `rows` counts as undocumented | True | Balanced braces are matched |
+| Biome prints a `DEPRECATED` block for `recommended` | True on 2.6.10. The proposed `preset` key was added in 2.5.0, so it alone would have broken 2.0 to 2.4 | The gate asks Biome for its version and writes the key that version knows |
+| The bug gate and the JavaScript doc gate are not in the `AGENTS.md` Gate rule or in "check facades" | True of the bug gate. The doc gate is reached through the Doc linter gate rule, which sends the reader to the guide's table. A facade is the project's own file | The Gate rule names the bug gate when the option is on |
+| Feature: find tools outside the `PATH`, name what is missing, prompt to install | The installer already named missing tools, from the `PATH` and `node_modules` only | Both the installer and the gate also look in the project's `.venv/bin` and `venv/bin` and in `~/.local/bin` and `~/.cargo/bin`, and say where they looked. The Biome hint covers machines without npm. Each missing program is a `WARNING` on every run (the maintainer's instruction) |
+
+- **Declined: prompting to install a tool.** The installer installs no tool
+  (decision of 2026-12-06). It is also run by agents with nobody to answer a
+  prompt, and fetching a program from the network is a step the project
+  should own.
+- **Limit.** Biome older than 2.5 was not installed; the older settings were
+  the ones tested against 2.6.10 before this change, and the choice between
+  the two forms has met only a stand-in program.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

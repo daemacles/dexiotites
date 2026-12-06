@@ -161,7 +161,7 @@ MUTATIONS: list[dict] = [
          new='LintConfig("Lua", (".lua",), "check_lua_docs.py", "scripts/check_lua_docs.py", rivals=(".luarc.json",))'),
     # ---- the engineering guides -------------------------------------------------------
     dict(id="engineering-section-not-installed", why="the engineering rules never reach a project's AGENTS.md",
-         file=INSTALL, old="        block += [\"\", *(source / section).read_text", new="        [\"\", *(source / section).read_text"),
+         file=INSTALL, old='        block += ["", *text.strip().splitlines()]', new='        ["", *text.strip().splitlines()]'),
     dict(id="agentic-guides-for-everyone", why="the opt-in guides are installed without --with-agentic",
          file=INSTALL, old="guides = (*CORE_GUIDES, *(AGENTIC_GUIDES if with_agentic else ()))",
          new="guides = (*CORE_GUIDES, *AGENTIC_GUIDES)"),
@@ -332,7 +332,22 @@ MUTATIONS: list[dict] = [
     dict(id="bug-gate-text-in-every-guide", why="every project's guide demands a gate script it may not have",
          file=INSTALL, old="                keep = option.group(1).strip() in options", new="                keep = True"),
     dict(id="bug-gate-missing-tool-unsaid", why="the installer does not say which linter the bug gate needs and cannot find",
-         file=INSTALL, old="        if used and shutil.which(program) is None and not local.is_file():", new="        if False:"),
+         file=INSTALL, old="        if used and shutil.which(program) is None and not any((place / program).is_file() for place in places):", new="        if False:"),
+    # ---- issues 3 and 4 ------------------------------------------------------------------
+    dict(id="bug-gate-python-version-lost", why="ruff checks against its default Python, not the project's, and reports names newer Pythons resolve",
+         file=BUGS, old="    target = python_target(root)", new='    target = ""'),
+    dict(id="bug-gate-biome-new-key-on-old-version", why="a Biome older than 2.5 is given a settings key it does not know",
+         file=BUGS, old=">= BIOME_PRESET_SINCE", new=">= (0, 0)"),
+    dict(id="bug-gate-biome-deprecated-key", why="a current Biome is given the deprecated key and prints a notice with every finding",
+         file=BUGS, old="BIOME_PRESET_SINCE = (2, 5)", new="BIOME_PRESET_SINCE = (99, 0)"),
+    dict(id="bug-gate-tool-only-on-path", why="a linter in the project's virtual environment or the home folder is reported missing",
+         file=BUGS, old="    found = shutil.which(program) or local", new="    found = shutil.which(program)"),
+    dict(id="js-gate-param-type-cut-at-first-brace", why="a @param type with braces of its own hides the parameter's name",
+         file=JSD, old="            end = _closing(doc, at)", new='            end = doc.find("}", at)'),
+    dict(id="bug-gate-not-in-agents-rule", why="the AGENTS.md Gate rule does not name the bug gate a project opted into",
+         file=INSTALL, old='    changes.append(plan_agents_md(source, project, sections, ("bug-lints",) if bug_lints else ()))', new="    changes.append(plan_agents_md(source, project, sections))"),
+    dict(id="missing-tool-is-only-a-note", why="a missing linter is printed as a note, not as a WARNING",
+         file=INSTALL, old='            notes.append(Change(BUG_GATE, "WARNING",', new='            notes.append(Change(BUG_GATE, "note",'),
     # ---- guidance for the project's languages only ------------------------------------
     dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
          file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | {BUG_GATE} | set(manifest.get("files", {}))', new="    owned = set()"),
@@ -768,6 +783,20 @@ CAUGHT_BY: dict[str, str] = {
         "test_check_markdown_width.TestTableRows.test_what_is_not_a_table",
     "md-table-row-reported-twice":
         "test_check_markdown_width.TestTableRows.test_text_that_runs_on_from_a_table_is_a_one_cell_row",
+    "bug-gate-python-version-lost":
+        "test_check_bug_patterns.TestWithStandInTools.test_ruff_checks_against_the_projects_python_version",
+    "bug-gate-biome-new-key-on-old-version":
+        "test_check_bug_patterns.TestWithStandInTools.test_biome_settings_use_the_key_its_version_knows",
+    "bug-gate-biome-deprecated-key":
+        "test_check_bug_patterns.TestWithStandInTools.test_biome_settings_use_the_key_its_version_knows",
+    "bug-gate-tool-only-on-path":
+        "test_check_bug_patterns.TestWithStandInTools.test_a_tool_outside_the_path_is_found_in_the_project_and_the_home_folder",
+    "js-gate-param-type-cut-at-first-brace":
+        "test_check_js_docs.TestWhatNeedsADocComment.test_each_plain_parameter_needs_a_param_line",
+    "bug-gate-not-in-agents-rule":
+        "test_install.TestLanguages.test_bug_gate_is_opt_in_announced_remembered_and_removable",
+    "missing-tool-is-only-a-note":
+        "test_install.TestLanguages.test_bug_gate_is_opt_in_announced_remembered_and_removable",
     "bug-gate-missing-tool-passes":
         "test_check_bug_patterns.TestWithStandInTools.test_a_missing_tool_is_not_a_pass",
     "bug-gate-findings-pass":

@@ -252,6 +252,17 @@ Projects report faults and suggestions as GitHub issues
   have to merge it. Test such a gate twice: with stand-in programs for what it
   tells each tool and how statuses combine, and with each real tool on a sample
   that has a bug and a sample that has style faults only.
+- **Isolating a tool's settings also cuts off inputs its result depends on.**
+  List what the tool reads from the project besides rule choices, and carry
+  each one over on purpose. *(ruff run with our settings file no longer saw
+  `requires-python`, assumed an older Python, and reported a class named in
+  its own annotations as undefined; issue 3.)*
+- **A settings key is true for a range of versions.** Before adopting a newer
+  key, find the version that introduced it and keep the older form for
+  versions below it. *(Biome's `preset` exists from 2.5.0; the report that
+  proposed it had tested 2.6.10 only.)*
+- **A gate named in a guide must be named in the AGENTS.md rule as well,** in
+  the managed block, where a project cannot add it durably.
 - **Run a linter's sample through the tool before trusting it as a test.** A
   rule moves between tools: comparing with `f64::NAN` was a clippy error and is
   now a compiler warning, so a sample built on it passed the gate.

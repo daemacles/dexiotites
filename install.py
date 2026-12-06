@@ -252,9 +252,15 @@ BUG_TOOLS = {
     "clang-tidy": (("C++",), "see https://clang.llvm.org/extra/clang-tidy/"),
     "detekt": (("Kotlin",), "install the detekt command-line program from "
                             "https://detekt.dev/docs/gettingstarted/cli"),
-    "biome": (("TypeScript", "JavaScript"), "run `npm install --save-dev --save-exact @biomejs/biome` "
-                                            "in the project"),
+    "biome": (("TypeScript", "JavaScript"),
+              "run `npm install --save-dev --save-exact @biomejs/biome` in the project, or without npm put "
+              "the standalone program from https://github.com/biomejs/biome/releases on the PATH as `biome` "
+              "(the PyPI package named biome is something else)"),
 }
+# Where a linter is looked for after the PATH, as `check_bug_patterns.py` does: folders of
+# the project, then folders of the user's home.
+TOOL_DIRS_PROJECT = ("node_modules/.bin", ".venv/bin", "venv/bin")
+TOOL_DIRS_HOME = (".local/bin", ".cargo/bin")
 BUG_LINTS_INFO = ("INFO: a bug-pattern gate is available for {languages}: rerun with --with-bug-lints. "
                   "Recommended unless this project already runs a linter for bug patterns.")
 
@@ -337,7 +343,9 @@ class Change:
 
     Attributes:
         path: Project-relative path the change applies to.
-        status: `create`, `update`, `remove`, `unchanged`, `conflict` or `note`.
+        status: `create`, `update`, `remove`, `unchanged`, `conflict`, `note` or `WARNING`.
+            The last two change nothing in the project. A `WARNING` is printed on every run
+            while its cause lasts: a program a gate needs is missing.
         detail: Human-readable reason, printed after the path.
         content: New file bytes for `create`/`update` of a regular file.
         executable: Whether the written file gets the executable bit.
@@ -643,20 +651,23 @@ def bug_tool_notes(project: Path, languages: list[str]) -> list[Change]:
     """Name the linters the bug-pattern gate needs for this project and cannot find.
 
     Args:
-        project: Root of the target project. Biome installed in its `node_modules` counts.
+        project: Root of the target project. A program in one of its `TOOL_DIRS_PROJECT`
+            folders, or in a `TOOL_DIRS_HOME` folder, counts as installed.
         languages: The project's languages, from `choose_languages`.
 
     Returns:
-        One note per missing program, with where to get it. The installer installs none of
+        One `WARNING` per missing program, with where to get it. The installer installs none of
         them: each is the project's or the machine's to install.
     """
     notes: list[Change] = []
+    places = [*(project / d for d in TOOL_DIRS_PROJECT), *(Path.home() / d for d in TOOL_DIRS_HOME)]
     for program, (names, how) in BUG_TOOLS.items():
         used = [name for name in names if name in languages]
-        local = project / "node_modules" / ".bin" / program
-        if used and shutil.which(program) is None and not local.is_file():
-            notes.append(Change(BUG_GATE, "note", f"{' and '.join(used)}: `{program}` is not installed, so the "
-                                                  f"bug-pattern gate cannot pass on this machine; {how}"))
+        if used and shutil.which(program) is None and not any((place / program).is_file() for place in places):
+            notes.append(Change(BUG_GATE, "WARNING",
+                                f"{' and '.join(used)}: `{program}` is not installed, so the bug-pattern gate "
+                                f"cannot pass on this machine; {how}. Looked on the PATH, in the project's "
+                                f"{', '.join(TOOL_DIRS_PROJECT)}, and in ~/{' and ~/'.join(TOOL_DIRS_HOME)}"))
     return notes
 
 
@@ -700,7 +711,7 @@ def lint_files(source: Path, project: Path, files: list[str],
         if cfg.manual_step:
             notes.append(Change(cfg.dest, "note", f"{cfg.language}: {cfg.manual_step}"))
         if cfg.tool and shutil.which(cfg.tool) is None:
-            notes.append(Change(cfg.dest, "note", f"{cfg.language}: `{cfg.tool}` is not on the PATH, so this "
+            notes.append(Change(cfg.dest, "WARNING", f"{cfg.language}: `{cfg.tool}` is not on the PATH, so this "
                                                   f"gate cannot run on this machine; install it from {cfg.tool_url}"))
     return out, notes
 
@@ -825,7 +836,8 @@ def shipped_bodies(source: Path) -> set[str]:
 
 
 def agents_md_text(source: Path, old: str, where: str = "AGENTS.md",
-                   sections: tuple[Path, ...] = (CORE_SECTION,)) -> tuple[str, str, bool]:
+                   sections: tuple[Path, ...] = (CORE_SECTION,),
+                   options: tuple[str, ...] = ()) -> tuple[str, str, bool]:
     """Return the text of an AGENTS.md with the marked rules block in place and up to date.
 
     Three starting states are handled:
@@ -843,6 +855,8 @@ def agents_md_text(source: Path, old: str, where: str = "AGENTS.md",
         old: Current text of the file; empty if it does not exist.
         where: Name of the file, for error messages.
         sections: Source-relative paths of the sections that follow the commenting section.
+        options: The installer options that are on, as keys of `GUIDE_OPTIONS`. A section's
+            lines between `with` markers are kept only for an option that is on.
 
     Returns:
         The new text, a note describing what was done (may be empty), and whether replacing
@@ -881,7 +895,8 @@ def agents_md_text(source: Path, old: str, where: str = "AGENTS.md",
     heading = inner[0] if inner and HEADING_RE.match(inner[0]) else template[0]
     block = [BEGIN, heading, *template[1:]]
     for section in sections:
-        block += ["", *(source / section).read_text(encoding="utf-8").strip().splitlines()]
+        text = compile_guide((source / section).read_text(encoding="utf-8"), [], section.name, options=options)
+        block += ["", *text.strip().splitlines()]
     block.append(END)
 
     before, after = lines[:start], lines[stop:]
@@ -894,27 +909,28 @@ def agents_md_text(source: Path, old: str, where: str = "AGENTS.md",
 
 
 def plan_agents_md(source: Path, project: Path,
-                   sections: tuple[Path, ...] = (CORE_SECTION,)) -> Change:
+                   sections: tuple[Path, ...] = (CORE_SECTION,), options: tuple[str, ...] = ()) -> Change:
     """Plan the marked rules block in the project's AGENTS.md; see `agents_md_text`.
 
     Args:
         source: Root of the dexiotites checkout.
         project: Root of the target project.
         sections: Source-relative paths of the sections that follow the commenting section.
+        options: The installer options that are on, as keys of `GUIDE_OPTIONS`.
 
     Raises:
         InstallError: if the working copy's markers are malformed.
     """
     path = project / "AGENTS.md"
     old = path.read_text(encoding="utf-8") if path.exists() else ""
-    new, detail, conflict = agents_md_text(source, old, str(path), sections)
+    new, detail, conflict = agents_md_text(source, old, str(path), sections, options)
     if not old.strip():
         new += PROJECT_RULES_STUB           # only in a file the installer starts; never added later
     status = "unchanged" if new == old else "conflict" if conflict else "update" if old else "create"
     change = Change("AGENTS.md", status, detail if new != old else "", content=new.encode("utf-8"))
 
     def committed_edit(head: str) -> str | None:
-        text, _, head_conflict = agents_md_text(source, head, sections=sections)
+        text, _, head_conflict = agents_md_text(source, head, sections=sections, options=options)
         if not head.strip() and PROJECT_RULES_STUB in new:
             text += PROJECT_RULES_STUB      # also when an earlier `--dont-add` run wrote it
         return None if head_conflict else text
@@ -1191,7 +1207,7 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     changes = plan_copies(source, project, manifest, skills, lint, files, rules, guides, languages,
                           with_references, bug_lints)
     changes.extend(plan_project_file(project))
-    changes.append(plan_agents_md(source, project, sections))
+    changes.append(plan_agents_md(source, project, sections, ("bug-lints",) if bug_lints else ()))
     for harness in HARNESSES:
         changes.extend(plan_rules_file(project, harness, imports, dropped_imports))
         changes.extend(plan_skill_links(project, skills, harness))
@@ -1269,7 +1285,7 @@ def uncommitted(project: Path, changes: list[Change], write: bool) -> tuple[list
         to delete, `(path, None, None)`; and the paths the installer changed but cannot commit
         (`Change.track` is False), which the user has to commit.
     """
-    paths = [c.path for c in changes if c.status != "note"]
+    paths = [c.path for c in changes if c.status not in ("note", "WARNING")]
     tree = {}
     for line in _git(project, "ls-tree", "HEAD", "--", *paths).stdout.splitlines():
         meta, path = line.split("\t", 1)
@@ -1281,7 +1297,7 @@ def uncommitted(project: Path, changes: list[Change], write: bool) -> tuple[list
             if c.path in tree:
                 entries.append((c.path, None, None))
             continue
-        if c.status == "note" or (c.content is None and c.link is None):
+        if c.status in ("note", "WARNING") or (c.content is None and c.link is None):
             continue
         if not c.track:
             skipped.append(c.path)

@@ -25,16 +25,23 @@ SCRIPT = Path(__file__).resolve().parents[1] / "instructions" / "lint" / "check_
 PROGRAMS = ("ruff", "cargo", "clang-tidy", "detekt", "biome")
 
 # A stand-in for any of the linters. It appends its name and arguments to the file named by
-# FAKE_LOG as one JSON line, prints FAKE_<NAME>_OUTPUT, and exits with FAKE_<NAME>_STATUS.
+# FAKE_LOG as one JSON line, with the text of any settings file it was given under "settings",
+# prints FAKE_<NAME>_OUTPUT, and exits with FAKE_<NAME>_STATUS. Asked for its version, it
+# prints FAKE_<NAME>_VERSION.
 # Its first line names this interpreter, because the tests' PATH holds no python3.
 FAKE_TOOL = f"""#!{sys.executable}
 import json, os, sys
 name = os.path.basename(sys.argv[0])
 key = name.upper().replace("-", "_")
-with open(os.environ["FAKE_LOG"], "a") as log:
-    log.write(json.dumps([name, *sys.argv[1:]]) + chr(10))
 if sys.argv[1:] == ["clippy", "--version"]:
     sys.exit(int(os.environ.get("FAKE_CLIPPY_MISSING", "0")))
+if sys.argv[1:] == ["--version"]:
+    print("Version: " + os.environ.get("FAKE_" + key + "_VERSION", "2.6.10"))
+    sys.exit(0)
+settings = [open(path).read() for path in (arg.split("=", 1)[-1] for arg in sys.argv[1:])
+            if os.path.isfile(path) and "-bugs." in path]
+with open(os.environ["FAKE_LOG"], "a") as log:
+    log.write(json.dumps(dict(name=name, args=sys.argv[1:], settings=settings)) + chr(10))
 print(os.environ.get("FAKE_" + key + "_OUTPUT", ""), end="")
 sys.exit(int(os.environ.get("FAKE_" + key + "_STATUS", "0")))
 """
@@ -75,18 +82,26 @@ class TestWithStandInTools(unittest.TestCase):
     def run_gate(self, **env: str) -> subprocess.CompletedProcess:
         # The PATH holds the stand-ins and nothing else, so a linter installed on this
         # machine is never run; git is then missing too, and the script walks the folder.
+        # HOME is a folder of the test's, so a linter in the real home folder is not found.
         return subprocess.run([sys.executable, str(SCRIPT), str(self.proj)], capture_output=True, text=True,
-                              env={"PATH": str(self.bin), "FAKE_LOG": str(self.log), **env})
+                              env={"PATH": str(self.bin), "HOME": str(self.tmp / "home"),
+                                   "FAKE_LOG": str(self.log), **env})
+
+    def records(self) -> list[dict]:
+        """Return what each run of a stand-in recorded, in order."""
+        return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.is_file() else []
 
     def calls(self) -> dict[str, list[list[str]]]:
         """Return the stand-ins' recorded argument lists, by program name."""
         out: dict[str, list[list[str]]] = {}
-        if self.log.is_file():
-            for line in self.log.read_text().splitlines():
-                name, *args = json.loads(line)
-                if args != ["clippy", "--version"]:
-                    out.setdefault(name, []).append(args)
+        for record in self.records():
+            out.setdefault(record["name"], []).append(record["args"])
         return out
+
+    def settings(self, program: str) -> str:
+        """Return the settings file the last run of a program was given."""
+        (text,) = [r for r in self.records() if r["name"] == program][-1]["settings"]
+        return text
 
     def test_each_language_gets_its_tool_and_its_own_settings(self) -> None:
         write_tree(self.proj, SAMPLES)
@@ -146,8 +161,10 @@ class TestWithStandInTools(unittest.TestCase):
         (self.bin / "clang-tidy").unlink()
         res = self.run_gate()
         self.assertEqual(res.returncode, 2)
-        self.assertIn("clang-tidy is not installed, so 1 file(s) were not checked", res.stderr)
-        self.assertIn("https://clang.llvm.org/extra/clang-tidy/", res.stderr)
+        self.assertIn("the program `clang-tidy` (clang-tidy) was not found, so 1 file(s) were not checked. "
+                      "Looked on the PATH, in this project's node_modules/.bin, .venv/bin, venv/bin, and in "
+                      "~/.local/bin and ~/.cargo/bin. Install it: https://clang.llvm.org/extra/clang-tidy/",
+                      res.stderr)
         self.assertNotIn("no findings", res.stdout)
         # The other tools still ran, and their findings come first.
         self.assertEqual(sorted(self.calls()), ["biome", "cargo", "detekt", "ruff"])
@@ -156,7 +173,57 @@ class TestWithStandInTools(unittest.TestCase):
         self.fake("clang-tidy")
         res = self.run_gate(FAKE_CLIPPY_MISSING="1")
         self.assertEqual(res.returncode, 2)
-        self.assertIn("cargo clippy is not installed", res.stderr)
+        self.assertIn("the program `cargo` (cargo clippy) was not found", res.stderr)
+
+    def test_a_tool_outside_the_path_is_found_in_the_project_and_the_home_folder(self) -> None:
+        write_tree(self.proj, {"a.py": "x = 1\n", "b.ts": "let b = 1;\n"})
+        for program in ("ruff", "biome"):
+            (self.bin / program).unlink()
+        res = self.run_gate()
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("npm install --save-dev --save-exact @biomejs/biome, or without npm the standalone program "
+                      "from https://github.com/biomejs/biome/releases", res.stderr)
+        self.assertIn("the PyPI package named biome is something else", res.stderr)
+        self.fake("ruff", folder=self.proj / ".venv" / "bin")
+        self.fake("biome", folder=self.tmp / "home" / ".local" / "bin")
+        res = self.run_gate()
+        self.assertEqual((res.returncode, res.stdout), (0, "bug patterns: no findings (2 files)\n"), res.stderr)
+        self.assertEqual(sorted(self.calls()), ["biome", "ruff"])
+
+    def test_ruff_checks_against_the_projects_python_version(self) -> None:
+        write_tree(self.proj, {"a.py": "x = 1\n"})
+        cases = (({}, None),
+                 ({"pyproject.toml": '[project]\nrequires-python = ">= 3.14"\n'}, "py314"),
+                 ({"pyproject.toml": '[project]\nrequires-python = ">=3.9,<4"\n'}, "py39"),
+                 ({"pyproject.toml": '[project]\nrequires-python = ">=3.9"\n[tool.ruff]\ntarget-version = "py312"\n'},
+                  "py312"),
+                 ({"pyproject.toml": '[project]\nrequires-python = ">=3.9"\n', "ruff.toml": "target-version = 'py311'\n"},
+                  "py311"),
+                 ({"pyproject.toml": '[project]\nname = "p"\n'}, None))
+        for files, expected in cases:
+            with self.subTest(files=files):
+                for name in ("pyproject.toml", "ruff.toml"):
+                    (self.proj / name).unlink(missing_ok=True)
+                write_tree(self.proj, files)
+                self.run_gate()
+                settings = self.settings("ruff")
+                if expected is None:
+                    self.assertNotIn("target-version", settings)
+                    self.assertTrue(settings.startswith("[lint]\n"))
+                else:
+                    # Above [lint]: ruff rejects the key inside that table.
+                    self.assertTrue(settings.startswith(f'target-version = "{expected}"\n\n[lint]\n'), settings)
+
+    def test_biome_settings_use_the_key_its_version_knows(self) -> None:
+        write_tree(self.proj, {"b.ts": "let b = 1;\n"})
+        for version, key in (("2.6.10", '"preset": "recommended"'), ("2.5.0", '"preset": "recommended"'),
+                             ("2.4.9", '"recommended": true'), ("2.0.0", '"recommended": true')):
+            self.run_gate(FAKE_BIOME_VERSION=version)
+            settings = json.loads(self.settings("biome"))["linter"]["rules"]
+            self.assertEqual(self.settings("biome").count(key), 2, version)
+            self.assertEqual(settings["suspicious"]["noExplicitAny"], "off")
+            self.assertEqual("preset" in settings, key.startswith('"preset'), version)
+            self.assertEqual("recommended" in settings, not key.startswith('"preset'), version)
 
     def test_clang_tidy_uses_the_projects_compile_flags(self) -> None:
         write_tree(self.proj, {"geo.cpp": "int f();\n", "build/compile_commands.json": "[]\n"})
@@ -178,6 +245,10 @@ class TestWithStandInTools(unittest.TestCase):
     def test_biome_from_the_project_is_preferred(self) -> None:
         write_tree(self.proj, {"b.ts": "let b = 1;\n"})
         self.fake("biome", folder=self.proj / "node_modules" / ".bin")
+        # With one on the PATH too, the project's runs: the PATH's would fail here.
+        (self.bin / "biome").write_text(f"#!{sys.executable}\nimport sys\nsys.exit(1)\n")
+        res = self.run_gate()
+        self.assertEqual((res.returncode, res.stdout), (0, "bug patterns: no findings (1 file)\n"), res.stderr)
         (self.bin / "biome").unlink()
         res = self.run_gate()
         self.assertEqual((res.returncode, res.stdout), (0, "bug patterns: no findings (1 file)\n"), res.stderr)
@@ -205,8 +276,11 @@ class TestWithStandInTools(unittest.TestCase):
         self.assertEqual(res.returncode, 2)
 
 
+BAD_PYPROJECT = '[project]\nname = "p"\nversion = "0"\nrequires-python = ">=3.14"\n'
 BAD = {
-    "ruff": ({"a.py": "def f(x=[]):\n    return undefined_name + x\n"}, ("F821", "B006")),
+    "ruff": ({"a.py": "def f(x=[]):\n    return undefined_name + x\n",
+              "pyproject.toml": '[project]\nname = "p"\nversion = "0"\nrequires-python = ">=3.14"\n'},
+             ("F821", "B006")),
     "cargo": ({"Cargo.toml": '[package]\nname = "p"\nversion = "0.1.0"\nedition = "2021"\n',
                "src/lib.rs": "pub fn f(mut x: i32) -> i32 {\n    x =- 1;\n    x\n}\n"},
               ("suspicious_assignment_formatting",)),
@@ -219,7 +293,10 @@ BAD = {
 GOOD = {
     # Style a general linter would report, and this gate must not: a long line, a camelCase
     # name in Python, `any` in TypeScript.
-    "ruff": {"a.py": "import os\n\n\ndef Fn(x=None):\n    return os.sep if x is None else x  " + "# long " * 30 + "\n"},
+    # Also a class named in its own method's annotation, which Python 3.14 resolves later.
+    "ruff": {"a.py": "import os\n\n\ndef Fn(x=None):\n    return os.sep if x is None else x  " + "# long " * 30 + "\n"
+                     "\n\nclass Engine:\n    def clone(self) -> Engine:\n        return self\n",
+             "pyproject.toml": BAD_PYPROJECT},
     "cargo": {"Cargo.toml": BAD["cargo"][0]["Cargo.toml"],
               "src/lib.rs": "pub fn f(v: &[u32]) -> u32 {\n    let mut n = 0;\n"
                             "    for i in 0..v.len() {\n        n += v[i];\n    }\n    return n;\n}\n"},
@@ -247,7 +324,7 @@ class TestWithRealTools(unittest.TestCase):
                                      timeout=600)
                 if case == "good":
                     self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-                    self.assertRegex(res.stdout, r"^bug patterns: no findings \(1 file\)\n$")
+                    self.assertEqual(res.stdout, "bug patterns: no findings (1 file)\n", res.stderr)
                     continue
                 self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
                 for text in expected:

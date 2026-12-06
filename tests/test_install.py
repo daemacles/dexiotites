@@ -1105,13 +1105,24 @@ class TestLanguages(InstallTestCase):
         self.assertEqual((proj / gate).read_bytes(),
                          (self.source / "instructions/lint/check_bug_patterns.py").read_bytes())
         self.assertIn("`python3 scripts/check_bug_patterns.py .` must also pass", guide.read_text())
+        # The rule every session reads names the gate too, inside the managed block.
+        gate_rule = "Also run `python3 scripts/check_bug_patterns.py .` and fix every finding."
+        self.assertIn(gate_rule, (proj / "AGENTS.md").read_text().split("<!-- dexiotites:end -->")[0])
+        self.assertNotIn("dexiotites:with", (proj / "AGENTS.md").read_text())
         self.assertNotIn("dexiotites:with", guide.read_text())
         self.assertTrue(json.loads((proj / ".dexiotites.json").read_text())["with_bug_lints"])
         # Biome is the project's to install: the installer says how, and says nothing once it is there.
-        note = "TypeScript: `biome` is not installed"
+        note = "WARNING   scripts/check_bug_patterns.py  (TypeScript: `biome` is not installed"
         self.assertEqual(note in res.stdout, shutil.which("biome") is None)
         if shutil.which("biome") is None:
+            # On every run while the program is missing, also one that changes nothing.
+            for again in (self.install(proj), self.install(proj, "--check")):
+                self.assertIn(note, again.stdout)
+                self.assertEqual(again.returncode, 0, again.stdout)
+        if shutil.which("biome") is None:
             self.assertIn("npm install --save-dev --save-exact @biomejs/biome", res.stdout)
+            self.assertIn("https://github.com/biomejs/biome/releases", res.stdout)
+            self.assertIn("Looked on the PATH, in the project's node_modules/.bin, .venv/bin, venv/bin", res.stdout)
         self.assertEqual("Python: `ruff` is not installed" in res.stdout, shutil.which("ruff") is None)
         self.assertNotIn("Lua:", res.stdout.split("languages:", 1)[1].split("\n", 1)[1])
         (proj / "node_modules/.bin").mkdir(parents=True)
@@ -1128,6 +1139,7 @@ class TestLanguages(InstallTestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertFalse((proj / gate).exists())
         self.assertNotIn("check_bug_patterns", guide.read_text())
+        self.assertNotIn("check_bug_patterns", (proj / "AGENTS.md").read_text())
         self.assertNotIn("with_bug_lints", json.loads((proj / ".dexiotites.json").read_text()))
         self.assertIn(info, self.install(proj).stdout)
         # A project in languages the gate has no tool for is not told about it.

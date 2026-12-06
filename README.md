@@ -315,10 +315,20 @@ it.
 - **The script holds each tool's settings** and passes them by path, so a
   project's own `ruff.toml`, `biome.json` or `.clang-tidy` is neither read nor
   changed. Nothing is merged, and there is no config for the installer to
-  collide with.
-- **The installer installs no tool.** It names each one the project's languages
-  need and that it cannot find, with where to get it. Biome is the project's
-  own dependency: `npm install --save-dev --save-exact @biomejs/biome`.
+  collide with. One value is taken from the project, because the rules depend
+  on it: the Python version ruff checks against (`target-version`, else
+  `requires-python`).
+- **Where a tool is looked for:** the `PATH`; then the project's
+  `node_modules/.bin`, `.venv/bin` and `venv/bin`; then `~/.local/bin` and
+  `~/.cargo/bin`. The installer and the gate look in the same places.
+- **The installer installs no tool, and never prompts.** On every run it prints
+  a `WARNING` for each program the project's languages need and that it cannot
+  find, with where to get it. Biome is the project's own dependency:
+  `npm install --save-dev --save-exact @biomejs/biome`; without npm, the
+  standalone program from <https://github.com/biomejs/biome/releases>, on the
+  `PATH` as `biome`. The PyPI package named `biome` is something else.
+- **Biome 2.0 to 2.4 and 2.5 or newer get different settings**, because 2.5
+  renamed the key that selects the recommended rules.
 - **A missing tool is exit status 2, not a pass.**
 - **C++ needs the project's compile flags**: `compile_commands.json` in the
   project root or `build/`, or `compile_flags.txt` in the root. Without them

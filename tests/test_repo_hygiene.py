@@ -582,13 +582,21 @@ class TestRepoHygiene(unittest.TestCase):
         The sections are loaded in every session of every project. A long one costs adherence
         to all of its rules, so a new rule has to displace an old one.
         """
+        install = self._install()
         for path in sorted((REPO_ROOT / "instructions").glob("AGENTS-*-section.md")):
-            lines = _logical_lines(path.read_text(encoding="utf-8"))
-            self.assertTrue(lines[0].startswith("## "), f"{path.name} must start with an H2 heading")
-            self.assertRegex(lines[1], r"\bRead\b.*\bbefore\b", f"{path.name}: line 2 must say when to read the guide")
-            rules = [line for line in lines if line.startswith("- ")]
-            self.assertLessEqual(len(rules), 8, f"{path.name} has {len(rules)} rules; the limit is 8")
-            self.assertEqual(len(rules), len(lines) - 2, f"{path.name}: everything after the opening paragraph is a rule")
+            # As installed, with every option off and with every option on: an option may
+            # add words to a rule, never a rule.
+            for options in ((), tuple(install.GUIDE_OPTIONS)):
+                text = install.compile_guide(path.read_text(encoding="utf-8"), [], path.name, options=options)
+                self.assertNotIn("dexiotites:", text)
+                lines = _logical_lines(text)
+                self.assertTrue(lines[0].startswith("## "), f"{path.name} must start with an H2 heading")
+                self.assertRegex(lines[1], r"\bRead\b.*\bbefore\b",
+                                 f"{path.name}: line 2 must say when to read the guide")
+                rules = [line for line in lines if line.startswith("- ")]
+                self.assertLessEqual(len(rules), 8, f"{path.name} has {len(rules)} rules; the limit is 8")
+                self.assertEqual(len(rules), len(lines) - 2,
+                                 f"{path.name}: everything after the opening paragraph is a rule")
 
     def test_engineering_gate_command_agrees_everywhere(self) -> None:
         """Each gate command of SOFTWARE-ENGINEERING.md section 9 is the one every other text gives."""

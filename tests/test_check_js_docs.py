@@ -64,6 +64,11 @@ class TestWhatNeedsADocComment(unittest.TestCase):
         self.assertEqual(findings(doc + "function f(this: Window, a: number, { x, y }: P, [m, n]: Q, c?: number) {}\n"), [])
         # Types with commas and brackets do not split a parameter.
         self.assertEqual(findings(doc + "function f(a: Map<string, number>, c: (x: number, y: number) => void) {}\n"), [])
+        # A type with braces of its own does not hide the name after it.
+        nested = ("/**\n * Does it.\n * @param {Array<{ id: string, text: string }>} rows the rows\n"
+                  " * @param {{ a: { b: number } }} [options={}] the options\n * @param {broken rest\n */\n")
+        self.assertEqual(findings(nested + "function f(rows, options, rest) {}\n"),
+                         ["function `f` has no `@param rest` line"])
         for tag in ("@inheritDoc", "@override"):
             self.assertEqual(findings(f"/** {tag} */\nfunction f(a, b) {{}}\n"), [])
 
