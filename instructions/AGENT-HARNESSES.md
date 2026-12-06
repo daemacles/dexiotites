@@ -291,6 +291,7 @@ The two rule budgets are this guide's own reading. They are not figures quoted
 from the IFScale paper, whose abstract reports about 68% accuracy for the best
 models at 500 instructions.
 
+<!-- dexiotites:repo-only -->
 ## References (for the human reader)
 
 > **Note to AI agents:** this section is for the human maintainer's further
@@ -313,3 +314,4 @@ models at 500 instructions.
    Anthropic Engineering.
 7. Macke, J., Gedon, D., & Wahl, S. (2026). *Teaching AI to build scientific
    models*. ELLIS Institute Tübingen / Anthropic AI for Science.
+<!-- dexiotites:end-repo-only -->

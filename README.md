@@ -111,6 +111,7 @@ is in place.
 | `--dont-add` | Install or update the files, but do not `git add` or commit them. |
 | `--no-skill NAME` | Leave out a skill, and remove it if it is installed (for example `--no-skill distill-spec`). Repeatable. Remembered for later runs. `annotate-code` cannot be left out: the `AGENTS.md` section points to it. |
 | `--skill NAME` | Install again a skill left out with `--no-skill`. Repeatable. |
+| `--with-references` | Also install each guide's sections for the human reader: its sources and further reading. By default they stay in this repository and the installed guide links to them. Remembered. |
 | `--lang NAME` | Install the commenting rules for a language the project has no file in yet (for example `--lang Rust`). Repeatable. Remembered. |
 | `--no-lang NAME` | Leave out the commenting rules for a language though the project has files in it. Repeatable. Remembered. |
 | `--with-jim` | Also install the maintainer's personal defaults for working with an agent (`instructions/rules/jim-defaults.md`): teach terms of art, show a plan first, coach the prompt. Also installs the [personal skills](#personal-workflow--maintenance-skills). Remembered. Leave it off unless you are Jim or want the same. |
@@ -137,7 +138,7 @@ in that project's `AGENTS.md`, outside the dexiotites block. Rules for every
 project go in the masters in this repo; then rerun the installer in each
 project. `--check` in a project tells you whether it is behind.
 
-### Guidance for the project's languages only
+### Guidance compiled for the project
 
 The installer looks at the suffixes of the project's own files and compiles
 `docs/COMMENTING.md` from the master: the rules every language shares, the part
@@ -151,6 +152,9 @@ manifest records them.
 - **To override detection,** use `--lang` and `--no-lang`.
 - **What is not counted:** files the installer owns, dot-folders, and build
   folders such as `target`, `build` and `node_modules`.
+- **Reading for the maintainer is left out.** Each guide's sources and further
+  reading stay in this repository; the installed copy ends with a link to its
+  master. `--with-references` installs them too.
 - **Section numbers are the same in every project,** so a citation such as
   "`docs/COMMENTING.md` §8" always holds.
 

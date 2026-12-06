@@ -340,23 +340,32 @@ class TestRepoHygiene(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("check_markdown_width", LINT_DIR / "check_markdown_width.py")
         width = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(width)
-        for guide in install.COMPILED_GUIDES:
+        names = [*install.LANGUAGES, install.OTHER]
+        commenting = (REPO_ROOT / "instructions" / "COMMENTING.md").read_text(encoding="utf-8")
+        self.assertIn(f"only {install.OTHER} -->", commenting, "no rules for other languages")
+        for name in install.LANGUAGES:
+            self.assertRegex(commenting, rf"(?m)^<!-- dexiotites:only {name} -->\n### {name}$",
+                             f"COMMENTING.md has no marked part for {name}")
+        for guide in (*install.CORE_GUIDES, *install.AGENTIC_GUIDES):
             master = (REPO_ROOT / "instructions" / guide).read_text(encoding="utf-8")
-            headings = re.findall(r"^## .*$", master, re.M)
-            names = [*install.LANGUAGES, install.OTHER]
-            self.assertIn(f"only {install.OTHER} -->", master, f"{guide} has no rules for other languages")
-            for name in install.LANGUAGES:
-                self.assertRegex(master, rf"(?m)^<!-- dexiotites:only {name} -->\n### {name}$",
-                                 f"{guide} has no marked part for {name}")
+            headings = re.findall(r"^## \d+\. .*$", master, re.M)
+            # Reading for the human maintainer stays in this repository, with a link in its place.
+            self.assertRegex(master, r"(?m)^<!-- dexiotites:repo-only -->\n## .*\(for the human reader\)$")
+            self.assertTrue(master.rstrip().endswith("<!-- dexiotites:end-repo-only -->"), guide)
             for chosen in ([name] for name in names):
                 text = install.compile_guide(master, chosen, guide)
-                self.assertEqual(re.findall(r"^## .*$", text, re.M), headings, f"{guide} for {chosen}")
+                self.assertEqual(re.findall(r"^## \d+\. .*$", text, re.M), headings, f"{guide} for {chosen}")
+                self.assertNotIn("for the human reader)", text, f"{guide} installs reading meant for the maintainer")
+                self.assertEqual(text.count(f"## Sources\n\n"), 1)
+                self.assertIn(f"{install.SOURCE_URL}/blob/main/instructions/{guide}\n", text)
+                self.assertTrue(text.endswith("\n") and not text.endswith("\n\n"))
                 self.assertEqual(width.check_text(text, guide), [], f"{guide} for {chosen}")
                 others = [n for n in install.LANGUAGES if n not in chosen]
                 self.assertEqual([n for n in others if re.search(rf"(?m)^### {n}$|^\| {n} \||^- {n}:", text)], [],
                                  f"{guide} for {chosen} still holds another language's part")
-            everything = install.compile_guide(master, names, guide)
+            everything = install.compile_guide(master, names, guide, references=True)
             self.assertEqual(everything.split(), re.sub(r"<!-- dexiotites:[^>]*-->", "", master).split())
+            self.assertNotIn("## Sources", everything)
 
     def test_gate_script_knows_the_same_languages_as_the_installer(self) -> None:
         """`check_portable_paths.py` carries copies of three installer tables; they must match."""

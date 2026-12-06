@@ -39,8 +39,10 @@ line that point agents at it, and prints a note asking for the text to be moved 
 AGENTS.md. Once the file is empty or gone, the installer removes the file, the rule file and
 the import line.
 
-The commenting guide is compiled for each project: it holds the rules for the languages the
-project has files in, and general rules for any other language. `--lang NAME` adds a
+The guides are compiled for each project. The commenting guide holds the rules for the
+languages the project has files in, and general rules for any other language. Every guide's
+sections for the human reader (sources, further reading) stay in the dexiotites repository,
+with a link in their place; `--with-references` installs them too. `--lang NAME` adds a
 language before its first file exists, and `--no-lang NAME` leaves one out; both are
 remembered.
 
@@ -152,8 +154,15 @@ ONLY_RE = re.compile(r"^<!-- dexiotites:only ([^>]*?) -->\s*$")
 END_ONLY = "<!-- dexiotites:end-only -->"
 BY_LANGUAGE = "<!-- dexiotites:by-language -->"
 END_BY_LANGUAGE = "<!-- dexiotites:end-by-language -->"
-# The guides whose language-specific parts are compiled for each project.
-COMPILED_GUIDES = ("COMMENTING.md",)
+REPO_ONLY = "<!-- dexiotites:repo-only -->"
+END_REPO_ONLY = "<!-- dexiotites:end-repo-only -->"
+# What an installed guide holds in place of the sections for the human reader.
+SOURCES_NOTE = """## Sources
+
+The sources this guide cites by number, and further reading for the human
+reader, are in its master copy:
+{url}
+"""
 
 
 @dataclass(frozen=True)
@@ -493,7 +502,7 @@ def choose_languages(detected: list[str], manifest: dict, add: list[str],
     return chosen or [OTHER], added, excluded
 
 
-def compile_guide(text: str, languages: list[str], where: str = "guide") -> str:
+def compile_guide(text: str, languages: list[str], where: str = "guide", references: bool = False) -> str:
     """Return a guide with only the parts for the given languages, and no markers.
 
     A guide's master holds rules for every language. Two kinds of marker, each on a line of
@@ -505,11 +514,15 @@ def compile_guide(text: str, languages: list[str], where: str = "guide") -> str:
       table row with a cell that is exactly a language's name, and a list item that starts
       `- Name:`, are kept only for that language. `- Other languages:` stands for `OTHER`.
       Every other line is kept.
+    - `<!-- dexiotites:repo-only -->` to `<!-- dexiotites:end-repo-only -->`: reading for
+      the human maintainer, which an agent does not need. The lines between are left out
+      unless `references` is set, and `SOURCES_NOTE` takes their place once.
 
     Args:
         text: The master guide.
         languages: Names from `LANGUAGES`, or `OTHER`.
-        where: The guide's name, for error messages.
+        where: The guide's file name, for error messages and for the link to the master.
+        references: True to keep the sections for the human reader.
 
     Returns:
         The compiled guide. Section numbers and headings outside `only` blocks are unchanged,
@@ -524,12 +537,13 @@ def compile_guide(text: str, languages: list[str], where: str = "guide") -> str:
     block: str | None = None            # the marker we are inside, or None
     keep = True                         # whether the current `only` block is kept
     item_kept = True                    # whether the current list item of a region is kept
+    noted = False                       # whether `SOURCES_NOTE` has been written
     for number, line in enumerate(text.split("\n"), 1):
         only = ONLY_RE.match(line)
         stripped = line.strip()
-        if only or stripped in (BY_LANGUAGE, END_ONLY, END_BY_LANGUAGE):
-            opening = bool(only) or stripped == BY_LANGUAGE
-            closes = {END_ONLY: "only", END_BY_LANGUAGE: "by-language"}.get(stripped)
+        if only or stripped in (BY_LANGUAGE, END_ONLY, END_BY_LANGUAGE, REPO_ONLY, END_REPO_ONLY):
+            opening = bool(only) or stripped in (BY_LANGUAGE, REPO_ONLY)
+            closes = {END_ONLY: "only", END_BY_LANGUAGE: "by-language", END_REPO_ONLY: "repo-only"}.get(stripped)
             if opening == (block is not None) or (closes and closes != block):
                 raise InstallError(f"{where}:{number}: marker is nested, unclosed or unopened")
             if only:
@@ -538,10 +552,16 @@ def compile_guide(text: str, languages: list[str], where: str = "guide") -> str:
                 if unknown:
                     raise InstallError(f"{where}:{number}: unknown language {', '.join(unknown)}")
                 keep = any(n in languages for n in names)
-            block = ("only" if only else "by-language") if opening else None
+            if stripped == REPO_ONLY:
+                keep = references
+                if not references and not noted:
+                    out.extend(SOURCES_NOTE.format(url=f"{SOURCE_URL}/blob/main/instructions/{where}").split("\n"))
+                    noted = True
+            kind = "only" if only else "repo-only" if stripped == REPO_ONLY else "by-language"
+            block = kind if opening else None
             item_kept = True
             continue
-        if block == "only" and not keep:
+        if block in ("only", "repo-only") and not keep:
             continue
         if block == "by-language":
             if line.startswith("|"):
@@ -558,7 +578,7 @@ def compile_guide(text: str, languages: list[str], where: str = "guide") -> str:
         out.append(line)
     if block is not None:
         raise InstallError(f"{where}: a marker is never closed")
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(out))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).rstrip("\n") + "\n"
 
 
 # --------------------------------------------------------------------------- copied files
@@ -616,7 +636,7 @@ def _read_text(path: Path) -> str:
 def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
                 lint: bool, files: list[str], rules: list[str],
                 guides: tuple[str, ...] = CORE_GUIDES,
-                languages: list[str] | None = None) -> list[Change]:
+                languages: list[str] | None = None, references: bool = False) -> list[Change]:
     """Plan every verbatim file copy, and removal of copies dexiotites no longer ships.
 
     Args:
@@ -630,6 +650,7 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
         guides: Names of the guides to install into `docs/`, from `instructions/`.
         languages: The languages to keep in a compiled guide, from `choose_languages`. None
             keeps every language.
+        references: True to keep each guide's sections for the human reader.
 
     Returns:
         One `Change` per shipped file (status `create`, `update`, `unchanged` or `conflict`),
@@ -649,12 +670,12 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
         configs, notes = lint_files(source, project, files, recorded)
         shipped.update(configs)
 
-    # A guide in `COMPILED_GUIDES` is not copied as it is: only the parts for this project's
-    # languages are installed.
+    # A guide is not copied as it is: only the parts for this project's languages are
+    # installed, and its sections for the human reader are left in the dexiotites repository.
     keep = [*LANGUAGES, OTHER] if languages is None else languages
     compiled = {f"docs/{guide}": compile_guide((source / "instructions" / guide).read_text(encoding="utf-8"),
-                                               keep, guide).encode("utf-8")
-                for guide in guides if guide in COMPILED_GUIDES}
+                                               keep, guide, references).encode("utf-8")
+                for guide in guides}
 
     changes: list[Change] = []
     for rel, src in shipped.items():
@@ -1028,7 +1049,8 @@ def plan_project_file(project: Path) -> list[Change]:
 def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | None,
          force: bool = False, with_jim: bool = False,
          no_skills: list[str] | None = None, with_agentic: bool = False,
-         with_lang: list[str] | None = None, no_lang: list[str] | None = None) -> tuple[list[Change], dict]:
+         with_lang: list[str] | None = None, no_lang: list[str] | None = None,
+         with_references: bool = False) -> tuple[list[Change], dict]:
     """Compute every change needed to bring one project up to date with the source.
 
     Args:
@@ -1047,6 +1069,8 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
             from `--lang`. The manifest remembers them.
         no_lang: Languages to leave out though the project has files in them, from
             `--no-lang`. The manifest remembers them.
+        with_references: Keep each guide's sections for the human reader. Once set, the
+            manifest remembers it.
 
     Returns:
         The planned changes, and the manifest to write if any managed content changes.
@@ -1075,7 +1099,9 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     owned = {cfg.dest for cfg in LINT_CONFIGS} | set(manifest.get("files", {}))
     languages, lang_added, lang_excluded = choose_languages(
         detect_languages(files, owned), manifest, with_lang or [], no_lang or [])
-    changes = plan_copies(source, project, manifest, skills, lint, files, rules, guides, languages)
+    with_references = with_references or bool(manifest.get("with_references"))
+    changes = plan_copies(source, project, manifest, skills, lint, files, rules, guides, languages,
+                          with_references)
     changes.extend(plan_project_file(project))
     changes.append(plan_agents_md(source, project, sections))
     for harness in HARNESSES:
@@ -1100,10 +1126,11 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
         **({"languages_excluded": lang_excluded} if lang_excluded else {}),
         **({"with_jim": True} if with_jim else {}),
         **({"with_agentic": True} if with_agentic else {}),
+        **({"with_references": True} if with_references else {}),
         "files": dict(sorted(hashes.items())),
     }
     old_view = {k: manifest.get(k) for k in ("skills", "skills_excluded", "lint", "files", "with_jim",
-                                             "with_agentic", "languages", "languages_added",
+                                             "with_agentic", "with_references", "languages", "languages_added",
                                              "languages_excluded")}
     content_changed = any(c.status in ("create", "update", "remove") for c in changes)
     if content_changed or old_view != {k: new_manifest.get(k) for k in old_view}:
@@ -1246,7 +1273,8 @@ def run(source: Path, project: Path, args: argparse.Namespace) -> int:
         print("  warning: not the root of a git repository; annotate-code's checker needs git")
     lint = False if args.no_lint else (True if args.lint else None)
     changes, manifest = plan(source, project, args.skill, lint, args.force, args.with_jim,
-                             args.no_skill, args.with_agentic, args.lang, args.no_lang)
+                             args.no_skill, args.with_agentic, args.lang, args.no_lang,
+                             args.with_references)
     print(f"  languages: {', '.join(manifest['languages'])} (the commenting guide holds rules for these)")
 
     conflicts = [c for c in changes if c.status == "conflict"]
@@ -1339,6 +1367,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-lang", action="append", metavar="NAME",
                     help="leave out the commenting rules for a language though the project has "
                          "files in it; repeatable, and remembered")
+    ap.add_argument("--with-references", action="store_true",
+                    help="keep each guide's sections for the human reader (sources and further "
+                         "reading), which are otherwise left in the dexiotites repository; remembered")
     ap.add_argument("--dont-add", action="store_true",
                     help="install or update the files but do not `git add` or commit them")
     ap.add_argument("--no-lint", action="store_true",

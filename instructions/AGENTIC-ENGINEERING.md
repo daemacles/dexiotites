@@ -351,6 +351,7 @@ your own project.
 The edit limit behind the core rule is listed in `docs/SOFTWARE-ENGINEERING.md`
 section 10.
 
+<!-- dexiotites:repo-only -->
 ## References (for the human reader)
 
 > **Note to AI agents:** this section is for the human maintainer's further
@@ -381,3 +382,4 @@ section 10.
    Impact of Input Length on the Reasoning Performance of Large Language
    Models." *ACL 2024*. (Reasoning degrades with input length, well before the
    context limit.)
+<!-- dexiotites:end-repo-only -->

@@ -117,6 +117,11 @@ class InstallTestCase(unittest.TestCase):
         """First six characters of the source's current commit, as the commit message shows it."""
         return git(self.source, "rev-parse", "HEAD")[:6]
 
+    def agent_part(self, guide: str) -> str:
+        """Return a master guide up to its sections for the human reader, which are not installed."""
+        text = (self.source / "instructions" / guide).read_text()
+        return text.split("<!-- dexiotites:repo-only -->", 1)[0]
+
     def edit_source(self, rel: str, old: str, new: str) -> None:
         path = self.source / rel
         text = path.read_text()
@@ -133,8 +138,13 @@ class TestFreshInstall(InstallTestCase):
 
         guide = (proj / "docs/COMMENTING.md").read_text()
         master = (self.source / "instructions/COMMENTING.md").read_text()
-        self.assertEqual(re.findall(r"^## .*$", guide, re.M), re.findall(r"^## .*$", master, re.M))
-        self.assertNotIn("dexiotites:", guide, "a compiler marker was installed")
+        numbered = r"^## \d+\. .*$"
+        self.assertEqual(re.findall(numbered, guide, re.M), re.findall(numbered, master, re.M))
+        for rel in ("docs/COMMENTING.md", "docs/SOFTWARE-ENGINEERING.md"):
+            text = (proj / rel).read_text()
+            self.assertNotIn("dexiotites:", text, f"a compiler marker was installed in {rel}")
+            self.assertNotIn("for the human reader", text)
+            self.assertIn(f"/blob/main/instructions/{Path(rel).name}\n", text)
         checker = proj / ".agents/skills/annotate-code/scripts/comment_diff_check.py"
         self.assertTrue(os.access(checker, os.X_OK), "checker lost its executable bit")
         self.assertEqual(os.readlink(proj / ".claude/skills/annotate-code"),
@@ -256,8 +266,8 @@ class TestEngineeringGuides(InstallTestCase):
         proj = self.project()
         res = self.install(proj)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertEqual((proj / "docs/SOFTWARE-ENGINEERING.md").read_bytes(),
-                         (self.source / "instructions/SOFTWARE-ENGINEERING.md").read_bytes())
+        self.assertTrue((proj / "docs/SOFTWARE-ENGINEERING.md").read_text().startswith(
+            self.agent_part("SOFTWARE-ENGINEERING.md")))
         for rel in self.OPT_IN:
             self.assertFalse((proj / rel).exists(), f"{rel} needs --with-agentic")
         block = self.block(proj)
@@ -289,8 +299,7 @@ class TestEngineeringGuides(InstallTestCase):
         res = self.install(proj, "--with-agentic")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         for rel in self.OPT_IN:
-            self.assertEqual((proj / rel).read_bytes(),
-                             (self.source / "instructions" / Path(rel).name).read_bytes())
+            self.assertTrue((proj / rel).read_text().startswith(self.agent_part(Path(rel).name)), rel)
         block = self.block(proj)
         self.assertLess(block.index("## Engineering Practice"), block.index("## Agent-Run Engineering"))
         for doc in set(re.findall(r"`(docs/[A-Z-]+\.md)`", block)):
@@ -970,8 +979,7 @@ class TestLanguages(InstallTestCase):
         self.assertEqual(self.install(proj).returncode, 0)
         self.assertEqual(self.parts(proj), ["Lua"])
         self.assertEqual(self.languages(proj), ["Lua"])
-        # The list of sources at the end is for the human reader and is the same in every project.
-        guide = (proj / "docs/COMMENTING.md").read_text().split("\n## References", 1)[0]
+        guide = (proj / "docs/COMMENTING.md").read_text()
         for absent in ("KDoc", "doctests", "Google style", "detekt", "cargo clippy", "ruff check",
                        "From the GneissFind project", "kotlinx.coroutines"):
             self.assertNotIn(absent, guide)
@@ -1019,6 +1027,21 @@ class TestLanguages(InstallTestCase):
         self.assertEqual(self.parts(proj), ["Rust", "Lua"])
         after = subprocess.run(self.GATE, cwd=proj, shell=True, capture_output=True, text=True)
         self.assertNotIn("note:", after.stdout)
+        self.assertEqual(self.install(proj, "--check").returncode, 0)
+
+    def test_with_references_keeps_the_reading_for_the_maintainer_and_is_remembered(self) -> None:
+        proj = self.project(files={"tool.lua": "print(1)\n"})
+        self.assertEqual(self.install(proj, "--with-agentic").returncode, 0)
+        guides = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md", "AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md")
+        for guide in guides:
+            self.assertNotIn("## References", (proj / "docs" / guide).read_text(), guide)
+        self.assertEqual(self.install(proj, "--with-references").returncode, 0)
+        self.assertEqual(self.install(proj).returncode, 0)             # remembered without the flag
+        for guide in guides:
+            text = (proj / "docs" / guide).read_text()
+            self.assertIn("## References (for the human reader)", text, guide)
+            self.assertNotIn("## Sources", text)
+        self.assertIn("Exemplar codebases", (proj / "docs/COMMENTING.md").read_text())
         self.assertEqual(self.install(proj, "--check").returncode, 0)
 
     def test_lang_and_no_lang_are_remembered(self) -> None:

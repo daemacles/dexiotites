@@ -269,6 +269,7 @@ from written specs, or which build the tooling that runs agents:
 - `docs/AGENT-HARNESSES.md`: agent tool design, run telemetry, standing prompt
   rules and benchmark discipline.
 
+<!-- dexiotites:repo-only -->
 ## References (for the human reader)
 
 > **Note to AI agents:** this section is for the human maintainer's further
@@ -282,3 +283,4 @@ from written specs, or which build the tooling that runs agents:
    for In-Process Measurements." *IEEE Transactions on Software Engineering*,
    18(11), 943–956. (Classifying a defect by where it entered and what missed
    it; section 7.)
+<!-- dexiotites:end-repo-only -->

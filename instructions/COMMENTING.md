@@ -454,12 +454,12 @@ per doc comment and prints a score. It judges form only, so its report is
 advisory. Whether the purpose is plain and the caller's contract complete is
 judged by reading, with that report as input.
 
+<!-- dexiotites:repo-only -->
 ## Exemplar codebases (for the human reader)
 
 These are well known for comments that teach the reader. They are worth browsing
 for calibration.
 
-<!-- dexiotites:by-language -->
 | Project | Language | What to look at |
 |---|---|---|
 | SQLite (`src/`) | C | The project states its source is over a third comments: object meanings, invariants, and intent at the top of every function. |
@@ -470,7 +470,6 @@ for calibration.
 | AndroidX (Jetpack) | Kotlin | Follows the AndroidX KDoc guideline that every parameter and property is documented. |
 | PostgreSQL (`src/backend/access/nbtree/README` and neighbors) | C | Per-subsystem design READMEs next to the code: design comments at directory scale. |
 | Neovim (`runtime/lua/vim/`) | Lua | Public functions documented with LuaLS annotations from a fixed template; the help pages are generated from them. |
-<!-- dexiotites:end-by-language -->
 
 ## References (for the human reader)
 
@@ -528,3 +527,4 @@ for calibration.
     effect as a factor in the design of instruction", British Journal of
     Educational Psychology 62 (1992) (the working-memory budget and the no-jump
     rule in section 10).
+<!-- dexiotites:end-repo-only -->

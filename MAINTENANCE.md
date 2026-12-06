@@ -150,6 +150,10 @@ time and reports any that the suite fails to catch.
   name their language. Text outside the markers reaches every project, so it
   must not name a tool, tag or syntax of one language. Section headings stay
   outside the markers: other files cite them by number.
+- **Reading for the human maintainer goes last in a guide, inside
+  `<!-- dexiotites:repo-only -->` markers.** It is not installed. A number the
+  guide's body cites from it ("reference 18") is resolved through the link the
+  installed copy carries, so keep such citations rare.
 - **Installed text must pass the installed gate:** the guides and scripts land
   in projects as tracked files. Write example paths with placeholders
   (`/home/<name>/…`), or `check_portable_paths.py` will fail on dexiotites' own

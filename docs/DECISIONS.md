@@ -170,7 +170,13 @@ scripted in Lua.
   - Section numbers do not change, because other files cite them.
   - Detection is by file suffix among the project's own files. The gate script
     prints a note when a new language appears, and does not fail.
-  - Considered and not done: compiling other files too. See section 4.
+  - Each guide's sections for the human reader are not installed either
+    (decided the same day). Leaving them out takes 17% off the commenting guide
+    and 3% to 7% off the others, by characters. With one language, the
+    commenting guide is then 63% of the full master. The installed copy links to
+    its master, and `--with-references` installs them.
+  - Considered and not done: leaving out the `annotate-code` scripts for a
+    project with no supported language. The skill would need a second form.
 - **Both shipped rule files are `always_on`.** Antigravity loads a file in
   `.agents/rules/` only if it starts with trigger frontmatter (E15). The pointer
   to a legacy `PROJECT_INSTRUCTIONS.md` applies before any task, and the

@@ -213,7 +213,8 @@ MUTATIONS: list[dict] = [
     dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
          file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | set(manifest.get("files", {}))', new="    owned = set()"),
     dict(id="guide-keeps-other-languages-blocks", why="a project's guide holds the rule blocks of languages it does not use",
-         file=INSTALL, old='        if block == "only" and not keep:', new="        if False:"),
+         file=INSTALL, old='        if block in ("only", "repo-only") and not keep:',
+         new='        if block == "repo-only" and not keep:'),
     dict(id="guide-keeps-other-languages-rows", why="a project's guide lists the linters of languages it does not use",
          file=INSTALL, old="                if named and not any(n in languages for n in named):", new="                if False:"),
     dict(id="guide-without-general-rules", why="a project with no listed language gets a guide with no language rules at all",
@@ -227,6 +228,12 @@ MUTATIONS: list[dict] = [
          file=PATHS, old='    settled = {*have, *manifest.get("languages_excluded", [])}', new="    settled = {*have}"),
     dict(id="gate-language-table-drifts", why="the gate script and the installer disagree about which suffixes are Rust",
          file=PATHS, old='    "Rust": (".rs",),', new='    "Rust": (".rs", ".rlib"),'),
+    dict(id="references-installed-by-default", why="every project is given the reading meant for the human maintainer",
+         file=INSTALL, old="                keep = references\n", new="                keep = True\n"),
+    dict(id="references-leave-no-link", why="an installed guide cites its sources by number but no longer says where they are",
+         file=INSTALL, old="                if not references and not noted:", new="                if False:"),
+    dict(id="with-references-forgotten", why="--with-references is lost on the next run",
+         file=INSTALL, old='    with_references = with_references or bool(manifest.get("with_references"))\n', new=""),
     # ---- reporting upstream -----------------------------------------------------------
     dict(id="report-pointer-missing-from-block", why="the AGENTS.md block no longer says where to report a fault",
          file=INSTALL, old='         "file, see docs/SOFTWARE-ENGINEERING.md section 12) -->")', new='         "file, tell the user) -->")'),
@@ -563,6 +570,12 @@ CAUGHT_BY: dict[str, str] = {
         "test_repo_hygiene.TestRepoHygiene.test_gate_script_knows_the_same_languages_as_the_installer",
     "guide-without-general-rules":
         "test_install.TestLanguages.test_other_languages_get_the_general_rules",
+    "references-installed-by-default":
+        "test_repo_hygiene.TestRepoHygiene.test_every_compiled_guide_keeps_its_sections_and_passes_the_markdown_gate",
+    "references-leave-no-link":
+        "test_repo_hygiene.TestRepoHygiene.test_every_compiled_guide_keeps_its_sections_and_passes_the_markdown_gate",
+    "with-references-forgotten":
+        "test_install.TestLanguages.test_with_references_keeps_the_reading_for_the_maintainer_and_is_remembered",
 }
 
 
