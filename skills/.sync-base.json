@@ -8,16 +8,16 @@
     "sha256": "ff67b3ed751e8a3bf5752607176efcb9dc0ce76d5d8e57cbc2a95950f1d1d904"
   },
   "distill-spec": {
-    "account_updated_at": "2026-11-15T10:18:21.999929Z",
-    "sha256": "577a8b54d4b10ab9aa48a289de88b29dcbfe3409cd85398802d36c0eb461ff82"
+    "account_updated_at": "2026-12-05T12:14:50.178065Z",
+    "sha256": "5591984b13af61d31673d498af595237c9d0705ff08af39e5886aad71ce656fe"
   },
   "fix-escaped-defect": {
     "account_updated_at": "2026-12-05T11:39:18.611327Z",
     "sha256": "013e74c3db84fca6397126f28d2f267cd0c5abef8545e89efd0fd2135ab53cd1"
   },
   "prompt-guide-update": {
-    "account_updated_at": "2026-11-15T10:18:13.731642Z",
-    "sha256": "91687e2ab569aa108b636fae965f2aa5e7b0dd3009d9748902a2502bc9596f90"
+    "account_updated_at": "2026-12-05T12:15:38.486649Z",
+    "sha256": "87acba80b103cef9648453f54026d96334deb820bc9661ece4925a08412210e0"
   },
   "prompt-lint": {
     "account_updated_at": "2026-12-05T11:39:28.050759Z",
