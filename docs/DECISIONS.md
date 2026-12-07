@@ -688,6 +688,38 @@ Filed 2026-12-06 against `be2247f` from `round-table-hub`.
   the ones tested against 2.6.10 before this change, and the choice between
   the two forms has met only a stand-in program.
 
+### E22. A retrospective written under the skill's rules was not readable
+
+2026-12-06. The Round Table Hub retrospective, three parts by two models under
+`write-retrospective`, was rewritten at the maintainer's request.
+
+- **Observed.** The skill demanded a traceable record for every number and did
+  not say where a citation goes. The authors put citations in the sentences.
+  Measured by `check_prose_load.py`: 231 findings in about 8,500 words, and an
+  average sentence of 25 words.
+- **After the rewrite:** 14 findings and an average of 12 words. The body grew
+  by about 5% in words, because a term explained in plain words is longer than
+  the term.
+- **Not measured:** whether a reader understands the rewrite faster. The
+  counts show the text changed, not that it reads better.
+- **Decisions by the maintainer:** citations go in a numbered records list;
+  the score is advisory; it reads `README.md` and `docs/*.md`; the installer
+  edits the project's README and warns when there is none.
+- **Done.**
+  - `instructions/WRITING.md`, installed in every project. Ideas for sections
+    1, 3, 4 and 6 to 9 were adapted from the MIT-licensed iso-24495 skills for
+    parts 1 and 2 of the standard and for code. Left out: rules for chat
+    replies, rules only a legal text needs, and code layout.
+  - `check_prose_load.py`, which always exits 0.
+  - A marked section in the project's README. It exists because a person opens
+    the README and not `AGENTS.md`, and had no pointer to the ignore files.
+  - `write-retrospective` gained AUD-4 and EVID-4. No existing requirement was
+    renumbered.
+  - No rule was added to an `AGENTS.md` section. The read trigger is a
+    sentence in the "Truth lives in files" rule.
+- **The sentence and paragraph limits are another project's proxies,** not the
+  text of ISO 24495-1. The guide says so and claims no conformance.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

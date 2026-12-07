@@ -199,6 +199,23 @@ class TestDocLinterConfigs(unittest.TestCase):
                         self.assertIn(finding, res.stdout)
 
 
+class TestProseScore(unittest.TestCase):
+    """The command docs/WRITING.md gives for `check_prose_load.py`, on a project."""
+
+    def test_the_guides_command_runs_the_script_and_never_fails(self) -> None:
+        guide = (REPO_ROOT / "instructions" / "WRITING.md").read_text(encoding="utf-8")
+        (command,) = set(re.findall(r"`(python3 scripts/check_prose_load\.py [^`]*)`", guide))
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp)
+            (proj / "scripts").mkdir()
+            shutil.copy(LINT / "check_prose_load.py", proj / "scripts" / "check_prose_load.py")
+            (proj / "README.md").write_text("The check (a new one) ran `a`, `b` and `c` here.\n")
+            res = _run(command, proj)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("README.md:1: P2 3 code names in one sentence", res.stdout)
+            self.assertIn("prose load: 2 finding(s) in 1 file.", res.stdout)
+
+
 class TestBugPatternGate(unittest.TestCase):
     """The command the engineering guide gives for `check_bug_patterns.py`, on a project.
 

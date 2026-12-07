@@ -34,6 +34,11 @@ What it puts in a project. All of it is plain files, so a fresh clone needs noth
     scripts/check_bug_patterns.py      with `--with-bug-lints`, a gate that runs each language's
                                        linter (ruff, clippy, clang-tidy, detekt, Biome) for
                                        bug patterns only, with settings it holds itself
+    scripts/check_prose_load.py        advice on documents a person reads: counts the
+                                       sentence rules of docs/WRITING.md; never fails
+    README.md                          a marked section that points to the installed guides,
+                                       checks and ignore files; a missing README.md is
+                                       warned about and not created
     scripts/check_portable_paths.py    the engineering guide's finish gate, in every project:
     scripts/check_markdown_width.py    no home-directory paths, and Markdown wrapped at 80
     .dexiotites.json                   manifest: source commit, options, hash of each copied file
@@ -116,7 +121,7 @@ TEMPLATE = Path("instructions") / "AGENTS-commenting-section.md"
 # The guides copied into a project's `docs/` folder, and the `AGENTS.md` section that goes
 # with each set. The first set is installed everywhere, the second only with `--with-agentic`.
 # The commenting section is not listed: it is `TEMPLATE`, and always comes first in the block.
-CORE_GUIDES = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md")
+CORE_GUIDES = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md", "WRITING.md")
 CORE_SECTION = Path("instructions") / "AGENTS-engineering-section.md"
 AGENTIC_GUIDES = ("AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md")
 AGENTIC_SECTION = Path("instructions") / "AGENTS-agentic-section.md"
@@ -235,6 +240,8 @@ LINT_CONFIGS = (
     # are installed, updated and switched off with `--no-lint` the same way.
     LintConfig("Every project", (), "check_portable_paths.py", "scripts/check_portable_paths.py"),
     LintConfig("Every project", (), "check_markdown_width.py", "scripts/check_markdown_width.py"),
+    # Advice on documents a person reads (docs/WRITING.md section 10); never a gate.
+    LintConfig("Every project", (), "check_prose_load.py", "scripts/check_prose_load.py"),
     LintConfig("Kotlin", (".kt",), "detekt-comments.yml", "config/detekt/detekt-comments.yml",
                manual_step="the detekt Gradle plugin block is a manual edit; see 'Kotlin build "
                            "file' in the dexiotites README"),
@@ -938,6 +945,137 @@ def plan_agents_md(source: Path, project: Path,
     return _set_staged(project, change, committed_edit)
 
 
+# --------------------------------------------------------------------------- README.md
+
+README_BEGIN = ("<!-- dexiotites:readme-begin (managed by the dexiotites installer: rerun it to update; "
+                "edit outside these markers) -->")
+README_END = "<!-- dexiotites:readme-end -->"
+README_BEGIN_RE = re.compile(r"^<!-- dexiotites:readme-begin\b.*-->\s*$")
+# What each guide is for, in the words the README section gives a person.
+GUIDE_PURPOSES = {
+    "COMMENTING.md": "how code comments are written",
+    "SOFTWARE-ENGINEERING.md": "engineering practice and its checks",
+    "WRITING.md": "how documents for a person are written",
+    "AGENTIC-ENGINEERING.md": "work by agents from written specs",
+    "AGENT-HARNESSES.md": "tooling that runs agents",
+}
+ADVISORY_SCRIPTS = ("scripts/check_prose_load.py",)
+
+
+def readme_block(changes: list[Change]) -> list[str]:
+    """Write the section of a project's README that points to what the installer installed.
+
+    Args:
+        changes: The planned changes for every other file. The guides and check scripts
+            among them, other than those being removed, are the ones the section names.
+
+    Returns:
+        The section's lines, from the opening marker to the closing one. No line is longer
+        than 80 columns unless it is a table row, so the Markdown gate passes it. The ignore
+        file of each script is read from the `IGNORE_FILE` line of the script's own text.
+    """
+    kept = {c.path: c for c in changes if c.status in ("create", "update", "unchanged") and c.content}
+    guides = [p for p in kept if p.startswith("docs/") and Path(p).name in GUIDE_PURPOSES]
+    scripts = sorted(p for p in kept if re.fullmatch(r"scripts/check_\w+\.py", p))
+    ignores = []
+    for path in scripts:
+        named = re.search(r'^IGNORE_FILE = "([^"]+)"', kept[path].content.decode("utf-8"), re.MULTILINE)
+        if named:
+            ignores.append(f"| `{path}` | `{named.group(1)}` |")
+    lines = [
+        README_BEGIN,
+        "## Development standards (dexiotites)",
+        "",
+        "This project's working rules for AI coding agents come from",
+        f"[dexiotites]({SOURCE_URL}).",
+        "The dexiotites installer owns this section and the files named in it, and",
+        "replaces them on update. Edit outside the markers.",
+        "",
+        "The rules every agent session loads are in `AGENTS.md`, between its",
+        "dexiotites markers.",
+        "",
+        "Guides:",
+        "",
+        *(f"- `{path}`: {GUIDE_PURPOSES[Path(path).name]}." for path in sorted(guides)),
+        "",
+        "Checks to run before finishing a change:",
+        "",
+        *(f"- `python3 {path} .`" for path in scripts if path not in ADVISORY_SCRIPTS),
+        "- the doc linter of each language, named in section 8 of `docs/COMMENTING.md`.",
+        "",
+        "Advice, not a check:",
+        "",
+        *(f"- `python3 {path} .`" for path in scripts if path in ADVISORY_SCRIPTS),
+        "",
+        "A file a check must leave out goes in that check's ignore file, one pattern",
+        "on each line:",
+        "",
+        "| Script | Ignore file |",
+        "|---|---|",
+        *ignores,
+        "",
+        "To update, rerun `install.py` from a dexiotites checkout. To report a fault",
+        "in an installed file, follow section 12 of `docs/SOFTWARE-ENGINEERING.md`.",
+        README_END,
+    ]
+    return lines
+
+
+def readme_text(old: str, block: list[str]) -> str | None:
+    """Put the installer's section into a README's text.
+
+    Args:
+        old: Current text of the README.
+        block: The section's lines, from `readme_block`.
+
+    Returns:
+        The new text: the section replaces the lines between its markers, or is added at
+        the end when the README has no markers. None when the markers are not exactly one
+        opening line followed by one closing line, since the lines to replace are then unknown.
+    """
+    lines = old.splitlines()
+    begins = [i for i, line in enumerate(lines) if README_BEGIN_RE.match(line)]
+    ends = [i for i, line in enumerate(lines) if line.strip() == README_END]
+    if not begins and not ends:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        return "\n".join([*lines, "", *block]) + "\n"
+    if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:
+        return None
+    return "\n".join([*lines[:begins[0]], *block, *lines[ends[0] + 1:]]) + "\n"
+
+
+def plan_readme(project: Path, changes: list[Change]) -> Change:
+    """Plan the installer's section in the project's README.md, or a warning that there is none.
+
+    Args:
+        project: Root of the target project.
+        changes: The planned changes for every other file; see `readme_block`.
+
+    Returns:
+        An update of `README.md`, or a `WARNING`. The installer does not create a README: what
+        a project says about itself is the project's to write. It also leaves alone a README
+        whose markers are damaged.
+    """
+    path = project / "README.md"
+    if not path.is_file():
+        return Change("README.md", "WARNING",
+                      "this project has no README.md, so a person opening it finds no pointer to its "
+                      "rules, checks and ignore files; write one and rerun the installer, which adds "
+                      "a marked section to it")
+    old = path.read_text(encoding="utf-8")
+    block = readme_block(changes)
+    new = readme_text(old, block)
+    if new is None:
+        return Change("README.md", "WARNING",
+                      "its dexiotites markers are damaged, so the section was left as it is; restore "
+                      "one opening and one closing marker line, or delete both, and rerun")
+    change = Change("README.md", "unchanged" if new == old else "update",
+                    "" if new == old else "the marked section that points to the installed files",
+                    content=new.encode("utf-8"), managed=False)
+    return _set_staged(project, change, lambda head: readme_text(head, block))
+
+
 # --------------------------------------------------------------------------- other files
 
 
@@ -1208,6 +1346,7 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
                           with_references, bug_lints)
     changes.extend(plan_project_file(project))
     changes.append(plan_agents_md(source, project, sections, ("bug-lints",) if bug_lints else ()))
+    changes.append(plan_readme(project, changes))
     for harness in HARNESSES:
         changes.extend(plan_rules_file(project, harness, imports, dropped_imports))
         changes.extend(plan_skill_links(project, skills, harness))

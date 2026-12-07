@@ -9,6 +9,7 @@ workflow skills built along the way.
 | `install.py` | Installs or updates the standards in a project with one command. See [Install or update](#install-or-update-one-command). |
 | `instructions/COMMENTING.md` | Commenting standard for AI coding agents: purpose-first comments, sourced rationale, comment-only retrofits. Ends with exemplar codebases and references. |
 | `instructions/SOFTWARE-ENGINEERING.md` | Engineering practice for AI coding agents, for every project: checks decide when work is done, fix the cause, stay inside the task, keep the truth in files. See [Engineering guides](#engineering-guides). |
+| `instructions/WRITING.md` | Rules for documents a person reads: READMEs, retrospectives, decision records, issue text and the messages a tool prints. See [Writing for a person](#writing-for-a-person). |
 | `instructions/AGENTIC-ENGINEERING.md`, `instructions/AGENT-HARNESSES.md` | Opt-in guides for projects that agents build from written specs, and for projects that build agent tooling. Installed with `--with-agentic`. |
 | `instructions/rules/` | Rule files the installer copies into a project's `.agents/rules/`: the opt-in personal defaults, and a pointer rule kept for projects that still use `PROJECT_INSTRUCTIONS.md`. |
 | `instructions/AGENTS-commenting-section.md`, `instructions/AGENTS-engineering-section.md` | Short sections the installer places in a project's `AGENTS.md` so every agent session loads the core rules of each guide. `instructions/AGENTS-agentic-section.md` joins them with `--with-agentic`. |
@@ -95,6 +96,9 @@ is in place.
 | `docs/SOFTWARE-ENGINEERING.md` | The engineering-practice guide; see [Engineering guides](#engineering-guides). With `--with-agentic`, also `docs/AGENTIC-ENGINEERING.md` and `docs/AGENT-HARNESSES.md`. |
 | `scripts/check_portable_paths.py` | The engineering guide's finish gate, from `instructions/lint/check_portable_paths.py`. Installed in every project. |
 | `scripts/check_markdown_width.py` | The second finish gate, from `instructions/lint/check_markdown_width.py`: Markdown prose wrapped at 80 columns, with a `--fix` mode. Installed in every project. |
+| `docs/WRITING.md` | The guide for documents a person reads; see [Writing for a person](#writing-for-a-person). |
+| `scripts/check_prose_load.py` | From `instructions/lint/check_prose_load.py`: counts the sentence rules of `docs/WRITING.md` in `README.md` and `docs/*.md`. Advice only; it never fails. |
+| `README.md` | Not created. In an existing README the installer keeps one marked section that points to the installed guides, the checks and each check's ignore file. A project with no `README.md` gets a `WARNING` on every run. |
 | `.agents/skills/<skill>/` | Every skill in [`skills/`](#skills), Antigravity reads them here: `annotate-code` (the retrofit skill and its checker), `distill-spec` and `write-retrospective`. The personal skills come only with `--with-jim`. A skill added to dexiotites later arrives on the next update. |
 | `.claude/skills/<skill>` | A symlink to each folder above, for Claude Code. |
 | `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`: one section per installed guide. Your own heading line for the first (for example `## 6. Code Comments …`) is kept. **This project's own rules for agents go in the same file, outside those markers**; the installer never changes anything there. A new `AGENTS.md` gets a `## Project Rules` heading after the block to show the place. |
@@ -390,6 +394,38 @@ its own, made with `--fix`.
 **Thresholds are defaults.** The numbers in the three guides come from one
 project. Each guide has a section, "Where the numbers come from", that lists
 them and says to re-measure.
+
+### Writing for a person
+
+`docs/WRITING.md` is the third guide installed in every project. The commenting
+guide's section on voice covers comments. This guide applies the same idea to
+documents: a reader holds about four unfamiliar things at once, so a sentence
+that carries five code names and two asides is not read.
+
+- **What it covers:** knowing the reader, structure, sentences, words, numbers
+  and evidence, references, summaries, rules, and the messages a tool prints.
+- **How an agent reaches it:** the "Truth lives in files" rule in `AGENTS.md`
+  tells it to read the guide before writing a document for a person. No rule
+  was added: both sections are at their limit of eight.
+- **The advisory score:** `python3 scripts/check_prose_load.py .` counts five
+  rules a script can count and prints each file's average sentence length. It
+  reads `README.md` and the Markdown files directly in `docs/`. It always exits
+  with status 0, because a records list or a reference table breaks the rules
+  for good reason. Files to leave out go in `.prose-load-ignore`.
+- **What the score showed on a real document:** a retrospective of about 8,500
+  words gave 231 findings before a rewrite to these rules and 14 after.
+- **Where the rules come from:** the commenting guide's voice rules, the
+  rewrite above, and ideas adapted from the MIT-licensed
+  [iso-24495 skills](https://github.com/GaZmagik/iso-24495). The guide makes no
+  claim to conform to ISO 24495.
+
+**The section in a project's README.** A person who opens a project reads its
+README, not `AGENTS.md`. The installer therefore keeps one section in the
+project's `README.md`, between `dexiotites:readme-begin` and
+`dexiotites:readme-end` markers. It lists the installed guides, the commands to
+run before finishing a change, and the ignore file of each check. Text outside
+the markers is never touched. The installer does not create a README; it warns
+on every run while there is none.
 
 ### Rule triggers
 

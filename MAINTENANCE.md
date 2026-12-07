@@ -127,6 +127,17 @@ time and reports any that the suite fails to catch.
   to guide prose too. Say what a thing is before naming it, give a term of art
   after the plain words, keep asides out of sentences, and turn a sentence that
   needs more than two code names into a list.
+- **Prose for a person follows `instructions/WRITING.md`,** in this repo as in
+  a project: `README.md`, `docs/DECISIONS.md` and the guides. Run
+  `python3 instructions/lint/check_prose_load.py .` on a document you wrote or
+  rewrote and read what it names. The score is advice: this repo's README has
+  findings that are right to leave, such as a sentence listing file suffixes.
+- **A number in a guide example is counted, not estimated.** *(The first draft
+  of the before-and-after example in `WRITING.md` gave a word count from
+  memory.)*
+- **Text the installer writes into a project's own file must pass the gates
+  that project runs.** The README section is wrapped at 80 columns, and a test
+  runs the installed Markdown gate over it.
 - **Markdown wraps at 80 columns:** run
   `python3 instructions/lint/check_markdown_width.py --fix .` after editing a
   `.md` file. Tables, code and headings are left alone. Skills are wrapped too;

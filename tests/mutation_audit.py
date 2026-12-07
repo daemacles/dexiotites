@@ -51,7 +51,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 _FAILED_TEST = re.compile(r"^(?:FAIL|ERROR): \S+ \(tests\.([\w.]+)\)", re.M)
 # Fast modules first: the audit stops at the first module that fails.
 MODULES = ["test_repo_hygiene", "test_sync_classify", "test_comment_diff_check", "test_comment_load",
-           "test_check_lua_docs", "test_check_js_docs", "test_check_bug_patterns", "test_check_portable_paths",
+           "test_check_lua_docs", "test_check_js_docs", "test_check_bug_patterns", "test_check_prose_load",
+           "test_check_portable_paths",
            "test_check_markdown_width", "test_install", "test_lint_configs"]
 
 INSTALL = "install.py"
@@ -68,6 +69,7 @@ LUA_DOCS = "instructions/lint/check_lua_docs.py"
 PATHS = "instructions/lint/check_portable_paths.py"
 MDW = "instructions/lint/check_markdown_width.py"
 JSD = "instructions/lint/check_js_docs.py"
+PROSE = "instructions/lint/check_prose_load.py"
 BUGS = "instructions/lint/check_bug_patterns.py"
 ENG_GUIDE = "instructions/SOFTWARE-ENGINEERING.md"
 
@@ -348,6 +350,37 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old='    changes.append(plan_agents_md(source, project, sections, ("bug-lints",) if bug_lints else ()))', new="    changes.append(plan_agents_md(source, project, sections))"),
     dict(id="missing-tool-is-only-a-note", why="a missing linter is printed as a note, not as a WARNING",
          file=INSTALL, old='            notes.append(Change(BUG_GATE, "WARNING",', new='            notes.append(Change(BUG_GATE, "note",'),
+    # ---- writing for a person: the advisory score and the README section ------------------
+    dict(id="prose-score-fails-the-run", why="the advisory score fails a run that has findings",
+         file=PROSE, old='              "Advice only: see docs/WRITING.md section 10.")\n', new='              "Advice only: see docs/WRITING.md section 10.")\n        return 1\n'),
+    dict(id="prose-score-long-sentence-uncounted", why="the score does not name a sentence over the length limit",
+         file=PROSE, old="            if length > MAX_WORDS:", new="            if False:"),
+    dict(id="prose-score-code-names-uncounted", why="the score does not name a sentence that carries many code names",
+         file=PROSE, old="            if names > MAX_CODE_NAMES:", new="            if False:"),
+    dict(id="prose-score-counts-records", why="the score counts a records list, which holds code names for good reason",
+         file=PROSE, old="            if not skipping and _SKIPPED_SECTION.match(heading.group(2)):", new="            if False:"),
+    dict(id="prose-score-skips-rest-of-file", why="after a records section the score reads nothing more of the file",
+         file=PROSE, old="            if skipping and level <= skip_level:", new="            if False:"),
+    dict(id="prose-score-counts-tables-and-quotes", why="the score counts table rows and quotations as prose",
+         file=PROSE, old='stripped.startswith(("|", ">", "<"))', new='stripped.startswith(("<",))'),
+    dict(id="prose-score-counts-mentioned-filler", why="the score reports a filler phrase that the text only talks about",
+         file=PROSE, old='            used = _MENTIONED.sub(" ", bare)', new="            used = bare"),
+    dict(id="prose-score-reads-installed-guides", why="the score reads the guides the installer owns",
+         file=PROSE, old="        if name in owned or not (root / path).is_file():", new="        if not (root / path).is_file():"),
+    dict(id="readme-section-missing", why="a project's README gets no pointer to the installed guides, checks and ignore files",
+         file=INSTALL, old="    changes.append(plan_readme(project, changes))\n", new=""),
+    dict(id="readme-created-unasked", why="the installer writes a README into a project that has none",
+         file=INSTALL, old="    if not path.is_file():\n        return Change(\"README.md\", \"WARNING\",", new="    if False:\n        return Change(\"README.md\", \"WARNING\","),
+    dict(id="readme-section-duplicated", why="each run adds another section to the README instead of replacing its own",
+         file=INSTALL, old="    if not begins and not ends:\n        while lines", new="    if True:\n        while lines"),
+    dict(id="readme-text-after-section-lost", why="the project's text below the installer's section is deleted",
+         file=INSTALL, old='    return "\\n".join([*lines[:begins[0]], *block, *lines[ends[0] + 1:]]) + "\\n"', new='    return "\\n".join([*lines[:begins[0]], *block]) + "\\n"'),
+    dict(id="readme-damaged-markers-overwritten", why="a README with damaged markers is rewritten on a guess",
+         file=INSTALL, old="    if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:\n        return None", new="    if False:\n        return None"),
+    dict(id="readme-lists-advice-as-a-check", why="the README lists the advisory score among the checks that must pass",
+         file=INSTALL, old='ADVISORY_SCRIPTS = ("scripts/check_prose_load.py",)', new="ADVISORY_SCRIPTS = ()"),
+    dict(id="writing-guide-not-installed", why="projects are told to read docs/WRITING.md and are not given it",
+         file=INSTALL, old='CORE_GUIDES = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md", "WRITING.md")', new='CORE_GUIDES = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md")'),
     # ---- guidance for the project's languages only ------------------------------------
     dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
          file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | {BUG_GATE} | set(manifest.get("files", {}))', new="    owned = set()"),
@@ -797,6 +830,36 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestLanguages.test_bug_gate_is_opt_in_announced_remembered_and_removable",
     "missing-tool-is-only-a-note":
         "test_install.TestLanguages.test_bug_gate_is_opt_in_announced_remembered_and_removable",
+    "prose-score-fails-the-run":
+        "test_check_prose_load.TestFilesAndCommandLine.test_findings_never_fail_the_run",
+    "prose-score-long-sentence-uncounted":
+        "test_check_prose_load.TestRules.test_sentence_length",
+    "prose-score-code-names-uncounted":
+        "test_check_prose_load.TestRules.test_code_names",
+    "prose-score-counts-records":
+        "test_check_prose_load.TestTextLeftOut.test_records_and_references_sections",
+    "prose-score-skips-rest-of-file":
+        "test_check_prose_load.TestTextLeftOut.test_records_and_references_sections",
+    "prose-score-counts-tables-and-quotes":
+        "test_check_prose_load.TestTextLeftOut.test_text_that_is_not_prose",
+    "prose-score-counts-mentioned-filler":
+        "test_check_prose_load.TestRules.test_filler",
+    "prose-score-reads-installed-guides":
+        "test_check_prose_load.TestFilesAndCommandLine.test_which_files_are_read",
+    "readme-section-missing":
+        "test_install.TestLanguages.test_readme_gets_a_section_that_points_to_what_was_installed",
+    "readme-created-unasked":
+        "test_install.TestLanguages.test_a_missing_or_damaged_readme_is_warned_about_and_left_alone",
+    "readme-section-duplicated":
+        "test_install.TestLanguages.test_readme_gets_a_section_that_points_to_what_was_installed",
+    "readme-text-after-section-lost":
+        "test_install.TestLanguages.test_readme_gets_a_section_that_points_to_what_was_installed",
+    "readme-damaged-markers-overwritten":
+        "test_install.TestLanguages.test_a_missing_or_damaged_readme_is_warned_about_and_left_alone",
+    "readme-lists-advice-as-a-check":
+        "test_install.TestLanguages.test_readme_gets_a_section_that_points_to_what_was_installed",
+    "writing-guide-not-installed":
+        "test_install.TestLanguages.test_writing_guide_is_installed_and_the_rules_say_when_to_read_it",
     "bug-gate-missing-tool-passes":
         "test_check_bug_patterns.TestWithStandInTools.test_a_missing_tool_is_not_a_pass",
     "bug-gate-findings-pass":

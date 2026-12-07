@@ -1088,6 +1088,88 @@ class TestLanguages(InstallTestCase):
         self.assertIn("Exemplar codebases", (proj / "docs/COMMENTING.md").read_text())
         self.assertEqual(self.install(proj, "--check").returncode, 0)
 
+    def test_readme_gets_a_section_that_points_to_what_was_installed(self) -> None:
+        mine = "# Proj\n\nWhat this project is.\n"
+        proj = self.project(files={"README.md": mine, "a.py": "x = 1\n", "web/b.ts": "let b = 1;\n"})
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertNotIn("WARNING   README.md", res.stdout)
+        readme = (proj / "README.md").read_text()
+        self.assertTrue(readme.startswith(mine + "\n<!-- dexiotites:readme-begin "), readme[:200])
+        self.assertTrue(readme.endswith("<!-- dexiotites:readme-end -->\n"))
+        section = readme[len(mine):]
+        for line in ("- `docs/COMMENTING.md`: how code comments are written.",
+                     "- `docs/WRITING.md`: how documents for a person are written.",
+                     "- `python3 scripts/check_portable_paths.py .`",
+                     "- `python3 scripts/check_js_docs.py .`",
+                     "| `scripts/check_markdown_width.py` | `.markdown-width-ignore` |",
+                     "| `scripts/check_js_docs.py` | `.js-docs-ignore` |",
+                     "| `scripts/check_prose_load.py` | `.prose-load-ignore` |"):
+            self.assertIn(line + "\n", section)
+        # The advisory script is listed as advice, not among the checks to run.
+        checks, advice = section.split("Advice, not a check:")
+        self.assertNotIn("check_prose_load", checks)
+        self.assertIn("- `python3 scripts/check_prose_load.py .`\n", advice)
+        # Only what this project was given is named.
+        self.assertNotIn("check_bug_patterns", section)
+        self.assertNotIn("check_cpp_docs", section)
+        self.assertNotIn("AGENTIC-ENGINEERING", section)
+        # The section passes the project's own Markdown gate, and the change is committed.
+        gate = subprocess.run([sys.executable, "scripts/check_markdown_width.py", "."], cwd=proj,
+                              capture_output=True, text=True)
+        self.assertEqual(gate.returncode, 0, gate.stdout)
+        self.assertEqual(git(proj, "status", "--porcelain"), "")
+        self.assertIn("already up to date", self.install(proj).stdout)
+
+        # Text outside the markers is the project's; text inside is replaced.
+        edited = readme.replace("What this project is.", "What this project is now.").replace(
+            "Guides:", "Guides (edited by hand):") + "\n## After\n\nMore of the project's text.\n"
+        (proj / "README.md").write_text(edited)
+        res = self.install(proj, "--with-bug-lints", "--with-agentic")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        readme = (proj / "README.md").read_text()
+        self.assertTrue(readme.startswith("# Proj\n\nWhat this project is now.\n\n<!-- dexiotites:readme-begin "))
+        self.assertTrue(readme.endswith("<!-- dexiotites:readme-end -->\n\n## After\n\nMore of the project's text.\n"))
+        self.assertNotIn("edited by hand", readme)
+        self.assertEqual(readme.count("dexiotites:readme-begin"), 1)
+        self.assertIn("- `python3 scripts/check_bug_patterns.py .`\n", readme)
+        self.assertIn("| `scripts/check_bug_patterns.py` | `.bug-lint-ignore` |\n", readme)
+        self.assertIn("- `docs/AGENT-HARNESSES.md`: tooling that runs agents.\n", readme)
+
+    def test_a_missing_or_damaged_readme_is_warned_about_and_left_alone(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        warning = "WARNING   README.md  (this project has no README.md"
+        for run in (self.install(proj), self.install(proj), self.install(proj, "--check")):
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertIn(warning, run.stdout)
+        self.assertFalse((proj / "README.md").exists())
+        for damaged in ("# Proj\n\n<!-- dexiotites:readme-end -->\n",
+                        "# Proj\n\n<!-- dexiotites:readme-begin x -->\ntext\n",
+                        "<!-- dexiotites:readme-end -->\n<!-- dexiotites:readme-begin x -->\n"):
+            (proj / "README.md").write_text(damaged)
+            res = self.install(proj)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("WARNING   README.md  (its dexiotites markers are damaged", res.stdout)
+            self.assertEqual((proj / "README.md").read_text(), damaged)
+
+    def test_writing_guide_is_installed_and_the_rules_say_when_to_read_it(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        guide = (proj / "docs/WRITING.md").read_text()
+        self.assertIn("## 5. Numbers and evidence", guide)
+        self.assertIn("## Where the numbers come from", guide)
+        self.assertNotIn("dexiotites:", guide)
+        self.assertNotIn("Cowan, N. (2001)", guide, "the reference list stays in the repository")
+        self.assertIn("/blob/main/instructions/WRITING.md", guide)
+        block = (proj / "AGENTS.md").read_text().split("<!-- dexiotites:end -->")[0]
+        self.assertIn("Before writing a document a person will read, read `docs/WRITING.md`.",
+                      " ".join(block.split()))
+        self.assertTrue((proj / "scripts/check_prose_load.py").is_file())
+        # The installed guide and scripts are the installer's, so the score leaves them out.
+        score = subprocess.run([sys.executable, "scripts/check_prose_load.py", "."], cwd=proj,
+                               capture_output=True, text=True)
+        self.assertEqual((score.returncode, score.stdout), (0, "prose load: no files to check\n"))
+
     def test_bug_gate_is_opt_in_announced_remembered_and_removable(self) -> None:
         gate, info = "scripts/check_bug_patterns.py", "INFO: a bug-pattern gate is available for Python, TypeScript"
         proj = self.project(files={"a.py": "x = 1\n", "b.ts": "let b = 1;\n", "tool.lua": "print(1)\n"})

@@ -285,7 +285,8 @@ class TestRepoHygiene(unittest.TestCase):
     # Files in instructions/lint/ that enforce a guide other than COMMENTING.md.
     LINT_FILE_GUIDES = {"check_portable_paths.py": "SOFTWARE-ENGINEERING.md",
                         "check_markdown_width.py": "SOFTWARE-ENGINEERING.md",
-                        "check_bug_patterns.py": "SOFTWARE-ENGINEERING.md"}
+                        "check_bug_patterns.py": "SOFTWARE-ENGINEERING.md",
+                        "check_prose_load.py": "WRITING.md"}
 
     def test_lint_configs_are_documented_and_tested(self) -> None:
         """Each file in instructions/lint/ is referenced by the README, its guide, and the lint tests.
