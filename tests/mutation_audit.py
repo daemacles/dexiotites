@@ -381,6 +381,19 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old='ADVISORY_SCRIPTS = ("scripts/check_prose_load.py",)', new="ADVISORY_SCRIPTS = ()"),
     dict(id="writing-guide-not-installed", why="projects are told to read docs/WRITING.md and are not given it",
          file=INSTALL, old='CORE_GUIDES = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md", "WRITING.md")', new='CORE_GUIDES = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md")'),
+    # ---- a conflict shows its source and a diff ---------------------------------------------
+    dict(id="conflict-report-not-printed", why="a conflict is listed with no source path and no diff",
+         file=INSTALL, old='        if c.status == "conflict":\n            for line in conflict_report(source, project, c, args.full_diff):', new='        if False:\n            for line in conflict_report(source, project, c, args.full_diff):'),
+    dict(id="conflict-source-not-named", why="a conflict's report does not name the dexiotites file the installer's version comes from",
+         file=INSTALL, old="                        sources=(src.relative_to(source).as_posix(),))", new="                        sources=())"),
+    dict(id="conflict-diff-against-the-raw-guide", why="a compiled guide is diffed without saying the installer's version is not the source file",
+         file=INSTALL, old="    if change.sources and made:", new="    if False:"),
+    dict(id="conflict-diff-never-cut", why="a conflict with an unrelated file prints both files in full",
+         file=INSTALL, old="    if not full and len(diff) > MAX_DIFF_LINES:", new="    if False:"),
+    dict(id="conflict-full-diff-ignored", why="--full-diff still cuts the diff",
+         file=INSTALL, old="conflict_report(source, project, c, args.full_diff)", new="conflict_report(source, project, c)"),
+    dict(id="conflict-diff-of-binary-crashes", why="a conflict with a file that is not text ends the installer with a traceback",
+         file=INSTALL, old='    except UnicodeDecodeError:\n        return [*lines, "no diff: one of the two files is not text"]', new='    except ZeroDivisionError:\n        return [*lines, "no diff: one of the two files is not text"]'),
     # ---- guidance for the project's languages only ------------------------------------
     dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
          file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | {BUG_GATE} | set(manifest.get("files", {}))', new="    owned = set()"),
@@ -860,6 +873,18 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestLanguages.test_readme_gets_a_section_that_points_to_what_was_installed",
     "writing-guide-not-installed":
         "test_install.TestLanguages.test_writing_guide_is_installed_and_the_rules_say_when_to_read_it",
+    "conflict-report-not-printed":
+        "test_install.TestUpdatesAndConflicts.test_a_conflict_is_followed_by_its_source_and_a_diff",
+    "conflict-source-not-named":
+        "test_install.TestUpdatesAndConflicts.test_a_conflict_is_followed_by_its_source_and_a_diff",
+    "conflict-diff-against-the-raw-guide":
+        "test_install.TestUpdatesAndConflicts.test_a_conflict_with_a_compiled_guide_is_diffed_against_the_compiled_text",
+    "conflict-diff-never-cut":
+        "test_install.TestUpdatesAndConflicts.test_a_conflict_with_a_compiled_guide_is_diffed_against_the_compiled_text",
+    "conflict-full-diff-ignored":
+        "test_install.TestUpdatesAndConflicts.test_a_conflict_with_a_compiled_guide_is_diffed_against_the_compiled_text",
+    "conflict-diff-of-binary-crashes":
+        "test_install.TestUpdatesAndConflicts.test_a_conflict_with_nothing_to_compare_names_the_source_only",
     "bug-gate-missing-tool-passes":
         "test_check_bug_patterns.TestWithStandInTools.test_a_missing_tool_is_not_a_pass",
     "bug-gate-findings-pass":

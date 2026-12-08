@@ -39,7 +39,7 @@ COMMIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@examp
 
 # The skills a project gets without `--with-jim`, sorted. A new skill in `skills/` is added here
 # by hand, so that a skill never becomes installed-everywhere without a test noticing.
-PORTABLE_SKILLS = ["annotate-code", "distill-lessons", "distill-spec", "fix-escaped-defect",
+PORTABLE_SKILLS = ["annotate-code", "dex-code-review", "distill-lessons", "distill-spec", "fix-escaped-defect",
                    "write-retrospective"]
 
 
@@ -648,6 +648,73 @@ class TestUpdatesAndConflicts(InstallTestCase):
         self.assertEqual(res.returncode, 1)
         self.assertIn("not a version dexiotites shipped", res.stdout)
         self.assertEqual(snapshot(proj), before)
+
+    def test_a_conflict_is_followed_by_its_source_and_a_diff(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        script = proj / "scripts/check_portable_paths.py"
+        script.write_text(script.read_text() + "# an edit made in this project\n")
+        git(proj, "commit", "-qam", "edit")
+        before = snapshot(proj)
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertEqual(snapshot(proj), before)
+        out = res.stdout
+        head = out.index("conflict  scripts/check_portable_paths.py  (edited in this project since it was installed)")
+        report = out[head:].split("NOTHING WRITTEN")[0].splitlines()[1:]
+        self.assertEqual(report[:3], [
+            f"            source: {self.source / 'instructions/lint/check_portable_paths.py'}",
+            "            --- scripts/check_portable_paths.py (in this project)",
+            "            +++ scripts/check_portable_paths.py (what the installer would write)"])
+        self.assertIn("            -# an edit made in this project", report)
+        # This file is copied as it is, so nothing is said about a made version.
+        self.assertNotIn("makes its version", out)
+
+    def test_a_conflict_with_a_compiled_guide_is_diffed_against_the_compiled_text(self) -> None:
+        own = "# Our engineering notes\n"
+        proj = self.project(files={"lib.rs": "//! Crate.\n", "docs/SOFTWARE-ENGINEERING.md": own})
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 1)
+        out = res.stdout
+        self.assertIn(f"            source: {self.source / 'instructions/SOFTWARE-ENGINEERING.md'}\n", out)
+        self.assertIn("the installer makes its version from the source for this project", out)
+        self.assertIn("            -# Our engineering notes\n", out)
+        self.assertIn("            +# Engineering Practice for AI Coding Agents\n", out)
+        # The repository's own part of the guide is not in what would be written.
+        self.assertNotIn("+## References (for the human reader)", out)
+        cut = "more line(s) of diff; rerun with --full-diff to see them"
+        self.assertIn(cut, out)
+        shown = [line for line in out.splitlines() if line.startswith(("            +", "            -", "            @"))]
+        self.assertLessEqual(len(shown), 60)
+        whole = self.install(proj, "--full-diff").stdout
+        self.assertNotIn(cut, whole)
+        self.assertIn("+## 12. ", whole)
+        self.assertGreater(len(whole.splitlines()), len(out.splitlines()) + 100)
+
+    def test_a_conflict_with_nothing_to_compare_names_the_source_only(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        (proj / "scripts/check_markdown_width.py").mkdir(parents=True)
+        (proj / "docs").mkdir()
+        (proj / "docs/WRITING.md").write_bytes(b"\xff\xfe not text")
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 1)
+        folder = res.stdout.split("conflict  scripts/check_markdown_width.py", 1)[1].splitlines()[1:3]
+        self.assertEqual(folder[0], f"            source: {self.source / 'instructions/lint/check_markdown_width.py'}")
+        self.assertFalse(folder[1].startswith("            ---"), folder)
+        binary = res.stdout.split("conflict  docs/WRITING.md", 1)[1]
+        self.assertIn("            no diff: one of the two files is not text\n", binary)
+
+    def test_a_conflict_in_agents_md_names_the_sections_it_is_made_from(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n",
+                                   "AGENTS.md": "# Rules\n\n## Code Comments\n\nOur own comment rules.\n"})
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        out = res.stdout
+        self.assertIn("conflict  AGENTS.md  (has a Code Comments section that differs from every shipped version)", out)
+        for section in ("AGENTS-commenting-section.md", "AGENTS-engineering-section.md"):
+            self.assertIn(f"            source: {self.source / 'instructions' / section}\n", out)
+        self.assertIn("the installer makes its version from the source for this project", out)
+        self.assertIn("            -Our own comment rules.\n", out)
 
     def test_lost_executable_bit_is_repaired(self) -> None:
         proj = self.project()

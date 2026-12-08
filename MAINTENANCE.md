@@ -138,6 +138,10 @@ time and reports any that the suite fails to catch.
 - **Text the installer writes into a project's own file must pass the gates
   that project runs.** The README section is wrapped at 80 columns, and a test
   runs the installed Markdown gate over it.
+- **A message about a conflict gives what the reader needs to decide:** which
+  file the installer's version comes from, and how it differs from theirs.
+  Naming the path and a reason is not enough. Diff against what would be
+  written, which for a compiled or merged file is not the source file.
 - **Markdown wraps at 80 columns:** run
   `python3 instructions/lint/check_markdown_width.py --fix .` after editing a
   `.md` file. Tables, code and headings are left alone. Skills are wrapped too;

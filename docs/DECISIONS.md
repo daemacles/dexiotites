@@ -720,6 +720,97 @@ Filed 2026-12-06 against `be2247f` from `round-table-hub`.
 - **The sentence and paragraph limits are another project's proxies,** not the
   text of ISO 24495-1. The guide says so and claims no conformance.
 
+### E23. `dex-code-review`: what was sampled, how it was scored, what was kept
+
+2026-12-08, at the maintainer's request.
+
+**Sampled.** Six sources, each read in full from its repository. The first
+five were chosen because rankings by install count and by editors agree on
+them; the sixth is the review skill built into Claude.
+
+| Source | Licence | Words |
+|---|---|---|
+| A. Anthropic `code-review` plugin, `claude-plugins-official` | Apache-2.0 | about 900 |
+| B. Superpowers `requesting-code-review`, its reviewer prompt, and `receiving-code-review` | MIT | 2,226 |
+| C. Matt Pocock `code-review` | MIT | 1,074 |
+| D. Addy Osmani `code-review-and-quality` | MIT | 3,423 |
+| E. Trail of Bits `differential-review`, five files | CC BY-SA 4.0 | 4,501 |
+| F. The built-in `code-review` skill | not stated | 474 |
+
+**Rubric.** Eleven criteria, each taken from a rule dexiotites already holds.
+Scores are 0 (absent), 1 (partly) and 2 (central to the skill). They are one
+reader's judgement of the text; no skill was run.
+
+| Criterion, and the dexiotites rule behind it | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|
+| 1. Checks decide: a finding is verified, not asserted | 2 | 1 | 1 | 2 | 2 | 0 |
+| 2. Signal over volume: false findings are filtered, none is a valid result | 2 | 1 | 1 | 1 | 1 | 0 |
+| 3. The project's written standards are the yardstick | 2 | 0 | 2 | 1 | 0 | 1 |
+| 4. Reviewed against stated intent; stay inside the task | 1 | 2 | 2 | 1 | 0 | 1 |
+| 5. Tests are reviewed as checks, by mutation | 0 | 1 | 0 | 2 | 1 | 0 |
+| 6. Says what was not checked | 1 | 2 | 1 | 2 | 2 | 0 |
+| 7. Works in any harness | 0 | 2 | 1 | 2 | 1 | 2 |
+| 8. Read-only, and asks before posting | 1 | 2 | 2 | 1 | 1 | 2 |
+| 9. A report a person can act on | 1 | 2 | 1 | 2 | 1 | 2 |
+| 10. Small cost in context | 1 | 1 | 2 | 0 | 0 | 2 |
+| 11. Licence allows adapting | 2 | 2 | 2 | 2 | 1 | 1 |
+| **Total of 22** | **13** | **16** | **15** | **16** | **10** | **11** |
+
+No source scored 2 on more than six criteria, and every criterion had at
+least one source at 2. The skill takes each criterion from where it was
+strongest.
+
+**Kept, and from where.**
+
+| Feature of `dex-code-review` | From |
+|---|---|
+| Verify each finding separately before reporting it; a list of what is not a finding | A |
+| A standards finding quotes the rule, and the rule must apply to that path | A, C |
+| Pin the range and fail early on a bad reference or an empty change | C |
+| Intent and standards as separate passes that are not merged | C |
+| A structural concern is a labelled judgement call, never a blocker | C |
+| The reviewer gets a fresh context and never the session's history | B |
+| Read-only, with any experiment in a separate checkout | B |
+| A list of what was set aside; a spec's silence is not permission | B |
+| The receiving side: verify before acting, ask before a partial fix | B |
+| Invert a condition and see whether a test fails | D |
+| Check a finding against callers, guards and tests; name the reviewed commit | D |
+| Label a defect that comes from the base | D |
+| Rate risk by what the code does, not by size; count callers; read the history of a removed line | E |
+| State the limits of the review | E, D |
+| Severity, place and a verdict in every report | F, B, D |
+
+**Left out, and why.**
+
+- **A numeric confidence score with a threshold (A).** An unsourced number is
+  against the rule that numbers need a source. The skill uses two kinds of
+  evidence in its place: a run, or a traced read.
+- **Model names and a fixed count of agents (A).** They tie the skill to one
+  harness.
+- **Checklists of general quality across five axes (D, F).** They produce
+  findings no written rule of the project backs, which is rule dilution.
+- **A catalogue of twelve code smells (C).** Kept as a rule, at most three
+  judgement calls, without the catalogue.
+- **Praise as a required section (B, F).** Kept only where it bears on the
+  verdict.
+- **Targets for the size of a change, and for review speed (D).** They are a
+  team's policy.
+- **Attacker modelling and a required report file (E).** That is a security
+  audit, which the skill names as out of scope. Only ideas were taken from E,
+  restated; none of its text, because of its share-alike licence.
+
+**Not verified.** The skill has not been run on a real change. The scores
+above are of the sources' text, not of their results.
+
+### E24. A conflict now shows its source and a diff
+
+2026-12-08, at the maintainer's request. A conflict line named the project's
+file and a reason. To decide between `--force` and keeping the file, a person
+had to find the dexiotites file and compare by hand, and for a compiled guide
+there was no file to compare with. The installer now prints the source path
+and a diff against the text it would write. The diff is cut at 60 lines, a
+guess that no run measured; `--full-diff` lifts the limit.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

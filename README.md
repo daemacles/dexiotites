@@ -123,6 +123,7 @@ is in place.
 | `--with-bug-lints` / `--no-bug-lints` | Also install `scripts/check_bug_patterns.py`, a gate that runs each language's linter for bug patterns only, or remove it again. Remembered. See [Bug-pattern gate](#bug-pattern-gate-opt-in). |
 | `--no-lint` / `--lint` | Leave out (and remove) the doc-linter configs and the gate script, or turn them back on. Remembered. |
 | `--force` | Replace conflicting files. Local edits in them are lost. |
+| `--full-diff` | Print the whole diff under each conflict, not only its first 60 lines. |
 
 **Conflicts.** The installer only replaces content it can prove came from
 dexiotites: files unchanged since the last install, files identical to any
@@ -133,6 +134,16 @@ conflicts, **writes nothing**, and exits with code 1. `--force` replaces the
 conflicting files, and whatever was edited into them is lost, so first copy out
 anything worth keeping. Agents: on exit code 1, stop and show the user the
 conflict list; do not add `--force` on your own.
+
+Under each conflict the installer prints two things, so the choice can be made
+without opening either file:
+
+- **The source:** the path of the dexiotites file its version comes from. A
+  guide is compiled for the project and `AGENTS.md` is merged, so for those it
+  also says that the diff is against the version it would write.
+- **A diff** from the project's file to that version, cut after 60 lines.
+  `--full-diff` prints all of it. A folder or symlink where a file belongs, and
+  a file that is not text, get the source path and no diff.
 
 Exit code 2 means the files were installed but git refused the commit (no
 identity configured, or a commit hook failed). Fix the cause and rerun; nothing
@@ -427,6 +438,33 @@ run before finishing a change, and the ignore file of each check. Text outside
 the markers is never touched. The installer does not create a README; it warns
 on every run while there is none.
 
+### Code review
+
+`dex-code-review` is installed in every project. It was built by reading five
+widely installed review skills and the review skill built into Claude, scoring
+each against dexiotites' own rules, and keeping what scored. The scores and
+the reasons are in `docs/DECISIONS.md`.
+
+What the skill does that no single source did:
+
+- **It runs the project's checks first,** and does not review by eye what a
+  check already enforces.
+- **Three passes, kept apart:** intent, standards and defects. A change can
+  pass one and fail another, so they are not merged into one ranked list.
+- **Standards means written rules.** A standards finding quotes the rule and
+  names its file. Taste is not a finding.
+- **Every finding is verified before it is reported,** by a command that shows
+  the fault or by a traced read of the lines and what reaches them. A finding
+  carries its evidence and no confidence score.
+- **Tests are reviewed as checks:** one condition the change adds is inverted
+  in a separate checkout, and a test that still passes is a finding.
+- **The report says what was not checked.**
+- **It is read-only,** and posts nothing without approval.
+- **It covers the receiving side:** verify a finding before acting on it.
+
+It needs no tool that only one harness has. Subagents are used when the harness
+offers them.
+
 ### Rule triggers
 
 Antigravity reads `AGENTS.md` whole on every turn. A file in `.agents/rules/` is
@@ -609,9 +647,9 @@ ones need `--with-jim`, and `--no-skill` leaves out any other but
 (connectors, the past-chats search, the Claude app's own folders) is still
 installed, and any agent can load it, but it may stop at the step that needs
 them. The installer prints a note naming those tools whenever it installs or
-updates such a skill; the External requirements column below says the same. Four
+updates such a skill; the External requirements column below says the same. Five
 skills work in any agent: `annotate-code`, `write-retrospective`,
-`distill-lessons` and `fix-escaped-defect`.
+`distill-lessons`, `fix-escaped-defect` and `dex-code-review`.
 
 ### Portable / project skills
 
@@ -626,6 +664,7 @@ Code, Claude Desktop). Installed in every project:
 
 | `distill-lessons` | Compares how a project came to work against the dexiotites standards installed in it, and writes the differences to `docs/BASELINE-FINDINGS.md` as findings for the dexiotites maintainer: evidence, conditions, what a project needs in order to follow each, and its relation to the installed guides. It reports and does not decide; [Feeding lessons back](#feeding-lessons-back) describes the other half. | The project's `.dexiotites.json` and installed guides (without them, every finding is marked new). Git, to commit the report (optional). |
 | `fix-escaped-defect` | Handles a bug that got past the project's checks, in a fixed order: reproduce it, classify where it entered and which check missed it, add a check for that class of bug and see it fail, then fix. Carries out `SOFTWARE-ENGINEERING.md` section 7. | The project's own test, build and lint commands. Git, for the record in the commit message (optional). |
+| `dex-code-review` | Reviews a code change against the project's own checks, written standards and stated intent, in three passes that are kept apart. Every finding is verified by a run or a traced read before it is reported, and the report says what was not checked. Read-only; it posts nothing without approval. Also covers acting on a review. See [Code review](#code-review). | `git`. `gh` (optional; to read or comment on a pull request). A subagent tool (optional; the passes then run one after another). The `fix-escaped-defect` skill (optional; for a finding that shows a gap in the checks). |
 
 ### Personal workflow & maintenance skills
 

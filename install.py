@@ -64,8 +64,9 @@ Safety rules:
     - Nothing is written unless every change is safe. A copied file is safe to replace when it
       is unchanged since the last install (manifest hash) or is byte-identical to some version
       dexiotites has shipped (looked up in this clone's git history). Anything else is a
-      conflict: the script lists the conflicts, writes nothing and exits 1. `--force` replaces
-      conflicting files.
+      conflict: the script lists the conflicts, writes nothing and exits 1. Under each it
+      prints the dexiotites file its own version comes from and a diff from the project's
+      file to that version. `--force` replaces conflicting files.
     - Existing linter configs that the script did not create are never edited; it prints what
       to merge by hand.
     - Running it twice changes nothing the second time.
@@ -86,6 +87,7 @@ the other files a new language or harness touches.
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -299,6 +301,7 @@ SKILL_RULES = {
     "write-retrospective": SkillRule(),
     "distill-lessons": SkillRule(),
     "fix-escaped-defect": SkillRule(),
+    "dex-code-review": SkillRule(),
     "prompt-lint": SkillRule(personal=True, needs="the Google Drive connector to read the prompting "
                                                   "guide, and its embedded checklist without it"),
     "prompt-guide-update": SkillRule(personal=True, needs="the Google Drive and Google Docs connectors, "
@@ -361,6 +364,9 @@ class Change:
         staged: Bytes to commit when they must differ from `content`: the installer's edit
             applied to the file's last committed version instead of its working copy.
         track: False when the installer cannot work out what to commit for this path.
+        sources: The files in the dexiotites checkout that `content` is made from, as paths
+            from its root. Printed with a conflict, so its reader can open what would be
+            installed.
     """
 
     path: str
@@ -370,6 +376,7 @@ class Change:
     executable: bool = False
     link: str | None = None
     managed: bool = False
+    sources: tuple[str, ...] = ()
     staged: bytes | None = None
     track: bool = True
 
@@ -785,7 +792,8 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
         new = compiled.get(rel, None) or src.read_bytes()
         exe = os.access(src, os.X_OK)
         dst = project / rel
-        change = Change(rel, "create", content=new, executable=exe, managed=True)
+        change = Change(rel, "create", content=new, executable=exe, managed=True,
+                        sources=(src.relative_to(source).as_posix(),))
         if dst.is_symlink() or dst.is_dir():
             change.status, change.detail = "conflict", "is a symlink or folder, expected a file"
         elif dst.exists():
@@ -934,7 +942,8 @@ def plan_agents_md(source: Path, project: Path,
     if not old.strip():
         new += PROJECT_RULES_STUB           # only in a file the installer starts; never added later
     status = "unchanged" if new == old else "conflict" if conflict else "update" if old else "create"
-    change = Change("AGENTS.md", status, detail if new != old else "", content=new.encode("utf-8"))
+    change = Change("AGENTS.md", status, detail if new != old else "", content=new.encode("utf-8"),
+                    sources=(TEMPLATE.as_posix(), *(s.as_posix() for s in sections)))
 
     def committed_edit(head: str) -> str | None:
         text, _, head_conflict = agents_md_text(source, head, sections=sections, options=options)
@@ -1500,6 +1509,48 @@ def commit_install(project: Path, changes: list[Change]) -> str:
     return f'committed {short} "{message}"{left}'
 
 
+# The most lines of one conflict's diff that are printed. A file that shares nothing with the
+# installer's version would otherwise print both in full. RATIONALE-UNKNOWN: 60 is a guess at
+# what a person reads in a terminal; no run measured it. `--full-diff` lifts the limit.
+MAX_DIFF_LINES = 60
+
+
+def conflict_report(source: Path, project: Path, change: Change, full: bool = False) -> list[str]:
+    """Describe one conflict: where the installer's version comes from, and how the two differ.
+
+    Args:
+        source: Root of the dexiotites checkout.
+        project: Root of the target project.
+        change: A change whose status is `conflict`.
+        full: True to give the whole diff however long it is.
+
+    Returns:
+        Lines to print under the conflict. First the path of each dexiotites file the
+        installer's version is made from. Then a unified diff from the project's file to the
+        text the installer would write, cut after `MAX_DIFF_LINES` lines unless `full`. There
+        is no diff when the project's path is not a regular file, or either side is not text.
+    """
+    lines = [f"source: {source / rel}" for rel in change.sources]
+    made = len(change.sources) != 1 or (source / change.sources[0]).read_bytes() != change.content
+    if change.sources and made:
+        lines.append("the installer makes its version from the source for this project, so the diff "
+                     "below is against that version, not against the source file")
+    path = project / change.path
+    if path.is_symlink() or not path.is_file() or change.content is None:
+        return lines
+    try:
+        mine = path.read_bytes().decode("utf-8").splitlines()
+        theirs = change.content.decode("utf-8").splitlines()
+    except UnicodeDecodeError:
+        return [*lines, "no diff: one of the two files is not text"]
+    diff = list(difflib.unified_diff(mine, theirs, f"{change.path} (in this project)",
+                                     f"{change.path} (what the installer would write)", lineterm=""))
+    if not full and len(diff) > MAX_DIFF_LINES:
+        rest = len(diff) - MAX_DIFF_LINES
+        diff = [*diff[:MAX_DIFF_LINES], f"... {rest} more line(s) of diff; rerun with --full-diff to see them"]
+    return [*lines, *diff]
+
+
 def run(source: Path, project: Path, args: argparse.Namespace) -> int:
     """Plan and report the changes for one project, then apply and commit them.
 
@@ -1531,6 +1582,9 @@ def run(source: Path, project: Path, args: argparse.Namespace) -> int:
     for c in changes:
         if c.status != "unchanged":
             print(f"  {c.status:9} {c.path}" + (f"  ({c.detail})" if c.detail else ""))
+        if c.status == "conflict":
+            for line in conflict_report(source, project, c, args.full_diff):
+                print(f"            {line}")
     unchanged = sum(c.status == "unchanged" for c in changes)
 
     if conflicts:
@@ -1619,6 +1673,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--with-references", action="store_true",
                     help="keep each guide's sections for the human reader (sources and further "
                          "reading), which are otherwise left in the dexiotites repository; remembered")
+    ap.add_argument("--full-diff", action="store_true",
+                    help=f"print the whole diff under a conflict, not only its first {MAX_DIFF_LINES} lines")
     ap.add_argument("--with-bug-lints", action="store_true",
                     help="also install scripts/check_bug_patterns.py, a gate that runs each language's "
                          "linter for bug patterns only, with settings of its own; remembered")
