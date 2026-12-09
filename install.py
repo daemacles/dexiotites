@@ -96,6 +96,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -129,14 +130,16 @@ AGENTIC_GUIDES = ("AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md")
 AGENTIC_SECTION = Path("instructions") / "AGENTS-agentic-section.md"
 
 BEGIN = ("<!-- dexiotites:begin (managed by dexiotites install.py: rerun it to update; "
-         "edits inside this block are overwritten; to report a fault in it or in an installed "
-         "file, see docs/SOFTWARE-ENGINEERING.md section 12) -->")
+         "edits inside this block are overwritten, so write this project's own rules outside "
+         "these markers; to report a fault in it or in an installed file, see "
+         "docs/SOFTWARE-ENGINEERING.md section 12) -->")
 END = "<!-- dexiotites:end -->"
 BEGIN_RE = re.compile(r"^<!-- dexiotites:begin\b.*-->\s*$")
 # The section heading, with any numbering the project gave it ("## 6. Code Comments ...").
 HEADING_RE = re.compile(r"^(#{1,6})\s+(?:\d+(?:\.\d+)*\.?\s+)?Code Comments\b")
 
-TOML_BEGIN = "# dexiotites:begin doc lints (managed by dexiotites install.py; rerun it to update)"
+TOML_BEGIN = ("# dexiotites:begin doc lints (managed by dexiotites install.py: rerun it to update; "
+              "add lints of your own outside these markers)")
 TOML_END = "# dexiotites:end"
 LINTS_TABLE_RE = re.compile(r"^\[(?:workspace\.)?lints\b", re.MULTILINE)
 
@@ -342,6 +345,12 @@ class Harness:
     skills_dir: str = ""
 
 
+# The region in a harness's rules file that holds the installer's import lines.
+IMPORTS_BEGIN = ("<!-- dexiotites:begin imports (managed by dexiotites install.py: rerun it to update; "
+                 "write lines of your own outside these markers) -->")
+IMPORTS_END = "<!-- dexiotites:end imports -->"
+IMPORTS_BEGIN_RE = re.compile(r"^<!-- dexiotites:begin imports\b.*-->\s*$")
+
 HARNESSES = (
     Harness("Claude Code", rules_file="CLAUDE.md", import_format="@{path}", skills_dir=".claude/skills"),
 )
@@ -457,6 +466,115 @@ def was_ever_shipped(source: Path, data: bytes) -> bool:
     """
     blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
     return _git(source, "cat-file", "-e", blob).returncode == 0
+
+
+# --------------------------------------------------------------------------- managed-file header
+
+# The manifest is JSON, so its notice is a key. It is the one file with nothing to extend.
+MANIFEST_NOTICE = ("The dexiotites installer writes this file and replaces it on every run. It records "
+                   "what was installed, from which commit and with which options, and the installed "
+                   "check scripts read its list of files. Do not edit it. To change what is installed, "
+                   "rerun install.py with other options.")
+# Stands in every file the installer owns as a whole. A marked region does the same job in a
+# file the installer shares with the project (AGENTS.md, README.md, Cargo.toml, CLAUDE.md).
+MANAGED = "dexiotites:managed"
+_HASH_COMMENT = (".py", ".toml", ".yml", ".yaml")
+_STAMP_HASH = re.compile(rf"^# {MANAGED}\..*\n(?:#   .*\n)*", re.MULTILINE)
+_STAMP_HTML = re.compile(rf"^<!-- {MANAGED}\..*?-->\n\n?", re.MULTILINE | re.DOTALL)
+
+
+def how_to_extend(rel: str, text: str) -> str:
+    """Say what a project does in place of editing a file the installer owns.
+
+    Args:
+        rel: The file's path in the project.
+        text: The file's text, read for the name of a check script's ignore file.
+
+    Returns:
+        One or two sentences for the file's header.
+
+    Raises:
+        InstallError: if the path is of no kind the installer has an answer for. A new kind
+            of installed file needs its answer written here before it can ship.
+    """
+    if rel.startswith("docs/"):
+        return ("To add a rule for this project, or make one stricter, write it in AGENTS.md, "
+                "outside the dexiotites markers.")
+    if rel.startswith(".agents/skills/"):
+        return ("To change this skill for this project alone, copy its folder under another name "
+                "and edit the copy; the installer's --no-skill option leaves this one out.")
+    if rel.startswith(".agents/rules/"):
+        return "To add rules of your own, write another file in this folder."
+    if re.fullmatch(r"scripts/check_\w+\.py", rel):
+        ignore = re.search(r'^IGNORE_FILE = "([^"]+)"', text, re.MULTILINE)
+        where = f"its ignore file, {ignore.group(1)}" if ignore else "the way its text below describes"
+        return f"To leave files out of this check, name them in {where}."
+    if any(rel == cfg.dest for cfg in LINT_CONFIGS):
+        return ("To keep settings of your own for this tool, rerun the installer with --no-lint, "
+                "which leaves this file to the project, and keep these settings in it.")
+    raise InstallError(f"{rel}: the installer has no managed-file header for this kind of file")
+
+
+def stamp(rel: str, data: bytes) -> bytes:
+    """Put the managed-file header into a file the installer is about to install.
+
+    The header says three things: the installer owns the file, an edit to it stops the next
+    update, and what to do in place of editing it. Its first words are `MANAGED`.
+
+    Args:
+        rel: The file's path in the project. Its suffix decides the header's form.
+        data: The file's bytes as dexiotites holds them, or as compiled for the project.
+
+    Returns:
+        The bytes to install. `#` comment lines go at the top of a Python, TOML or YAML file,
+        below an interpreter line. An HTML comment goes at the top of a Markdown file, below
+        any frontmatter, since frontmatter must come first. A JSON file cannot hold a comment
+        and gets a first key named `MANAGED`, after `$schema` if it has one.
+
+    Raises:
+        InstallError: if the file is of a type that can hold none of these, or of a kind
+            `how_to_extend` does not know.
+    """
+    text = data.decode("utf-8")
+    notice = (f"{MANAGED}. The dexiotites installer owns this file and replaces it on update. An "
+              f"edit made here is reported as a conflict and stops the update. {how_to_extend(rel, text)} "
+              "To change this file for every project, report it: see section 12 of "
+              "docs/SOFTWARE-ENGINEERING.md.")
+    suffix = Path(rel).suffix
+    if suffix == ".json":
+        settings = json.loads(text)
+        head = {key: settings[key] for key in ("$schema",) if key in settings}
+        body = {key: value for key, value in settings.items() if key not in ("$schema", MANAGED)}
+        stamped = {**head, MANAGED: notice.split(". ", 1)[1], **body}
+        return (json.dumps(stamped, indent=2) + "\n").encode("utf-8")
+    lines = textwrap.wrap(notice, width=76, break_on_hyphens=False)
+    if suffix in _HASH_COMMENT:
+        block = "".join(f"# {line}\n" if n == 0 else f"#   {line}\n" for n, line in enumerate(lines))
+        skip = text.index("\n") + 1 if text.startswith("#!") else 0
+    elif suffix == ".md":
+        block = "<!-- " + "\n".join(lines) + " -->\n\n"
+        closing = re.match(r"---\n.*?\n---\n+", text, re.DOTALL)
+        skip = closing.end() if closing else 0
+    else:
+        raise InstallError(f"{rel}: the installer cannot put a managed-file header in a {suffix or 'plain'} file")
+    return (text[:skip] + block + text[skip:]).encode("utf-8")
+
+
+def unstamp(data: bytes) -> bytes:
+    """Take the managed-file header out of a text file's bytes, if it has one.
+
+    Args:
+        data: A file's bytes.
+
+    Returns:
+        The bytes without the `#` or HTML comment that `stamp` writes; unchanged when there is
+        none, or when the bytes are not text. A JSON file is returned as it is.
+    """
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+    return _STAMP_HTML.sub("", _STAMP_HASH.sub("", text, count=1), count=1).encode("utf-8")
 
 
 def source_commit(source: Path) -> str:
@@ -789,7 +907,7 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
 
     changes: list[Change] = []
     for rel, src in shipped.items():
-        new = compiled.get(rel, None) or src.read_bytes()
+        new = stamp(rel, compiled.get(rel, None) or src.read_bytes())
         exe = os.access(src, os.X_OK)
         dst = project / rel
         change = Change(rel, "create", content=new, executable=exe, managed=True,
@@ -802,7 +920,8 @@ def plan_copies(source: Path, project: Path, manifest: dict, skills: list[str],
                 change.status = "unchanged"
             elif rel in recorded and _sha256(cur) != recorded[rel]:
                 change.status, change.detail = "conflict", "edited in this project since it was installed"
-            elif rel in recorded or cur == new or was_ever_shipped(source, cur):
+            elif (rel in recorded or cur == new or was_ever_shipped(source, cur)
+                  or was_ever_shipped(source, unstamp(cur))):
                 change.status = "update"
             else:
                 change.status, change.detail = "conflict", "exists and is not a version dexiotites shipped"
@@ -1093,8 +1212,10 @@ def plan_rules_file(project: Path, harness: Harness, imports: list[str],
     """Plan the file that makes a harness load AGENTS.md, if it does not load it by itself.
 
     With an import syntax, one line per path in `imports` is kept at the top of the harness's
-    rules file; lines already there are left alone and missing ones are added after them. A
-    line that is exactly the import of a path in `dropped` is removed. Without an import syntax,
+    rules file, between `IMPORTS_BEGIN` and `IMPORTS_END`. Everything outside those markers is
+    the project's. A line outside them that is exactly an import the installer owns, of a
+    path in `imports` or `dropped`, is taken out: earlier versions wrote those lines bare, and
+    this moves them into the region without a duplicate. Without an import syntax,
     the rules file is created as a symlink to AGENTS.md. A rules file that is already a
     symlink is left alone: it normally points at AGENTS.md, and writing through it would edit
     its target. So is one that AGENTS.md is a symlink to, where the import would make the file
@@ -1113,23 +1234,23 @@ def plan_rules_file(project: Path, harness: Harness, imports: list[str],
         return [Change(rel, "create", link=os.path.relpath("AGENTS.md", Path(rel).parent))]
 
     wanted = [harness.import_format.format(path=path) for path in imports]
-    marker = harness.import_format.split("{path}")[0]
 
     unwanted = {harness.import_format.format(path=path) for path in dropped or []}
 
     def with_import(text: str) -> str:
-        lines = text.splitlines()
-        kept = [line for line in lines if line.strip() not in unwanted]
-        missing = [w for w in wanted if not any(line.strip().startswith(w) for line in kept)]
-        if not missing and kept == lines:
-            return text
-        lines = kept
-        head = 0                                  # length of the leading run of import lines
-        while head < len(lines) and marker and lines[head].startswith(marker):
-            head += 1
-        rest = lines[head:]
-        gap = [""] if rest and rest[0].strip() else []
-        return "\n".join([*lines[:head], *missing, *gap, *rest]) + "\n"
+        rest: list[str] = []
+        inside = False
+        for line in text.splitlines():
+            if IMPORTS_BEGIN_RE.match(line):
+                inside = True
+            elif inside:
+                inside = line.strip() != IMPORTS_END
+            elif line.strip() not in unwanted and line.strip() not in wanted:
+                rest.append(line)
+        while rest and not rest[0].strip():
+            rest.pop(0)
+        block = [IMPORTS_BEGIN, *wanted, IMPORTS_END] if wanted else []
+        return "\n".join([*block, *([""] if block and rest else []), *rest]) + "\n"
 
     old = path.read_text(encoding="utf-8") if path.exists() else ""
     new = with_import(old)
@@ -1368,6 +1489,7 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     hashes = {c.path: _sha256(c.content) for c in changes
               if c.managed and c.content is not None}
     new_manifest = {
+        MANAGED: MANIFEST_NOTICE,
         "source": SOURCE_URL,
         "commit": source_commit(source),
         "skills": skills,
@@ -1531,7 +1653,9 @@ def conflict_report(source: Path, project: Path, change: Change, full: bool = Fa
         is no diff when the project's path is not a regular file, or either side is not text.
     """
     lines = [f"source: {source / rel}" for rel in change.sources]
-    made = len(change.sources) != 1 or (source / change.sources[0]).read_bytes() != change.content
+    # A header alone does not make the installer's version a different text.
+    made = (len(change.sources) != 1 or change.content is None
+            or (source / change.sources[0]).read_bytes() != unstamp(change.content))
     if change.sources and made:
         lines.append("the installer makes its version from the source for this project, so the diff "
                      "below is against that version, not against the source file")

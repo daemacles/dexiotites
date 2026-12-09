@@ -811,6 +811,38 @@ there was no file to compare with. The installer now prints the source path
 and a diff against the text it would write. The diff is cut at 60 lines, a
 guess that no run measured; `--full-diff` lifts the limit.
 
+### E25. Every installed file says who owns it
+
+2026-12-08, at the maintainer's request: each installed file has a header
+saying it is managed and how to extend it, or keeps the dexiotites text in a
+protected region.
+
+- **Audit, before the change.** One install with every option on wrote 42
+  paths. Three had a marked region, and two of their three markers did not say
+  where the project's text goes. Seven check scripts had a notice at the end
+  of a long docstring that said nothing about extending. Twenty-two files had
+  no notice: five guides, twelve skill files, three lint configs, one rule file
+  and the manifest. `CLAUDE.md` held the installer's import lines bare. Nine
+  paths were links.
+- **Decided: the installer writes the header as it installs.** The other way
+  was to put the header in each file here. That would have changed the text of
+  every skill, whose master copy is in the Claude account, and needed a card
+  for each.
+- **Decided: an HTML comment in Markdown, not visible text.** Whoever is about
+  to edit the file sees its raw text. A reader of the rendered page is not
+  editing.
+- **JSON** cannot hold a comment, so the header is a key. The Lua language
+  server was run on a config with the extra key and reported no problem.
+- **`CLAUDE.md`** now has a region for the import lines. A bare import line
+  from an earlier install is moved into it.
+- **An installed copy with its header is still recognised** when the manifest
+  is lost: the header is taken off before the copy is looked up in the
+  history of this repository.
+- **Not verified.** Whether Claude Code and Antigravity load a skill or a rule
+  file as before with a comment below the frontmatter, and whether Claude Code
+  follows an import line that sits between comment lines. Neither harness was
+  run. Both read the frontmatter from the first line, which is unchanged.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

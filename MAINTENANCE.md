@@ -138,6 +138,14 @@ time and reports any that the suite fails to catch.
 - **Text the installer writes into a project's own file must pass the gates
   that project runs.** The README section is wrapped at 80 columns, and a test
   runs the installed Markdown gate over it.
+- **A new kind of installed file needs its header before it ships.** Add its
+  answer to `how_to_extend` in `install.py`, and its comment form to `stamp` if
+  the file type is new. The installer raises an error without one, and
+  `TestEveryInstalledFileSaysWhoOwnsIt` installs everything and checks each
+  path. A file the installer shares with the project gets a marked region
+  whose opening marker says where the project's own text goes.
+- **Compare an installed file with its source through `stamp`,** not byte for
+  byte: the installed copy carries the header and the source does not.
 - **A message about a conflict gives what the reader needs to decide:** which
   file the installer's version comes from, and how it differs from theirs.
   Naming the path and a reason is not enough. Diff against what would be

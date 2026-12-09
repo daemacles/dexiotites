@@ -394,6 +394,27 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old="conflict_report(source, project, c, args.full_diff)", new="conflict_report(source, project, c)"),
     dict(id="conflict-diff-of-binary-crashes", why="a conflict with a file that is not text ends the installer with a traceback",
          file=INSTALL, old='    except UnicodeDecodeError:\n        return [*lines, "no diff: one of the two files is not text"]', new='    except ZeroDivisionError:\n        return [*lines, "no diff: one of the two files is not text"]'),
+    # ---- every installed file says who owns it ----------------------------------------------
+    dict(id="installed-file-without-header", why="a file the installer owns is installed with no notice that it is managed",
+         file=INSTALL, old="        new = stamp(rel, compiled.get(rel, None) or src.read_bytes())", new="        new = compiled.get(rel, None) or src.read_bytes()"),
+    dict(id="header-above-interpreter-line", why="the header pushes a script's interpreter line off the first line, so it no longer runs",
+         file=INSTALL, old='        skip = text.index("\\n") + 1 if text.startswith("#!") else 0', new="        skip = 0"),
+    dict(id="header-above-frontmatter", why="the header sits above a skill's frontmatter, so a harness no longer finds its name",
+         file=INSTALL, old="        skip = closing.end() if closing else 0", new="        skip = 0"),
+    dict(id="header-for-unknown-kind-is-empty", why="a new kind of installed file ships with a header that does not say how to extend it",
+         file=INSTALL, old='    raise InstallError(f"{rel}: the installer has no managed-file header for this kind of file")', new='    return ""'),
+    dict(id="header-breaks-file-names", why="the header breaks an ignore file's name across two lines",
+         file=INSTALL, old="    lines = textwrap.wrap(notice, width=76, break_on_hyphens=False)", new="    lines = textwrap.wrap(notice, width=76)"),
+    dict(id="manifest-without-notice", why="the manifest does not say that the installer writes it",
+         file=INSTALL, old="        MANAGED: MANIFEST_NOTICE,\n", new=""),
+    dict(id="stamped-copy-unknown-without-manifest", why="an installed copy is a conflict once the manifest is lost, because of its own header",
+         file=INSTALL, old="\n                  or was_ever_shipped(source, unstamp(cur))):", new="):"),
+    dict(id="import-line-duplicated", why="a bare import line from an earlier install stays, beside the new region",
+         file=INSTALL, old="            elif line.strip() not in unwanted and line.strip() not in wanted:", new="            elif line.strip() not in unwanted:"),
+    dict(id="import-region-eats-project-text", why="everything below the import region in the project's rules file is deleted",
+         file=INSTALL, old="                inside = line.strip() != IMPORTS_END", new="                inside = True"),
+    dict(id="agents-marker-silent-on-extending", why="the AGENTS.md marker does not say where the project's own rules go",
+         file=INSTALL, old='"edits inside this block are overwritten, so write this project\'s own rules outside "\n         "these markers; to report', new='"edits inside this block are overwritten; "\n         "to report'),
     # ---- guidance for the project's languages only ------------------------------------
     dict(id="installed-scripts-make-project-python", why="every project counts as Python, because the installer's own scripts are Python",
          file=INSTALL, old='    owned = {cfg.dest for cfg in LINT_CONFIGS} | {BUG_GATE} | set(manifest.get("files", {}))', new="    owned = set()"),
@@ -421,7 +442,7 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old='    with_references = with_references or bool(manifest.get("with_references"))\n', new=""),
     # ---- reporting upstream -----------------------------------------------------------
     dict(id="report-pointer-missing-from-block", why="the AGENTS.md block no longer says where to report a fault",
-         file=INSTALL, old='         "file, see docs/SOFTWARE-ENGINEERING.md section 12) -->")', new='         "file, tell the user) -->")'),
+         file=INSTALL, old='         "docs/SOFTWARE-ENGINEERING.md section 12) -->")', new='         "the user) -->")'),
     dict(id="report-pointer-missing-from-script", why="an installed script no longer says where to report a fault in it",
          file=PATHS, old="a fault in it, see docs/SOFTWARE-ENGINEERING.md section 12.", new="a fault in it, tell the user."),
     dict(id="report-command-names-wrong-repo", why="the guide sends reports to a repository that does not exist",
@@ -709,8 +730,6 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestProjectAndPersonalInstructions.test_legacy_file_with_rules_keeps_its_pointer_and_is_never_changed",
     "legacy-file-with-text-deleted":
         "test_install.TestProjectAndPersonalInstructions.test_legacy_file_with_rules_keeps_its_pointer_and_is_never_changed",
-    "legacy-import-left-behind":
-        "test_install.TestProjectAndPersonalInstructions.test_legacy_setup_is_removed_once_the_file_is_empty_or_gone",
     "project-heading-written-into-existing-file":
         "test_install.TestAgentsAndClaudeFiles.test_numbered_legacy_section_is_adopted_and_keeps_its_heading",
     "project-heading-inside-block":
@@ -885,6 +904,28 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestUpdatesAndConflicts.test_a_conflict_with_a_compiled_guide_is_diffed_against_the_compiled_text",
     "conflict-diff-of-binary-crashes":
         "test_install.TestUpdatesAndConflicts.test_a_conflict_with_nothing_to_compare_names_the_source_only",
+    "installed-file-without-header":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_with_every_option_on",
+    "header-above-interpreter-line":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_a_header_goes_where_the_file_type_allows",
+    "header-above-frontmatter":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_a_header_goes_where_the_file_type_allows",
+    "header-for-unknown-kind-is-empty":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_stamp_and_unstamp",
+    "header-breaks-file-names":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_a_header_goes_where_the_file_type_allows",
+    "manifest-without-notice":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_with_every_option_on",
+    "stamped-copy-unknown-without-manifest":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_a_stamped_file_is_still_known_when_the_manifest_is_lost",
+    "import-line-duplicated":
+        "test_install.TestAgentsAndClaudeFiles.test_claude_md_variants",
+    "import-region-eats-project-text":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_with_every_option_on",
+    "agents-marker-silent-on-extending":
+        "test_install.TestEveryInstalledFileSaysWhoOwnsIt.test_with_every_option_on",
+    "legacy-import-left-behind":
+        "test_install.TestProjectAndPersonalInstructions.test_bare_legacy_import_from_an_earlier_install_is_removed",
     "bug-gate-missing-tool-passes":
         "test_check_bug_patterns.TestWithStandInTools.test_a_missing_tool_is_not_a_pass",
     "bug-gate-findings-pass":

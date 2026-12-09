@@ -102,7 +102,7 @@ is in place.
 | `.agents/skills/<skill>/` | Every skill in [`skills/`](#skills), Antigravity reads them here: `annotate-code` (the retrofit skill and its checker), `distill-spec` and `write-retrospective`. The personal skills come only with `--with-jim`. A skill added to dexiotites later arrives on the next update. |
 | `.claude/skills/<skill>` | A symlink to each folder above, for Claude Code. |
 | `AGENTS.md` | The always-loaded core rules, between `<!-- dexiotites:begin … -->` and `<!-- dexiotites:end -->`: one section per installed guide. Your own heading line for the first (for example `## 6. Code Comments …`) is kept. **This project's own rules for agents go in the same file, outside those markers**; the installer never changes anything there. A new `AGENTS.md` gets a `## Project Rules` heading after the block to show the place. |
-| `CLAUDE.md` | Gets an import line for `AGENTS.md` if it lacks one, so Claude Code loads it. |
+| `CLAUDE.md` | Gets an import line for `AGENTS.md`, so Claude Code loads it. The installer keeps its import lines at the top, between `dexiotites:begin imports` and `dexiotites:end imports` markers. A bare import line from an earlier version is moved into the markers. |
 | `PROJECT_INSTRUCTIONS.md` (legacy) | No longer created. See [Projects that have a `PROJECT_INSTRUCTIONS.md`](#projects-that-have-a-project_instructionsmd). |
 | Doc-linter config | For each language found; see [Doc linters](#doc-linters-tier-1). |
 | `.dexiotites.json` | Manifest: the dexiotites commit installed, options, and a hash of each copied file. Commit it. |
@@ -153,6 +153,42 @@ is installed twice.
 in that project's `AGENTS.md`, outside the dexiotites block. Rules for every
 project go in the masters in this repo; then rerun the installer in each
 project. `--check` in a project tells you whether it is behind.
+
+### Every installed file says who owns it
+
+A person or an agent who opens an installed file must be able to tell, from the
+file, that the installer will replace it, and what to do in place of editing it.
+Each installed path has one of three things:
+
+| The installer | Mark | Where |
+|---|---|---|
+| owns the whole file | A header that starts `dexiotites:managed` | Guides, check scripts, skill files, rule files, lint configs, the manifest |
+| shares the file with the project | A region between `dexiotites:begin` and `dexiotites:end` markers | `AGENTS.md`, `README.md`, `Cargo.toml`, `CLAUDE.md` |
+| makes a link | Nothing: a link cannot hold text | `.claude/skills/<skill>`, which points at a folder of stamped files |
+
+**The header** says that the installer owns the file, that an edit is reported
+as a conflict and stops the update, and what to do in place of an edit:
+
+| Kind of file | In place of editing it |
+|---|---|
+| A guide in `docs/` | Write the project's rule in `AGENTS.md`, outside the markers |
+| A check script | Name the files to leave out in its ignore file, which the header names |
+| A skill | Copy its folder under another name and edit the copy, or leave it out with `--no-skill` |
+| A lint config | `--no-lint` leaves the file to the project |
+| A rule file | Add another file in the folder |
+| The manifest | Rerun the installer with other options |
+
+**Its form follows the file type:** `#` comment lines in Python, TOML and YAML,
+below an interpreter line; an HTML comment in Markdown, below any frontmatter;
+and a first key in JSON, which cannot hold a comment.
+
+**The installer writes the header as it installs.** The files in this
+repository do not carry it, so a skill's text here still matches its copy in
+the Claude account. A kind of file the installer has no header for is an error,
+and a test installs everything and fails if any path has neither mark.
+
+**A region's opening marker** says that edits inside it are overwritten and
+that the project's own text goes outside it.
 
 ### Guidance compiled for the project
 

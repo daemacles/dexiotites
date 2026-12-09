@@ -16,6 +16,7 @@ The properties checked are the installer's safety rules:
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -39,6 +40,29 @@ COMMIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@examp
 
 # The skills a project gets without `--with-jim`, sorted. A new skill in `skills/` is added here
 # by hand, so that a skill never becomes installed-everywhere without a test noticing.
+def _installer():
+    """Load install.py of this checkout as a module, for the text it writes into files."""
+    spec = importlib.util.spec_from_file_location("install_for_tests", REPO_ROOT / "install.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["install_for_tests"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+INSTALLER = _installer()
+
+
+def as_installed(rel: str, source_file: Path) -> bytes:
+    """Return a dexiotites file's bytes as the installer writes them at `rel`: with its header."""
+    return INSTALLER.stamp(rel, source_file.read_bytes())
+
+
+def imports(*lines: str, begin: str = "") -> str:
+    """Return the marked region the installer keeps at the top of a harness's rules file."""
+    return "\n".join([begin or INSTALLER.IMPORTS_BEGIN, *lines, INSTALLER.IMPORTS_END]) + "\n"
+
+
+
 PORTABLE_SKILLS = ["annotate-code", "dex-code-review", "distill-lessons", "distill-spec", "fix-escaped-defect",
                    "write-retrospective"]
 
@@ -121,7 +145,9 @@ class InstallTestCase(unittest.TestCase):
         """Return a master guide up to its sections for the human reader, which are not installed."""
         text = (self.source / "instructions" / guide).read_text()
         text = re.sub(r"<!-- dexiotites:with [^>]*-->\n.*?<!-- dexiotites:end-with -->\n\n?", "", text, flags=re.S)
-        return text.split("<!-- dexiotites:repo-only -->", 1)[0]
+        text = text.split("<!-- dexiotites:repo-only -->", 1)[0]
+        # As installed, the guide opens with the managed-file header.
+        return INSTALLER.stamp(f"docs/{guide}", text.encode()).decode()
 
     def edit_source(self, rel: str, old: str, new: str) -> None:
         path = self.source / rel
@@ -143,7 +169,7 @@ class TestFreshInstall(InstallTestCase):
         self.assertEqual(re.findall(numbered, guide, re.M), re.findall(numbered, master, re.M))
         for rel in ("docs/COMMENTING.md", "docs/SOFTWARE-ENGINEERING.md"):
             text = (proj / rel).read_text()
-            self.assertNotIn("dexiotites:", text, f"a compiler marker was installed in {rel}")
+            self.assertEqual(re.findall(r"dexiotites:[\w-]+", text), ["dexiotites:managed"])
             self.assertNotIn("for the human reader", text)
             self.assertIn(f"/blob/main/instructions/{Path(rel).name}\n", text)
         checker = proj / ".agents/skills/annotate-code/scripts/comment_diff_check.py"
@@ -151,14 +177,14 @@ class TestFreshInstall(InstallTestCase):
         self.assertEqual(os.readlink(proj / ".claude/skills/annotate-code"),
                          "../../.agents/skills/annotate-code")
         self.assertTrue((proj / ".claude/skills/annotate-code/SKILL.md").is_file())
-        self.assertEqual((proj / "CLAUDE.md").read_text(), "@AGENTS.md\n")
+        self.assertEqual((proj / "CLAUDE.md").read_text(), imports("@AGENTS.md"))
         agents = (proj / "AGENTS.md").read_text()
         self.assertEqual(agents.count(MARK), 1)
         self.assertRegex(agents, r"<!-- dexiotites:end -->\n\n## Project Rules\n\n<!-- [^>]*-->\n\Z")
         self.assertEqual((proj / ".luarc.json").read_bytes(),
-                         (self.source / "instructions/lint/luarc-docs.json").read_bytes())
+                         as_installed(".luarc.json", self.source / "instructions/lint/luarc-docs.json"))
         self.assertEqual((proj / "scripts/check_lua_docs.py").read_bytes(),
-                         (self.source / "instructions/lint/check_lua_docs.py").read_bytes())
+                         as_installed("scripts/check_lua_docs.py", self.source / "instructions/lint/check_lua_docs.py"))
         self.assertFalse((proj / "ruff.toml").exists(), "no Python here: must not install ruff.toml")
         self.assertFalse((proj / "config").exists(), "no Kotlin here: must not install detekt config")
 
@@ -544,8 +570,9 @@ class TestAgentsAndClaudeFiles(InstallTestCase):
         for proj in (with_import, without, linked, reverse):
             res = self.install(proj)
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertEqual((with_import / "CLAUDE.md").read_text(), "@AGENTS.md\n\nNotes.\n")
-        self.assertEqual((without / "CLAUDE.md").read_text(), "@AGENTS.md\n\nNotes.\n")
+        # A bare import line from an earlier version is moved into the region, not repeated.
+        self.assertEqual((with_import / "CLAUDE.md").read_text(), imports("@AGENTS.md") + "\nNotes.\n")
+        self.assertEqual((without / "CLAUDE.md").read_text(), imports("@AGENTS.md") + "\nNotes.\n")
         self.assertTrue((linked / "CLAUDE.md").is_symlink())
         self.assertIn(MARK, (linked / "AGENTS.md").read_text())
         self.assertNotIn("@AGENTS.md", (linked / "AGENTS.md").read_text(), "wrote through the symlink")
@@ -726,6 +753,119 @@ class TestUpdatesAndConflicts(InstallTestCase):
         self.assertTrue(os.access(checker, os.X_OK))
 
 
+class TestEveryInstalledFileSaysWhoOwnsIt(InstallTestCase):
+    """Each installed path carries a header, a marked region, or is a link to files that do.
+
+    The header is for a file the installer owns as a whole. The region is for a file it
+    shares with the project.
+    """
+
+    OWN = {"README.md": "# P\n\nText.\n", "a.py": "x = 1\n", "src/main.rs": "fn main() {}\n", "A.kt": "class A\n",
+           "t.lua": "print(1)\n", "g.cpp": "int f();\n", "web/b.ts": "let b = 1;\n", "Cargo.toml": CARGO,
+           "CLAUDE.md": "Notes of the project.\n"}
+    REGIONS = {"AGENTS.md": ("<!-- dexiotites:begin (", "<!-- dexiotites:end -->"),
+               "README.md": ("<!-- dexiotites:readme-begin (", "<!-- dexiotites:readme-end -->"),
+               "Cargo.toml": ("# dexiotites:begin doc lints (", "# dexiotites:end"),
+               "CLAUDE.md": ("<!-- dexiotites:begin imports (", "<!-- dexiotites:end imports -->")}
+
+    def test_with_every_option_on(self) -> None:
+        proj = self.project(files=self.OWN)
+        res = self.install(proj, "--with-jim", "--with-agentic", "--with-bug-lints")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        installed = sorted(set(git(proj, "ls-files").split()) - (set(self.OWN) - set(self.REGIONS)))
+        kinds = {"header": 0, "region": 0, "link": 0}
+        for rel in installed:
+            path = proj / rel
+            with self.subTest(path=rel):
+                if path.is_symlink():
+                    # A link cannot hold text. What it points to must be stamped.
+                    self.assertIn("dexiotites:managed", (path / "SKILL.md").read_text())
+                    kinds["link"] += 1
+                    continue
+                text = path.read_text()
+                if rel in self.REGIONS:
+                    begin, end = self.REGIONS[rel]
+                    (opening,) = [line for line in text.splitlines() if line.startswith(begin)]
+                    self.assertEqual(text.count(end + "\n"), 1)
+                    self.assertLess(text.index(opening), text.index(end + "\n"))
+                    self.assertRegex(opening, r"outside these markers", "the marker says where the project writes")
+                    kinds["region"] += 1
+                    continue
+                if rel.endswith(".json"):
+                    notice = json.loads(text)["dexiotites:managed"]
+                else:
+                    head = "\n".join(text.splitlines()[:14])
+                    self.assertIn("dexiotites:managed. The dexiotites installer owns this file", head)
+                    notice = " ".join(line.lstrip("# ") for line in text.split("dexiotites:managed.", 1)[1].splitlines()[:8])
+                if rel != ".dexiotites.json":
+                    self.assertIn("is reported as a conflict and stops the update", notice)
+                    self.assertRegex(notice, r" To (add|change|leave|keep) ", "says what to do in place of an edit")
+                kinds["header"] += 1
+        self.assertGreater(kinds["header"], 25)
+        self.assertEqual(kinds["region"], 4)
+        self.assertGreater(kinds["link"], 5)
+        # The project's own text in the four shared files is still there, outside the markers.
+        self.assertTrue((proj / "CLAUDE.md").read_text().endswith("\nNotes of the project.\n"))
+        self.assertTrue((proj / "README.md").read_text().startswith("# P\n\nText.\n"))
+        self.assertTrue((proj / "Cargo.toml").read_text().startswith(CARGO))
+
+    def test_a_header_goes_where_the_file_type_allows(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n", "t.lua": "print(1)\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        # Below the interpreter line, which must stay first for the script to run.
+        script = (proj / ".agents/skills/annotate-code/scripts/comment_diff_check.py").read_text().splitlines()
+        self.assertEqual(script[0], "#!/usr/bin/env python3")
+        self.assertTrue(script[1].startswith("# dexiotites:managed. "))
+        run = subprocess.run([str(proj / ".agents/skills/annotate-code/scripts/comment_diff_check.py"), "--help"],
+                             capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        # Below the frontmatter, which a harness reads from the first line.
+        skill = (proj / ".agents/skills/annotate-code/SKILL.md").read_text()
+        self.assertTrue(skill.startswith("---\nname: "), skill[:40])
+        self.assertIn("\n---\n\n<!-- dexiotites:managed. ", skill)
+        # In JSON, as a key, and the tool that reads the file still reads it.
+        settings = json.loads((proj / ".luarc.json").read_text())
+        self.assertEqual(list(settings)[:2], ["$schema", "dexiotites:managed"])
+        # A check script's header names its own ignore file, unbroken.
+        self.assertIn("name them in its ignore file, .portable-paths-ignore.",
+                      " ".join(line.lstrip("# ") for line in (proj / "scripts/check_portable_paths.py").read_text().splitlines()[:6]))
+        # The header does not stop the installed checks from running.
+        for script in ("check_portable_paths.py", "check_markdown_width.py", "check_prose_load.py"):
+            run = subprocess.run([sys.executable, f"scripts/{script}", "."], cwd=proj, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, script + run.stdout + run.stderr)
+
+    def test_stamp_and_unstamp(self) -> None:
+        cases = {"scripts/check_x.py": b'"""Doc."""\nIGNORE_FILE = ".x-ignore"\n',
+                 ".agents/skills/s/run.py": b"#!/usr/bin/env python3\nprint(1)\n",
+                 "docs/GUIDE.md": b"# Guide\n\nText.\n",
+                 ".agents/skills/s/SKILL.md": b"---\nname: s\n---\n\n# s\n\nText.\n",
+                 "ruff.toml": b"[lint]\n", "config/detekt/detekt-comments.yml": b"a: 1\n"}
+        for rel, data in cases.items():
+            stamped = INSTALLER.stamp(rel, data)
+            self.assertIn(b"dexiotites:managed. ", stamped, rel)
+            self.assertEqual(INSTALLER.unstamp(stamped), data, rel)
+            self.assertEqual(INSTALLER.unstamp(data), data, rel)
+            self.assertLessEqual(max(len(line) for line in stamped.decode().splitlines()[:8]), 82, rel)
+        # A kind of file with no answer to "how do I extend it", or no place for a comment,
+        # is an error: a new kind cannot be installed without one.
+        for rel in ("somewhere/else.py", "docs/picture.png", "scripts/check_x.sh"):
+            with self.assertRaises(INSTALLER.InstallError, msg=rel):
+                INSTALLER.stamp(rel, b"text\n")
+
+    def test_a_stamped_file_is_still_known_when_the_manifest_is_lost(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        (proj / ".dexiotites.json").unlink()
+        git(proj, "commit", "-qam", "lose the manifest")
+        # dexiotites moves on, so the installed copy is an older version, with its header.
+        self.edit_source("instructions/lint/check_portable_paths.py", "import fnmatch\n", "import fnmatch  # later\n")
+        self.commit_source("a later version")
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertNotIn("conflict", res.stdout)
+        self.assertIn("import fnmatch  # later", (proj / "scripts/check_portable_paths.py").read_text())
+
+
 class TestLinterConfigs(InstallTestCase):
     def test_cargo_with_its_own_lints_or_a_workspace_is_left_alone(self) -> None:
         own = CARGO + '\n[lints.clippy]\npedantic = "warn"\n'
@@ -757,7 +897,7 @@ class TestLinterConfigs(InstallTestCase):
         res = self.install(proj)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertEqual((proj / "ruff.toml").read_bytes(),
-                         (self.source / "instructions/lint/ruff-docstrings.toml").read_bytes())
+                         as_installed("ruff.toml", self.source / "instructions/lint/ruff-docstrings.toml"))
         self.assertTrue((proj / "config/detekt/detekt-comments.yml").is_file())
         self.assertIn("Kotlin", res.stdout)
 
@@ -828,7 +968,7 @@ class TestLuaChecker(InstallTestCase):
         res = self.install(proj, "--force")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertEqual((proj / "scripts/check_lua_docs.py").read_bytes(),
-                         (self.source / "instructions/lint/check_lua_docs.py").read_bytes())
+                         as_installed("scripts/check_lua_docs.py", self.source / "instructions/lint/check_lua_docs.py"))
         self.assertFalse((proj / "ruff.toml").exists())
 
     def test_edited_copy_blocks_the_update_and_other_scripts_are_untouched(self) -> None:
@@ -976,7 +1116,7 @@ class TestCommit(InstallTestCase):
         self.assertTrue(committed_cargo.startswith(CARGO))
         self.assertIn("[lints.rust]", committed_cargo)
         self.assertNotIn("serde", committed_cargo)
-        self.assertEqual(git(proj, "show", "HEAD:CLAUDE.md"), "@AGENTS.md\n\nHouse notes.\n")
+        self.assertEqual(git(proj, "show", "HEAD:CLAUDE.md"), imports("@AGENTS.md") + "\nHouse notes.\n")
         self.assertTrue(git(proj, "show", "HEAD:AGENTS.md").startswith(MARK))
         self.assertNotIn("Draft rules", git(proj, "show", "HEAD:AGENTS.md"))
         # The working copies keep both the user's work and the installer's edit.
@@ -1080,7 +1220,7 @@ class TestLanguages(InstallTestCase):
         self.assertEqual(self.languages(proj), ["C++"])
         self.assertEqual(self.parts(proj), ["C++"])
         self.assertEqual((proj / "scripts/check_cpp_docs.py").read_bytes(),
-                         (self.source / "instructions/lint/check_cpp_docs.py").read_bytes())
+                         as_installed("scripts/check_cpp_docs.py", self.source / "instructions/lint/check_cpp_docs.py"))
         guide = (proj / "docs/COMMENTING.md").read_text()
         self.assertIn("python3 scripts/check_cpp_docs.py .", guide)
         self.assertIn("- C++: a `/** @file ... */` block", guide)
@@ -1106,7 +1246,7 @@ class TestLanguages(InstallTestCase):
                 self.assertEqual(self.languages(proj), languages)
                 self.assertEqual(self.parts(proj), languages)
                 self.assertEqual((proj / "scripts/check_js_docs.py").read_bytes(),
-                                 (self.source / "instructions/lint/check_js_docs.py").read_bytes())
+                                 as_installed("scripts/check_js_docs.py", self.source / "instructions/lint/check_js_docs.py"))
                 guide = (proj / "docs/COMMENTING.md").read_text()
                 self.assertEqual(guide.count("| `python3 scripts/check_js_docs.py .` |"), len(languages))
                 self.assertEqual("TSDoc" in guide, "TypeScript" in languages)
@@ -1225,7 +1365,7 @@ class TestLanguages(InstallTestCase):
         guide = (proj / "docs/WRITING.md").read_text()
         self.assertIn("## 5. Numbers and evidence", guide)
         self.assertIn("## Where the numbers come from", guide)
-        self.assertNotIn("dexiotites:", guide)
+        self.assertEqual(re.findall(r"dexiotites:[\w-]+", guide), ["dexiotites:managed"])
         self.assertNotIn("Cowan, N. (2001)", guide, "the reference list stays in the repository")
         self.assertIn("/blob/main/instructions/WRITING.md", guide)
         block = (proj / "AGENTS.md").read_text().split("<!-- dexiotites:end -->")[0]
@@ -1252,7 +1392,7 @@ class TestLanguages(InstallTestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertNotIn("INFO:", res.stdout)
         self.assertEqual((proj / gate).read_bytes(),
-                         (self.source / "instructions/lint/check_bug_patterns.py").read_bytes())
+                         as_installed(gate, self.source / "instructions/lint/check_bug_patterns.py"))
         self.assertIn("`python3 scripts/check_bug_patterns.py .` must also pass", guide.read_text())
         # The rule every session reads names the gate too, inside the managed block.
         gate_rule = "Also run `python3 scripts/check_bug_patterns.py .` and fix every finding."
@@ -1369,12 +1509,25 @@ class TestProjectAndPersonalInstructions(InstallTestCase):
         self.assertEqual(git(proj, "show", f"HEAD:{self.LEGACY}"), "Use metric units.\n")
         self.assertEqual((proj / self.LEGACY).read_text(), "Use metric units.\nPrefer tabs.\n")
 
+    def test_bare_legacy_import_from_an_earlier_install_is_removed(self) -> None:
+        # An earlier installer wrote both import lines bare, with no markers around them.
+        bare = f"@AGENTS.md\n@{self.LEGACY}\n\nNotes.\n"
+        gone = self.project("gone", {"CLAUDE.md": bare})
+        self.assertEqual(self.install(gone).returncode, 0)
+        self.assertEqual((gone / "CLAUDE.md").read_text(), imports("@AGENTS.md") + "\nNotes.\n")
+        # While the legacy file still holds rules, its import is kept, inside the markers.
+        kept = self.project("kept", {"CLAUDE.md": bare, self.LEGACY: "Use metric units.\n"})
+        self.assertEqual(self.install(kept).returncode, 0)
+        self.assertEqual((kept / "CLAUDE.md").read_text(),
+                         imports("@AGENTS.md", f"@{self.LEGACY}") + "\nNotes.\n")
+
     def test_legacy_setup_is_removed_once_the_file_is_empty_or_gone(self) -> None:
         for how in ("emptied", "deleted"):
             with self.subTest(how=how):
                 proj = self.project(how, {self.LEGACY: "Use metric units.\n", "CLAUDE.md": "Notes.\n"})
                 self.assertEqual(self.install(proj).returncode, 0)
-                self.assertEqual((proj / "CLAUDE.md").read_text(), f"@AGENTS.md\n@{self.LEGACY}\n\nNotes.\n")
+                self.assertEqual((proj / "CLAUDE.md").read_text(),
+                                 imports("@AGENTS.md", f"@{self.LEGACY}") + "\nNotes.\n")
                 if how == "emptied":
                     (proj / self.LEGACY).write_text("")
                 else:
@@ -1385,7 +1538,7 @@ class TestProjectAndPersonalInstructions(InstallTestCase):
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
                 self.assertFalse((proj / self.LEGACY).exists())
                 self.assertFalse((proj / self.POINTER).exists())
-                self.assertEqual((proj / "CLAUDE.md").read_text(), "@AGENTS.md\n\nNotes.\n")
+                self.assertEqual((proj / "CLAUDE.md").read_text(), imports("@AGENTS.md") + "\nNotes.\n")
                 self.assertEqual(git(proj, "status", "--porcelain"), "")
                 self.assertEqual(self.install(proj, "--check").returncode, 0)
 
@@ -1393,9 +1546,9 @@ class TestProjectAndPersonalInstructions(InstallTestCase):
         proj = self.project(files={"CLAUDE.md": "@AGENTS.md\n\nNotes.\n"})
         self.assertEqual(self.install(proj, "--with-jim").returncode, 0)
         self.assertEqual((proj / ".agents/rules/jim-defaults.md").read_bytes(),
-                         (self.source / "instructions/rules/jim-defaults.md").read_bytes())
+                         as_installed(".agents/rules/jim-defaults.md", self.source / "instructions/rules/jim-defaults.md"))
         self.assertEqual((proj / "CLAUDE.md").read_text(),
-                         "@AGENTS.md\n@.agents/rules/jim-defaults.md\n\nNotes.\n")
+                         imports("@AGENTS.md", "@.agents/rules/jim-defaults.md") + "\nNotes.\n")
         self.assertEqual(git(proj, "status", "--porcelain"), "")
         self.edit_source("instructions/rules/jim-defaults.md", "Teach me terms of art", "Teach me the terms of art")
         self.commit_source("v2")
@@ -1418,7 +1571,9 @@ class TestExtensionTables(InstallTestCase):
         fresh = self.project("fresh", {"main.go": "package main\n"})
         res = self.install(fresh)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertEqual((fresh / ".godoc-lint.yml").read_text(), "rules: [exported]\n")
+        config = (fresh / ".godoc-lint.yml").read_text()
+        self.assertTrue(config.startswith("# dexiotites:managed. "), config)
+        self.assertTrue(config.endswith("docs/SOFTWARE-ENGINEERING.md.\nrules: [exported]\n"), config)
         self.assertIn(".godoc-lint.yml", json.loads((fresh / ".dexiotites.json").read_text())["files"])
         before = snapshot(fresh)
         self.assertEqual(self.install(fresh).returncode, 0)
@@ -1446,7 +1601,7 @@ class TestExtensionTables(InstallTestCase):
         res = self.install(proj)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         # A harness with an import syntax: the line is added, existing content kept, skills linked.
-        self.assertEqual((proj / "IMPORTER.md").read_text(), "!include AGENTS.md\n\nHouse rules.\n")
+        self.assertEqual((proj / "IMPORTER.md").read_text(), imports("!include AGENTS.md") + "\nHouse rules.\n")
         self.assertEqual(os.readlink(proj / ".importer/tools/skills/annotate-code"),
                          "../../../.agents/skills/annotate-code")
         self.assertTrue((proj / ".importer/tools/skills/annotate-code/SKILL.md").is_file())
@@ -1454,7 +1609,7 @@ class TestExtensionTables(InstallTestCase):
         self.assertEqual(os.readlink(proj / ".linker/RULES.md"), "../AGENTS.md")
         self.assertIn(MARK, (proj / ".linker/RULES.md").read_text())
         # Claude Code's entry still works alongside them.
-        self.assertEqual((proj / "CLAUDE.md").read_text(), "@AGENTS.md\n")
+        self.assertEqual((proj / "CLAUDE.md").read_text(), imports("@AGENTS.md"))
         before = snapshot(proj)
         self.assertEqual(self.install(proj).returncode, 0)
         self.assertEqual(snapshot(proj), before)
