@@ -305,6 +305,7 @@ SKILL_RULES = {
     "distill-lessons": SkillRule(),
     "fix-escaped-defect": SkillRule(),
     "dex-code-review": SkillRule(),
+    "dex-dataviz": SkillRule(),
     "prompt-lint": SkillRule(personal=True, needs="the Google Drive connector to read the prompting "
                                                   "guide, and its embedded checklist without it"),
     "prompt-guide-update": SkillRule(personal=True, needs="the Google Drive and Google Docs connectors, "

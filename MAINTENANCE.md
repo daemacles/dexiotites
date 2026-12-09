@@ -47,6 +47,11 @@ time and reports any that the suite fails to catch.
   "cold-read" subagent, explicitly forbid reading workspace files, git history,
   and transcripts inside the subagent prompt. *(Coding-agent subagents in
   Antigravity and Claude Code inherit file/search tools by default.)*
+- **Run every example a skill prints, and look at what it draws.** A code or
+  diagram example is extracted from the `SKILL.md` and run before the skill
+  ships; a picture it makes is opened. *(The first plot example in
+  `dex-dataviz` ran without error and drew three labels on top of one
+  another.)*
 - **Workspace vs. Claude Project storage:** In portable skills (`annotate-code`,
   `distill-spec`, and future repo-usable skills), pair every mention of "Project
   knowledge" or "attached files" with its git-workspace equivalent (`docs/`,

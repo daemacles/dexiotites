@@ -28,7 +28,8 @@ This repository holds reusable instructions (`instructions/`) and agent skills
      `sync-skills-repo` run will pause and ask to merge).
 3. **Embedded helper files must stay byte-for-byte identical.**
    - `skills/annotate-code/scripts/comment_diff_check.py`,
-     `skills/annotate-code/scripts/comment_load.py` and
+     `skills/annotate-code/scripts/comment_load.py`,
+     `skills/dex-dataviz/scripts/dexviz.py` and
      `skills/sync-skills-repo/scripts/sync_classify.py` are generated from the
      `<!-- embedded-file: scripts/... -->` block at the bottom of their skill's
      `SKILL.md`.

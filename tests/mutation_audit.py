@@ -53,7 +53,7 @@ _FAILED_TEST = re.compile(r"^(?:FAIL|ERROR): \S+ \(tests\.([\w.]+)\)", re.M)
 MODULES = ["test_repo_hygiene", "test_sync_classify", "test_comment_diff_check", "test_comment_load",
            "test_check_lua_docs", "test_check_js_docs", "test_check_bug_patterns", "test_check_prose_load",
            "test_check_portable_paths",
-           "test_check_markdown_width", "test_install", "test_lint_configs"]
+           "test_check_markdown_width", "test_install", "test_lint_configs", "test_dexviz"]
 
 INSTALL = "install.py"
 GUIDE = "instructions/COMMENTING.md"
@@ -64,6 +64,7 @@ EMBEDDED_IN = {
     CHECKER: "skills/annotate-code/SKILL.md",
     "skills/annotate-code/scripts/comment_load.py": "skills/annotate-code/SKILL.md",
     "skills/sync-skills-repo/scripts/sync_classify.py": "skills/sync-skills-repo/SKILL.md",
+    "skills/dex-dataviz/scripts/dexviz.py": "skills/dex-dataviz/SKILL.md",
 }
 LUA_DOCS = "instructions/lint/check_lua_docs.py"
 PATHS = "instructions/lint/check_portable_paths.py"

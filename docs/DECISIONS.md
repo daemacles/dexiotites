@@ -843,6 +843,128 @@ protected region.
   follows an import line that sits between comment lines. Neither harness was
   run. Both read the frontmatter from the first line, which is unchanged.
 
+### E26. `dex-dataviz`: what was sampled, how it was scored, what was kept
+
+2026-12-09, at the maintainer's request. He set four things: Paul Tol's
+bright scheme plus black by default, the banded schemes of 12 and 20 colours
+beyond that, nightfall for gradients, and Computer Modern type.
+
+**Sampled.** Six skills, each read from its repository on 2026-12-09, and the
+guides they rest on.
+
+| Source | Licence | Words in `SKILL.md`; in all its Markdown |
+|---|---|---|
+| A. K-Dense `scientific-visualization` | MIT | 1,966; 9,033 |
+| B. K-Dense `matplotlib` | MIT | 2,039; 8,720 |
+| C. Cathryn Lavery `diagram-design` | MIT | 4,939; 139,923 |
+| D. softaworks `mermaid-diagrams` | MIT | 906; 9,540 |
+| E. ekroon `github-mermaid-diagrams` | MIT | 1,282; 1,679 |
+| F. The `dataviz` skill built into Claude | not stated | about 1,000; 7,057 in its references |
+
+Guides read at the source: Paul Tol's colour schemes page; Rougier, Droettboom
+and Bourne, "Ten simple rules for better figures" (2014); Schwabish, "Ten
+guidelines for better tables" (2020).
+
+**Rubric.** Eleven criteria. Scores are 0 (absent), 1 (partly) and 2 (central
+to the skill). They are one reader's judgement of the text; no skill was run.
+
+| Criterion | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|
+| 1. Checks decide: the output is checked by a script and looked at | 2 | 0 | 2 | 0 | 2 | 2 |
+| 2. Rules for what a figure may not do to its data | 2 | 0 | 1 | 0 | 0 | 2 |
+| 3. One look, defined once, for more than one renderer | 1 | 0 | 2 | 0 | 1 | 2 |
+| 4. Colour chosen by kind of data, safe for colour-blind readers, never the only cue | 2 | 1 | 1 | 0 | 1 | 2 |
+| 5. Covers plots, diagrams and mathematical figures | 1 | 1 | 2 | 1 | 1 | 1 |
+| 6. Type and notation for scientists: units, mathematics | 1 | 1 | 0 | 0 | 0 | 0 |
+| 7. The script or source and its data are kept | 2 | 0 | 1 | 1 | 1 | 0 |
+| 8. Works in any harness, without the network | 1 | 2 | 1 | 2 | 1 | 1 |
+| 9. Says what was not checked; claims no compliance it cannot show | 2 | 0 | 1 | 0 | 1 | 1 |
+| 10. Small cost in context | 1 | 0 | 0 | 2 | 2 | 2 |
+| 11. Licence allows adapting | 2 | 2 | 2 | 2 | 2 | 1 |
+| **Total of 22** | **17** | **7** | **13** | **8** | **12** | **14** |
+
+No source covers criterion 6 well, and none covers mathematical figures.
+Those parts of the skill come from the guides and from the maintainer's
+brief, not from a sampled skill.
+
+**Kept, and from where.**
+
+| Feature of `dex-dataviz` | From |
+|---|---|
+| Bars from zero, named error bars, gaps for missing data, shared limits across panels | A |
+| Make the figure at its final size; keep the script and the data path | A, Rougier |
+| Do not claim a venue's rules are met; read the venue's page | A |
+| A node budget, and removing what the layout already says | C |
+| Fixed meanings for shapes and line styles; the look held as named values | C |
+| A script that checks the output, then render and look | C, E, F |
+| A website draws Mermaid with its own typeface, so say the limit | E |
+| Choose the form first and colour last; sometimes the answer is not a figure | F |
+| One vertical scale; colour follows the thing; plot the data you have | F |
+| Text is never the colour of its series; direct labels for a few series | F |
+| Scheme by kind of data; pale colours behind text; a second cue beside colour | Tol |
+| One claim to a figure, stated in the caption | Rougier |
+| Three rules, aligned decimals, units in the header | Schwabish, `booktabs` |
+
+**Left out, and why.**
+
+- **A hover layer and a dark mode (F).** A figure here is read on paper or in
+  a document, without a pointer. A dark variant is not built.
+- **A database of journal requirements (A).** It is dated the day it is
+  written. The skill sends the reader to the venue's page.
+- **Pinned package versions and a package runner (A).** They tie the skill to
+  one toolchain.
+- **A catalogue of 54 diagram types, brand profiles and web fonts (C).** The
+  skill has one look and twelve forms.
+- **Mermaid as the main diagram renderer (D, E).** Where a website draws the
+  diagram, the typeface cannot be set. Graphviz is the default, and Mermaid
+  is used for sequence diagrams, which Graphviz draws badly.
+- **A computed colour-difference check (F).** The palette is fixed and
+  published with its author's own claims, so the check is membership in the
+  palette. No colour-blindness simulation was run here.
+- **Tutorial text on matplotlib (B).** The model knows it.
+
+**Decisions that go beyond the brief.**
+
+- **Nightfall has a centre, so data without one takes a half.** Nightfall is
+  a diverging scheme: its luminance rises to the middle and falls again
+  (0.08, 0.82, 0.08, computed). Each half runs light to dark and serves as a
+  sequential scale. A test checks that each half is monotonic.
+- **Pale colours for fills.** Tol's page says the bright scheme is too strong
+  behind black text and gives the pale scheme for that. Diagram nodes and
+  table cells use it.
+- **The eighth series is black; 13 to 20 use banded-20 alone.** The brief
+  says "plus black" for bright. Schemes are never mixed in one figure.
+- **Latin Modern first, then matplotlib's own `cmr10`.** `cmr10` lacks the
+  multiplication sign, dashes and accented letters, so it is the fallback.
+
+**Found by running it.**
+
+- Graphviz 2.43 resolved "Latin Modern Roman" to another typeface although
+  `fc-match` found it. `rsvg-convert` drew the same SVG correctly, so `render`
+  uses Graphviz for layout and `rsvg-convert` for drawing.
+- matplotlib's table of 256 colours does not hold nightfall's 17 exactly: the
+  centre of a stepped map came out as `#ECEAD9`. Steps are now blended from
+  the list.
+- The SVG that Mermaid writes carries its own unused style rules, with five
+  colours and one typeface outside the language. `check` is for sources.
+- The first plot example labelled three curves that end at the same value,
+  one on top of the other. The example and READ-4 were changed.
+
+**Not verified.**
+
+- The banded values exist only on Tol's page. They were transcribed through a
+  fetch tool that summarizes a page, in two separate reads that agreed, and
+  pass a test of his stated property that every colour has its own grey
+  value. They were not compared digit by digit with the page by a person.
+  Bright, pale and nightfall match the `tol-colors` package, version 2.2.0.
+- A PDF from matplotlib with Latin Modern embedded draws correctly in
+  Poppler, which prints "Mismatch between font type and embedded font file".
+  It was not opened in Acrobat or put through a publisher's check.
+- No figure was judged by a colour-blind reader or a simulation.
+- The skill was not run by an agent on a real task.
+- Graphviz newer than 2.43, and machines without Latin Modern, were not
+  tried.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

@@ -63,7 +63,7 @@ def imports(*lines: str, begin: str = "") -> str:
 
 
 
-PORTABLE_SKILLS = ["annotate-code", "dex-code-review", "distill-lessons", "distill-spec", "fix-escaped-defect",
+PORTABLE_SKILLS = ["annotate-code", "dex-code-review", "dex-dataviz", "distill-lessons", "distill-spec", "fix-escaped-defect",
                    "write-retrospective"]
 
 
