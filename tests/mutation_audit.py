@@ -59,13 +59,6 @@ INSTALL = "install.py"
 GUIDE = "instructions/COMMENTING.md"
 SECTION = "instructions/AGENTS-commenting-section.md"
 CHECKER = "skills/annotate-code/scripts/comment_diff_check.py"
-# Scripts whose text a SKILL.md also holds, in an embedded block that must stay identical.
-EMBEDDED_IN = {
-    CHECKER: "skills/annotate-code/SKILL.md",
-    "skills/annotate-code/scripts/comment_load.py": "skills/annotate-code/SKILL.md",
-    "skills/sync-skills-repo/scripts/sync_classify.py": "skills/sync-skills-repo/SKILL.md",
-    "skills/dex-dataviz/scripts/dexviz.py": "skills/dex-dataviz/SKILL.md",
-}
 LUA_DOCS = "instructions/lint/check_lua_docs.py"
 PATHS = "instructions/lint/check_portable_paths.py"
 MDW = "instructions/lint/check_markdown_width.py"
@@ -521,8 +514,9 @@ MUTATIONS: list[dict] = [
          file="README.md", old="| `cargo clippy --all-targets -- -D missing_docs` and", new="| `cargo clippy -- -D missing_docs` and"),
     dict(id="lint-config-renamed", why="a lint config is renamed; installer, README and guide still use the old name",
          file="instructions/lint/luarc-docs.json", rename="instructions/lint/luarc.json"),
-    dict(id="checker-edited-alone", alone=True, why="checker script edited without its embedded copy in SKILL.md",
-         file=CHECKER, old='NL = "\\n"', new='NL = "\\n"  # edited'),
+    dict(id="skill-embeds-a-script-again", why="a script's text is copied back into its SKILL.md",
+         file="skills/dex-dataviz/SKILL.md", old="## The helper\n",
+         new="## The helper\n\n<!-- embedded-file: scripts/dexviz.py -->\n"),
     dict(id="checker-new-language-undocumented", why="checker gains a file type the docs do not list",
          file=CHECKER, old='LUA = {".lua"}', new='LUA = {".lua", ".luau"}'),
     dict(id="readme-skill-row-removed", why="a skill disappears from the README tables",
@@ -542,8 +536,9 @@ MUTATIONS: list[dict] = [
     dict(id="ruff-convention-changed", why="shipped ruff config enforces a different docstring style than the guide",
          file="instructions/lint/ruff-docstrings.toml", old='convention = "google"',
          new='convention = "numpy"', needs="ruff"),
-    dict(id="voice-counter-edited-alone", alone=True, why="comment_load.py edited without its embedded copy in SKILL.md",
-         file="skills/annotate-code/scripts/comment_load.py", old="if len(names) > 2:", new="if len(names) > 3:"),
+    dict(id="skill-names-missing-script", why="a skill tells the agent to run a script that is not in its folder",
+         file="skills/annotate-code/SKILL.md", old="(`scripts/comment_load.py`, next to the checker)",
+         new="(`scripts/comment_count.py`, next to the checker)"),
     dict(id="voice-section-renumbered", why="the guide's Voice section stops being section 10, which the skill and counter cite",
          file=GUIDE, old="## 10. Voice: write for a reader with a small working memory", new="## 11. Voice"),
     # ---- known gaps: need a reader, not a test ----------------------------------------
@@ -710,8 +705,8 @@ CAUGHT_BY: dict[str, str] = {
     "guide-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "readme-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "lint-config-renamed": "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
-    "checker-edited-alone":
-        "test_repo_hygiene.TestRepoHygiene.test_embedded_files_match_extracted_copies_and_shebangs_are_executable",
+    "skill-embeds-a-script-again":
+        "test_repo_hygiene.TestRepoHygiene.test_scripts_are_files_and_never_text_inside_a_skill",
     "checker-new-language-undocumented":
         "test_repo_hygiene.TestRepoHygiene.test_checker_languages_are_documented_everywhere",
     "readme-skill-row-removed":
@@ -723,8 +718,8 @@ CAUGHT_BY: dict[str, str] = {
     "rust-gate-imports-style-policy":
         "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "ruff-convention-changed": "test_lint_configs.TestDocLinterConfigs.test_python_ruff",
-    "voice-counter-edited-alone":
-        "test_repo_hygiene.TestRepoHygiene.test_embedded_files_match_extracted_copies_and_shebangs_are_executable",
+    "skill-names-missing-script":
+        "test_repo_hygiene.TestRepoHygiene.test_scripts_are_files_and_never_text_inside_a_skill",
     "voice-section-renumbered":
         "test_repo_hygiene.TestRepoHygiene.test_guide_section_numbers_keep_their_meaning",
     "legacy-rules-lose-their-pointer":
@@ -1051,13 +1046,8 @@ def audit_one(repo: Path, m: dict) -> tuple[str | None, float]:
 
 
 def mutated_files(m: dict) -> list[str]:
-    """Return the files a text mutation is planted in: its own, and the skill that embeds it.
-
-    A mutation marked `alone=True` is planted in its own file only. It exists to show that
-    the test comparing the two copies notices when they differ.
-    """
-    embedded = [] if m.get("alone") else [EMBEDDED_IN[m["file"]]] if m["file"] in EMBEDDED_IN else []
-    return [m["file"], *embedded]
+    """Return the files a text mutation is planted in."""
+    return [m["file"]]
 
 
 def apply_mutation(repo: Path, m: dict) -> dict[Path, bytes | None]:

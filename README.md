@@ -576,7 +576,7 @@ the project's names and kept its machinery as an unstated requirement.
 |---|---|
 | Claude Code (project install) | `/annotate-code path/to/File.kt`, or ask: "annotate `src/tracking/` per COMMENTING.md". |
 | Antigravity (project or global install) | Ask in plain language ("annotate `src/tracking/` per COMMENTING.md"). The agent activates the skill from its description. |
-| Claude desktop app (account skill) | Connect the project folder, then `/annotate-code <path>` or ask. The account version writes its embedded checker to a temporary file. |
+| Claude desktop app (account skill) | Connect the project folder, then `/annotate-code <path>` or ask. The account skill carries the same `scripts/` folder. |
 | By hand | `python3 .agents/skills/annotate-code/scripts/comment_diff_check.py --strict <files>` from the project root. With `--strict`, exit code 0 guarantees every named file is a supported type (`.kt`, `.kts`, `.rs`, `.py`, `.lua`, for C++ `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.ipp`, `.h`, for JavaScript `.js`, `.mjs`, `.cjs`, or for TypeScript `.ts`, `.mts`, `.cts`; files with JSX, `.jsx` and `.tsx`, are not supported), has a `HEAD` baseline, and changed comments only. Without `--strict`, unsupported (`SKIP`) and untracked (`NEW`) files are reported without failing whole-repo `git diff` scans. |
 
 ## Extending to a new language or harness
@@ -597,7 +597,7 @@ each row.
 | 0 | `install.py` and `instructions/lint/check_portable_paths.py` | The language's name and file suffixes in `LANGUAGES`, in both files, and its suffixes removed from `OTHER_SUFFIXES`. | `test_gate_script_knows_the_same_languages_as_the_installer` |
 | 1 | `instructions/COMMENTING.md` §6 | A subsection for the language, between `<!-- dexiotites:only Name -->` and `<!-- dexiotites:end-only -->`: doc-comment syntax, how parameters, return values and failures are written, known pitfalls. Also a `- Name:` item for the file-header form in §2.1. | The wording is review only. `test_every_compiled_guide_keeps_its_sections_and_passes_the_markdown_gate` checks the markers. |
 | 2 | `skills/annotate-code/scripts/comment_diff_check.py` | A function that strips comments from the language's source, wired into `code_only` under the new file suffix. Write the tests first: `MAINTENANCE.md` §4 lists the lexer failure classes to cover. | `tests/test_comment_diff_check.py` |
-| 3 | `skills/annotate-code/SKILL.md` | Replace the fenced block under `<!-- embedded-file: scripts/comment_diff_check.py -->` with the script's new contents, and add the suffix where the skill lists supported types. | Hygiene tests: byte parity, and `test_checker_languages_are_documented_everywhere` (add the new suffix set to its `supported`) |
+| 3 | `skills/annotate-code/SKILL.md` | Add the suffix where the skill lists supported types. | Hygiene test `test_checker_languages_are_documented_everywhere` (add the new suffix set to its `supported`) |
 | 4 | `instructions/lint/` | A doc-linter config that enforces documentation rules only, with a header saying what it matches in the guide. | `tests/test_lint_configs.py` |
 | 5 | `tests/fixtures/lint/<language>/good` and `bad` | A compliant and a non-compliant sample project, plus a test in `tests/test_lint_configs.py` that runs the gate on both. The bad one should break each rule the config enforces. | The test itself; `tests/mutation_audit.py` |
 | 6 | `instructions/COMMENTING.md` §8 | A table row: tool, config name, finish-gate command. The tests run this exact command. | `test_finish_gate_commands_agree_everywhere` (add the language to its list) |
@@ -691,9 +691,8 @@ Same tables, same order. The practical differences:
 - **Start from the fixtures** (row 5 before row 4): write the good and bad
   sample projects, then tune the linter config until the gate passes one and
   fails the other. It is the fastest way to learn what the linter can enforce.
-- **Edit the checker as a normal Python file**, with its tests open, then paste
-  the finished file over the embedded block in `SKILL.md`. The hygiene test
-  fails until the two match byte for byte.
+- **Edit the checker as a normal Python file**, with its tests open. It is the
+  only copy; `SKILL.md` names it and does not repeat it.
 - **Python you add follows this repo's own standard**
   (`instructions/COMMENTING.md`); the gate is `ruff check --select D .`, and the
   test suite runs it when ruff is installed.
@@ -743,7 +742,7 @@ not work:
 |---|---|---|
 | `prompt-lint` | Checks a draft prompt against the prompting guide's checklist, routes model tier + effort, and returns a tightened version. | Google Drive connector (optional; falls back to embedded checklist). |
 | `prompt-guide-update` | Folds new prompt feedback from recent chats into the prompting guide Google Doc and syncs the coaching block. | Google Drive & Google Docs connectors; `google-workspace` skill (`docs_index.py`). |
-| `sync-skills-repo` | Syncs the Claude account versions of these skills into this repo using a recorded merge base to detect repo-side edits, extracts embedded helper scripts, commits, and pushes. | Access to `~/.claude/skills/synced/` and push access to `daemacles/dexiotites`. |
+| `sync-skills-repo` | Syncs the Claude account versions of these skills into this repo using a recorded merge base to detect repo-side edits, copies each skill's files, commits, and pushes. | Access to `~/.claude/skills/synced/` and push access to `daemacles/dexiotites`. |
 
 ### Keeping the copies current
 
@@ -754,13 +753,11 @@ not work:
   synced from (its merge base), so the sync can tell "only the account changed"
   (copy) from "the repo was edited" (stop and offer a merge). After a merge, the
   skill stays flagged until the account copy is updated to match.
-- **Embedded files:** a skill can carry a helper file inside its `SKILL.md` as a
-  fenced block preceded by `<!-- embedded-file: <path> -->`. `sync-skills-repo`
-  extracts each block to `skills/<name>/<path>` (preserving `+x` on `#!`
-  scripts). `annotate-code` embeds `comment_diff_check.py` and
-  `sync-skills-repo` embeds `sync_classify.py`; **always edit each script and
-  its embedded block together**, and verify with
-  `python3 -m unittest discover -s tests`.
+- **Scripts:** a skill's helper scripts are files in its `scripts/` folder,
+  in the account copy and here alike. A `SKILL.md` names a script and tells the
+  agent to run it; it never holds the script's text, which would be read into
+  context on every use. A hygiene test fails if one does. A skill whose script
+  changed goes to the account as a `.skill` package of its whole folder.
 - **New skills:** add each new account skill here by running `sync-skills-repo`.
 - **Contributions to a skill:** edit the copy in this repo. The next
   `sync-skills-repo` run reports it as `repo-ahead`, and the maintainer merges

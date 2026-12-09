@@ -26,16 +26,13 @@ This repository holds reusable instructions (`instructions/`) and agent skills
    - If you edit anything under `skills/` in git, commit cleanly and remember
      that the Claude account copy should also be updated (otherwise the next
      `sync-skills-repo` run will pause and ask to merge).
-3. **Embedded helper files must stay byte-for-byte identical.**
-   - `skills/annotate-code/scripts/comment_diff_check.py`,
-     `skills/annotate-code/scripts/comment_load.py`,
-     `skills/dex-dataviz/scripts/dexviz.py` and
-     `skills/sync-skills-repo/scripts/sync_classify.py` are generated from the
-     `<!-- embedded-file: scripts/... -->` block at the bottom of their skill's
-     `SKILL.md`.
-   - Never edit one without updating the other, keep the executable bit
-     (`chmod +x`) on `#!` scripts, and do not leave `__pycache__` directories
-     inside `skills/`.
+3. **A skill's scripts are files in its `scripts/` folder.**
+   - A `SKILL.md` names its scripts and tells the agent to run them. It never
+     holds a copy of one: text in `SKILL.md` is read into context on every use.
+   - Keep the executable bit (`chmod +x`) on `#!` scripts, and do not leave
+     `__pycache__` directories inside `skills/`.
+   - A skill with a changed script reaches the account as a `.skill` package of
+     its whole folder, not as a review card.
 4. **`skills/.sync-base.json` is written only by `sync_classify.py --record`.**
    It records the account version each repo copy was last synced from; never
    edit it by hand.

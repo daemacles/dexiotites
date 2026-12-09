@@ -1,14 +1,15 @@
 # Maintenance & Authoring Checklist (`dexiotites`)
 
 This checklist guards against semantic and cross-agent regressions that
-lower-tier models commonly miss. Mechanical invariants (embedded-file byte
-parity, `#!` executable bits, valid `SKILL.md` frontmatter, `README.md`
-skill-table coverage and external-requirements column, guide section numbers and
-the citations of them, finish-gate commands, file paths and links named in the
-docs, trailing newlines, and clean skill folders with no `__pycache__`) are
-enforced automatically by `tests/test_repo_hygiene.py`.
-`tests/mutation_audit.py` checks the tests themselves: it plants one fault at a
-time and reports any that the suite fails to catch.
+lower-tier models commonly miss. Mechanical invariants (no script text inside a
+`SKILL.md`, every script a skill names present in its folder, `#!` executable
+bits, valid `SKILL.md` frontmatter, `README.md` skill-table coverage and
+external-requirements column, guide section numbers and the citations of them,
+finish-gate commands, file paths and links named in the docs, trailing newlines,
+and clean skill folders with no `__pycache__`) are enforced automatically by
+`tests/test_repo_hygiene.py`. `tests/mutation_audit.py` checks the tests
+themselves: it plants one fault at a time and reports any that the suite fails
+to catch.
 
 **Required gate on every edit:**
 1. Read and check every section below that matches what you touched.
@@ -52,6 +53,11 @@ time and reports any that the suite fails to catch.
   ships; a picture it makes is opened. *(The first plot example in
   `dex-dataviz` ran without error and drew three labels on top of one
   another.)*
+- **A script is a file the agent runs, not text the agent reads.** Put it in
+  the skill's `scripts/` folder, say "run it; do not read it", and give the
+  few lines of usage the agent needs in `SKILL.md`. *(Three skills carried
+  their scripts inside `SKILL.md`, which made 47% to 83% of each file code
+  that was read on every use.)*
 - **Workspace vs. Claude Project storage:** In portable skills (`annotate-code`,
   `distill-spec`, and future repo-usable skills), pair every mention of "Project
   knowledge" or "attached files" with its git-workspace equivalent (`docs/`,

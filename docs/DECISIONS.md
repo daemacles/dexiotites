@@ -269,11 +269,11 @@ scripted in Lua.
   text, the mutation matches nothing and the audit stops there. Check after any
   refactoring that every mutation still matches once; the term for one that does
   not is a stale mutant.
-- Helper scripts are embedded in their skill's `SKILL.md` and must match the
-  file in `scripts/` byte for byte: `comment_diff_check.py`, `comment_load.py`,
-  `sync_classify.py`.
+- Helper scripts are files in their skill's `scripts/` folder and are not
+  copied into `SKILL.md` (E27).
 - Editing anything under `skills/` means the account copy needs the same edit (a
-  review card), then a `sync-skills-repo` run to record the new sync point in
+  review card, or a `.skill` package when a script changed), then a
+  `sync-skills-repo` run to record the new sync point in
   `skills/.sync-base.json`.
 - Commits in dexiotites are authored as the maintainer, with a co-author trailer
   for the agent.
@@ -964,6 +964,31 @@ brief, not from a sampled skill.
 - The skill was not run by an agent on a real task.
 - Graphviz newer than 2.43, and machines without Latin Modern, were not
   tried.
+
+### E27. Scripts moved out of `SKILL.md`
+
+2026-12-09, after the maintainer asked whether the script inside
+`dex-dataviz` wasted context. It did.
+
+- **Measured.** Embedded code was 83% of `annotate-code/SKILL.md` (38,786 of
+  46,627 characters), 59% of `dex-dataviz` (31,354 of 53,435) and 47% of
+  `sync-skills-repo` (7,543 of 15,936). A harness reads all of `SKILL.md` when
+  the skill is used, and reads another file in the folder only when the agent
+  opens it. A script that is run is never read.
+- **Why they were embedded.** A review card carries `SKILL.md` alone, so a
+  script could reach the account only inside that file. A `.skill` package
+  carries the whole folder. On 2026-12-09 the account kept
+  `scripts/dexviz.py` from a package, byte for byte, without its executable
+  bit.
+- **Changed.** The three blocks are gone. Each skill names its scripts and
+  says to run them without reading them. `dex-dataviz` gained a table of the
+  helper's commands and calls. `sync-skills-repo` runs the classifier from the
+  account copy and marks `#!` files executable after copying.
+- **The check changed direction.** The parity test is replaced by one that
+  fails if a `SKILL.md` embeds a file, holds a whole script in a code block,
+  or names a script that is not in its folder.
+- **Cost.** A skill with a changed script needs a package, which the
+  maintainer saves by hand; a card no longer covers it.
 
 ## 4. Open threads
 

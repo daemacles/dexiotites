@@ -1,7 +1,7 @@
 """Repository-wide structural and hygiene checks for `dexiotites`.
 
 Acts as the mechanical oracle paired with `MAINTENANCE.md`, verifying invariants
-across all skills, embedded scripts, documentation tables, and tracked text files
+across all skills, their scripts, documentation tables, and tracked text files
 so lower-tier models cannot introduce structural drift.
 """
 
@@ -23,10 +23,8 @@ SKILLS_DIR = REPO_ROOT / "skills"
 LINT_DIR = REPO_ROOT / "instructions" / "lint"
 CHECKER_DIR = SKILLS_DIR / "annotate-code" / "scripts"
 
-EMBEDDED_RE = re.compile(
-    r"<!-- embedded-file: ([^\s>]+) -->\n```[^\n]*\n(.*?)\n```",
-    re.DOTALL,
-)
+# A script a SKILL.md names by its path inside the skill folder, as in `scripts/tool.py`.
+SCRIPT_NAMED_RE = re.compile(r"(?<![\w/.-])scripts/([\w-]+\.py)\b")
 
 
 def _logical_lines(text: str) -> list[str]:
@@ -124,25 +122,24 @@ class TestRepoHygiene(unittest.TestCase):
                 f"{skill_md}: frontmatter description is missing or too short",
             )
 
-    def test_embedded_files_match_extracted_copies_and_shebangs_are_executable(self) -> None:
-        checked_any = False
+    def test_scripts_are_files_and_never_text_inside_a_skill(self) -> None:
+        # A script copied into SKILL.md is read into the agent's context on every use of the
+        # skill. As a file it is run without being read.
         for skill_md in sorted(SKILLS_DIR.glob("*/SKILL.md")):
             text = skill_md.read_text(encoding="utf-8")
-            for rel_path, body in EMBEDDED_RE.findall(text):
-                checked_any = True
-                target = skill_md.parent / rel_path
+            self.assertNotIn(
+                "<!-- embedded-file:", text,
+                f"{skill_md} embeds a file; keep it in the skill's scripts/ folder instead",
+            )
+            self.assertIsNone(
+                re.search(r"^```python\n#!", text, re.MULTILINE),
+                f"{skill_md} holds a whole script in a code block; keep it in scripts/ instead",
+            )
+            for name in sorted(set(SCRIPT_NAMED_RE.findall(text))):
                 self.assertTrue(
-                    target.is_file(),
-                    f"{skill_md} declares embedded-file {rel_path!r}, but {target} does not exist",
+                    (skill_md.parent / "scripts" / name).is_file(),
+                    f"{skill_md} names scripts/{name}, which is not in {skill_md.parent / 'scripts'}",
                 )
-                expected = body + "\n"
-                actual = target.read_text(encoding="utf-8")
-                self.assertEqual(
-                    expected,
-                    actual,
-                    f"Embedded block in {skill_md} differs from {target}; update both together",
-                )
-        self.assertTrue(checked_any, "Expected at least one embedded-file check to run")
 
         # Every `#!` script anywhere under skills/ must be executable.
         for path in sorted(SKILLS_DIR.rglob("*")):
