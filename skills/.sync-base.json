@@ -1,11 +1,15 @@
 {
   "annotate-code": {
-    "account_updated_at": "2026-12-06T14:13:33.748071Z",
-    "sha256": "838aad35f64d242822870172eb9102406ea675a028de1f345a4ad05a75d404c4"
+    "account_updated_at": "2026-12-09T20:01:52.012674Z",
+    "sha256": "eae39d98d9707d14141a13e3786d60cf5e4260651c8840ca563fa6a882cad22e"
   },
   "dex-code-review": {
     "account_updated_at": "2026-12-09T03:12:57.832267Z",
     "sha256": "9052e1b49b6c6f9f6396dc856d989560b13fc25c99dca9012891d0f989182f59"
+  },
+  "dex-dataviz": {
+    "account_updated_at": "2026-12-09T20:01:51.413807Z",
+    "sha256": "6e073e65aadb68cab17b86033695bf729e4bfabc3de1e7ee1280145814fb2993"
   },
   "distill-lessons": {
     "account_updated_at": "2026-12-06T09:11:59.745958Z",
@@ -28,8 +32,8 @@
     "sha256": "dc87776545e7201f608a146b9a562acda95fce899fb577312e6578b90e6a1b25"
   },
   "sync-skills-repo": {
-    "account_updated_at": "2026-12-05T11:39:13.813954Z",
-    "sha256": "fd29f5c1ee2c198b619d5b4f5f862661a451a9b5808b09ddfca1705e24e8a9fb"
+    "account_updated_at": "2026-12-09T20:01:52.865938Z",
+    "sha256": "b3e633f65749fc7c6acc1a5114f89c4c71d9edc2160f26bf49a5bc8469c121cf"
   },
   "write-retrospective": {
     "account_updated_at": "2026-12-07T07:24:40.247830Z",
