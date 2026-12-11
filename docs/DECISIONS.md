@@ -990,6 +990,36 @@ brief, not from a sampled skill.
 - **Cost.** A skill with a changed script needs a package, which the
   maintainer saves by hand; a card no longer covers it.
 
+### E28. `distill-learnings` reviewed; `distill-lessons` renamed
+
+2026-12-10. Another session added the `distill-learnings` skill and gave three
+check scripts a single-file mode (commit `5fd08bb`). A review here found the
+following, and this entry records what was changed.
+
+- **`--fix` rewrote any named file.** `check_markdown_width.py --fix a.py`
+  joined two lines of Python into one and reported no findings. Directory mode
+  only ever read `.md` files; single-file mode had no such limit. A named file
+  that is not `.md` is now refused with exit status 2, and a test and an audit
+  mutant hold that.
+- **A named file skips the ignore files.** This is kept, because the caller
+  chose the file, and the three headers now say so. The header of
+  `check_prose_load.py` had lost its account of the ignore file's patterns; it
+  is restored.
+- **"Written to `docs/WRITING.md`" read as a destination.** The skill means
+  "following". An agent that took it literally would overwrite a file the
+  installer owns. The description, step 6 and the README row are reworded.
+- **Two skills claimed the same requests.** `distill-lessons` writes findings
+  for the dexiotites maintainer; `distill-learnings` builds a guide that a
+  person reads across projects. Their names differed by one word and both
+  descriptions claimed "general" lessons. `distill-lessons` is now
+  `dex-baseline-findings`, named after the file it writes, and each
+  description names the other under "Not for". Entries above this one keep the
+  old name, as history.
+- **Not changed.** `skills/.sync-base.json` still holds a `distill-lessons`
+  entry: only `sync_classify.py --record` writes that file, and it has no
+  command that removes an entry. The entry is inert once the account skill of
+  that name is deleted.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

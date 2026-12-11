@@ -302,7 +302,7 @@ SKILL_RULES = {
     "distill-spec": SkillRule(needs="a subagent tool and Claude's past-chats search when they "
                                     "are present, and asks you to do those steps when they are not"),
     "write-retrospective": SkillRule(),
-    "distill-lessons": SkillRule(),
+    "dex-baseline-findings": SkillRule(),
     "distill-learnings": SkillRule(),
     "fix-escaped-defect": SkillRule(),
     "dex-code-review": SkillRule(),

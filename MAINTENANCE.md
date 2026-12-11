@@ -98,7 +98,7 @@ to catch.
   inside one project kept that project's machinery as an unstated precondition:
   only its names had been removed.)*
 - **Taking in a findings report:** lessons arrive from a project as
-  `docs/BASELINE-FINDINGS.md`, written by the `distill-lessons` skill. The
+  `docs/BASELINE-FINDINGS.md`, written by the `dex-baseline-findings` skill. The
   report describes; this repo decides. For each finding:
   1. Read its *Needs* field and apply the counter-anchor test above. That
      settles universal, opt-in, or not taken.

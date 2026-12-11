@@ -30,6 +30,9 @@ kinds of file are left out:
       `#` starts a comment;
     - symbolic links.
 
+A file named on the command line is checked whatever those three say, because the caller
+chose it. It must be a `.md` file: `--fix` would join the lines of any other text.
+
 What `--fix` does: it joins each paragraph or list item that holds a finding and fills it
 again to the limit, keeping its indentation and its list marker. It never breaks inside
 inline code, a link's address, or a link too long for any line. It leaves a block alone, and still reports it, when the
@@ -42,7 +45,7 @@ Usage:
 Prints one line per finding. A run with no findings prints how many files it read, or
 `markdown width: no files to check` when it read none, so a check that read nothing cannot be
 taken for one that passed. Exit codes: 0 no findings; 1 findings, or findings that `--fix`
-could not repair; 2 the path does not exist. Requires Python 3.9 or newer; git is used
+could not repair; 2 the path does not exist, or is a file that is not `.md`. Requires Python 3.9 or newer; git is used
 when the directory is in a repository.
 
 Installed by the dexiotites installer and replaced on update: do not edit this copy. To report
@@ -493,6 +496,9 @@ def main(argv: list[str]) -> int:
         del args[at:at + 2]
     target = Path(args[0] if args else ".")
     if target.is_file():
+        if target.suffix != ".md":
+            print(f"check_markdown_width: not a Markdown file: {target}", file=sys.stderr)
+            return 2
         targets = [(target, target.as_posix())]
     elif target.is_dir():
         targets = [(target / rel, rel.as_posix()) for rel in files_to_check(target)]

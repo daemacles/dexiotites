@@ -312,6 +312,17 @@ class TestFilesAndCommandLine(unittest.TestCase):
             self.assertEqual((root / "sibling.md").read_text(encoding="utf-8"), LONG + "\n")
             self.assertEqual(self._run(root / "missing.md").returncode, 2)
 
+    def test_a_named_file_that_is_not_markdown_is_refused_and_left_as_it_is(self) -> None:
+        # --fix joins lines, which breaks code: a named Python file once came back unparsable.
+        with tempfile.TemporaryDirectory() as tmp:
+            code = "total = " + " + ".join(f"value_{n}" for n in range(12)) + "\nprint(total)\n"
+            root = self._tree(tmp, {"a.py": code})
+            for args in ((root / "a.py",), ("--fix", root / "a.py")):
+                res = self._run(*args)
+                self.assertEqual(res.returncode, 2, res.stdout)
+                self.assertIn("not a Markdown file", res.stderr)
+            self.assertEqual((root / "a.py").read_text(encoding="utf-8"), code)
+
 
 if __name__ == "__main__":
     unittest.main()

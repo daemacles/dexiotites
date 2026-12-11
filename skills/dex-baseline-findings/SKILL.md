@@ -1,9 +1,9 @@
 ---
-name: distill-lessons
-description: Compare how this project actually came to work against the dexiotites standards installed in it, and write the differences up as findings for the dexiotites maintainer - each with its evidence, its conditions, what a project needs in order to follow it, and how it relates to the installed guides. Use when the user asks to distill lessons or best practices from this project, to make its lessons project-agnostic, general or reusable, to feed lessons back to dexiotites, or to diff the project's practice against the baseline. Not for a retrospective the user rereads (write-retrospective) or for a spec (distill-spec).
+name: dex-baseline-findings
+description: Compare how this project actually came to work against the dexiotites standards installed in it, and write the differences up as findings for the dexiotites maintainer - each with its evidence, its conditions, what a project needs in order to follow it, and how it relates to the installed guides. Use when the user asks to feed this project's lessons back to dexiotites, to report what the installed standards miss or get wrong, to write baseline findings, or to diff the project's practice against the baseline. Not for a general guide of lessons that a person reads across projects (distill-learnings), a retrospective the user rereads (write-retrospective) or a spec (distill-spec).
 ---
 
-# distill-lessons
+# dex-baseline-findings
 
 A findings report tells the maintainer of dexiotites what this project learned
 that the installed standards do not say, or say differently. It is written by an

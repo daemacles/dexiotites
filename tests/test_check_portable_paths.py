@@ -158,6 +158,9 @@ class TestFileSelection(unittest.TestCase):
             self.assertEqual(res.returncode, 1)
             self.assertEqual(res.stdout.splitlines()[0], f"{bad.as_posix()}:1: home-directory path `/home/dana`")
             self.assertEqual(self._run(blob).stdout, "portable paths: no files to check\n")
+            # A file the ignore file covers is still checked when it is named.
+            (Path(tmp) / ".portable-paths-ignore").write_text("bad.txt\n", encoding="utf-8")
+            self.assertEqual(self._run(bad).returncode, 1)
             self.assertEqual(self._run(Path(tmp) / "missing.txt").returncode, 2)
 
 

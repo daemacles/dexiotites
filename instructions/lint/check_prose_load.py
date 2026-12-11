@@ -16,8 +16,12 @@ Usage:
     python3 scripts/check_prose_load.py [PATH]           # default: the current directory
 
 Files read: when given a directory, `README.md` in PATH and the `.md` files directly in its
-`docs` folder (leaving out files in `.dexiotites.json` and `.prose-load-ignore`). When given
-a single file path, that file directly.
+`docs` folder. Left out: the files the dexiotites installer owns (the paths in the `files`
+table of `.dexiotites.json`), as every check script the installer ships leaves them out; and
+files matching a pattern in `.prose-load-ignore`, one pattern per line. A pattern ending in
+`/` names a folder; any other is a shell pattern matched against the whole relative path.
+When given a single file path, that file is read whatever those two say, because the caller
+chose it.
 
 Text left out of the count: frontmatter, fenced and indented code, tables, headings,
 quotations, HTML lines, and every section headed Records or References. Those hold code

@@ -12,7 +12,9 @@ NAME is a real-looking folder name. A placeholder is not a finding: `/home/user`
 Which files are checked: when given a directory, the files git tracks, plus untracked files git
 does not ignore, or every file outside dot-folders outside git. When given a single file path,
 that file directly (even outside a repository). Files that are not UTF-8 text are skipped. In
-directory mode, files owned by dexiotites (the `files` table of `.dexiotites.json`) are skipped.
+directory mode, files owned by dexiotites (the `files` table of `.dexiotites.json`) are skipped,
+as every check script the installer ships skips them. A file named on the command line is
+checked whatever that table and `.portable-paths-ignore` say, because the caller chose it.
 
 The script also prints a note when a checked directory has files in a language that its
 commenting guide was not compiled for; see `new_languages`. The note does not change the exit

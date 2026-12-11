@@ -365,6 +365,8 @@ MUTATIONS: list[dict] = [
          file=PATHS, old="    if target.is_file():", new="    if False:"),
     dict(id="md-single-file-rejected", why="Markdown width gate rejects a standalone file argument instead of checking it",
          file=MDW, old="    if target.is_file():", new="    if False:"),
+    dict(id="md-fix-rewraps-any-named-file", why="--fix joins the lines of a named file that is not Markdown, such as source code",
+         file=MDW, old='        if target.suffix != ".md":', new="        if False:"),
     dict(id="prose-score-single-file-rejected", why="prose load check rejects a standalone file argument instead of checking it",
          file=PROSE, old="    if target.is_file():", new="    if False:"),
     dict(id="readme-section-missing", why="a project's README gets no pointer to the installed guides, checks and ignore files",
@@ -884,6 +886,8 @@ CAUGHT_BY: dict[str, str] = {
         "test_check_portable_paths.TestFileSelection.test_single_file_path",
     "md-single-file-rejected":
         "test_check_markdown_width.TestFilesAndCommandLine.test_single_file_path_and_fix",
+    "md-fix-rewraps-any-named-file":
+        "test_check_markdown_width.TestFilesAndCommandLine.test_a_named_file_that_is_not_markdown_is_refused_and_left_as_it_is",
     "prose-score-single-file-rejected":
         "test_check_prose_load.TestFilesAndCommandLine.test_single_file_path",
     "readme-section-missing":

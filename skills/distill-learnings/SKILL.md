@@ -1,6 +1,6 @@
 ---
 name: distill-learnings
-description: Distill transferable, project- and model-agnostic practices, failure modes, patterns, terms of art, and references from the current project into a shared evergreen LEARNINGS.md updated in-place and written to docs/WRITING.md. Use when asked to extract general cross-project LLM or engineering learnings, update a global LEARNINGS.md file, or integrate new lessons without append-only history. Not for a chronological project retrospective (write-retrospective), a dexiotites baseline diff report (distill-lessons), or a functional specification (distill-spec).
+description: Distill transferable, project- and model-agnostic practices, failure modes, patterns, terms of art, and references from the current project into a shared evergreen LEARNINGS.md, updated in place and written by the rules of the project's docs/WRITING.md guide. Use when asked to extract general cross-project LLM or engineering learnings, update a global LEARNINGS.md file, or integrate new lessons without append-only history. Not for a chronological project retrospective (write-retrospective), a findings report for the dexiotites maintainer (dex-baseline-findings), or a functional specification (distill-spec).
 ---
 
 # distill-learnings
@@ -74,10 +74,10 @@ integration (`MERGE`) > prose quality (`VOICE`) > verification (`CHECK`).
    or outline — highlighting applicability levels, what gets stripped, and any
    justification for new sections or restructuring — then **stop and wait for
    the user's reply**.
-6. **Write `<dest_dir>/LEARNINGS.md` to `docs/WRITING.md` (`VOICE-n`).** Edit or
-   create `<dest_dir>/LEARNINGS.md` cleanly using short active sentences, zero
-   parenthetical asides in prose, plain words before terms of art,
-   `<= 80`-column wrapping, and stable principle IDs.
+6. **Write `<dest_dir>/LEARNINGS.md`, following `docs/WRITING.md` (`VOICE-n`).**
+   Edit or create `<dest_dir>/LEARNINGS.md` cleanly using short active
+   sentences, zero parenthetical asides in prose, plain words before terms of
+   art, `<= 80`-column wrapping, and stable principle IDs.
 7. **Verify and report (`CHECK-n`).** Run all checks on
    `<dest_dir>/LEARNINGS.md`, scan for leaked project/model/code strings,
    confirm the current workspace repository was untouched, and report concisely
