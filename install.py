@@ -303,6 +303,7 @@ SKILL_RULES = {
                                     "are present, and asks you to do those steps when they are not"),
     "write-retrospective": SkillRule(),
     "distill-lessons": SkillRule(),
+    "distill-learnings": SkillRule(),
     "fix-escaped-defect": SkillRule(),
     "dex-code-review": SkillRule(),
     "dex-dataviz": SkillRule(),

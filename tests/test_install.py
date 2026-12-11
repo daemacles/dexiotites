@@ -63,8 +63,8 @@ def imports(*lines: str, begin: str = "") -> str:
 
 
 
-PORTABLE_SKILLS = ["annotate-code", "dex-code-review", "dex-dataviz", "distill-lessons", "distill-spec", "fix-escaped-defect",
-                   "write-retrospective"]
+PORTABLE_SKILLS = ["annotate-code", "dex-code-review", "dex-dataviz", "distill-learnings", "distill-lessons", "distill-spec",
+                   "fix-escaped-defect", "write-retrospective"]
 
 
 def git(cwd: Path, *args: str) -> str:

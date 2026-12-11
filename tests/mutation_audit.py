@@ -361,6 +361,12 @@ MUTATIONS: list[dict] = [
          file=PROSE, old='            used = _MENTIONED.sub(" ", bare)', new="            used = bare"),
     dict(id="prose-score-reads-installed-guides", why="the score reads the guides the installer owns",
          file=PROSE, old="        if name in owned or not (root / path).is_file():", new="        if not (root / path).is_file():"),
+    dict(id="paths-single-file-rejected", why="portable-path check rejects a standalone file argument instead of checking it",
+         file=PATHS, old="    if target.is_file():", new="    if False:"),
+    dict(id="md-single-file-rejected", why="Markdown width gate rejects a standalone file argument instead of checking it",
+         file=MDW, old="    if target.is_file():", new="    if False:"),
+    dict(id="prose-score-single-file-rejected", why="prose load check rejects a standalone file argument instead of checking it",
+         file=PROSE, old="    if target.is_file():", new="    if False:"),
     dict(id="readme-section-missing", why="a project's README gets no pointer to the installed guides, checks and ignore files",
          file=INSTALL, old="    changes.append(plan_readme(project, changes))\n", new=""),
     dict(id="readme-created-unasked", why="the installer writes a README into a project that has none",
@@ -423,7 +429,7 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old='                if (n in drop or n in manifest.get("languages_excluded", [])) and n not in add]',
          new="                if n in drop and n not in add]"),
     dict(id="new-language-not-noticed", why="the gate says nothing when a language appears that the guide has no rules for",
-         file=PATHS, old="    if new:\n        # A note, not a finding", new="    if False:\n        # A note, not a finding"),
+         file=PATHS, old="        if new:\n            # A note, not a finding", new="        if False:\n            # A note, not a finding"),
     dict(id="left-out-language-nagged", why="the gate keeps reporting a language the project chose to leave out",
          file=PATHS, old='    settled = {*have, *manifest.get("languages_excluded", [])}', new="    settled = {*have}"),
     dict(id="gate-language-table-drifts", why="the gate script and the installer disagree about which suffixes are Rust",
@@ -874,6 +880,12 @@ CAUGHT_BY: dict[str, str] = {
         "test_check_prose_load.TestRules.test_filler",
     "prose-score-reads-installed-guides":
         "test_check_prose_load.TestFilesAndCommandLine.test_which_files_are_read",
+    "paths-single-file-rejected":
+        "test_check_portable_paths.TestFileSelection.test_single_file_path",
+    "md-single-file-rejected":
+        "test_check_markdown_width.TestFilesAndCommandLine.test_single_file_path_and_fix",
+    "prose-score-single-file-rejected":
+        "test_check_prose_load.TestFilesAndCommandLine.test_single_file_path",
     "readme-section-missing":
         "test_install.TestLanguages.test_readme_gets_a_section_that_points_to_what_was_installed",
     "readme-created-unasked":

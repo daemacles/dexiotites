@@ -297,6 +297,21 @@ class TestFilesAndCommandLine(unittest.TestCase):
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             self.assertEqual([p.as_posix() for p in cmw.files_to_check(root)], [".github/x.md", "new.md"])
 
+    def test_single_file_path_and_fix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._tree(tmp, {"ok.md": "Short.\n", "bad.md": LONG + "\n", "sibling.md": LONG + "\n"})
+            res = self._run(root / "ok.md")
+            self.assertEqual((res.returncode, res.stdout), (0, "markdown width: no findings (1 file)\n"))
+            res = self._run(root / "bad.md")
+            self.assertEqual(res.returncode, 1)
+            self.assertIn(f"{(root / 'bad.md').as_posix()}:1: line is 105 columns; the limit is 80", res.stdout)
+            res = self._run("--fix", root / "bad.md")
+            self.assertEqual(res.returncode, 0, res.stdout)
+            self.assertIn("rewrapped 1 file(s)", res.stdout)
+            self.assertEqual(self._run(root / "bad.md").returncode, 0)
+            self.assertEqual((root / "sibling.md").read_text(encoding="utf-8"), LONG + "\n")
+            self.assertEqual(self._run(root / "missing.md").returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

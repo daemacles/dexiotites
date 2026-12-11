@@ -155,6 +155,25 @@ class TestFilesAndCommandLine(unittest.TestCase):
                 "prose load: 3 finding(s) in 2 files. Advice only: see docs/WRITING.md section 10."])
             self.assertEqual(self._run(root / "missing").returncode, 2)
 
+    def test_single_file_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            clean = Path(tmp) / "standalone.md"
+            clean.write_text("A fine sentence here.\n", encoding="utf-8")
+            res = self._run(clean)
+            self.assertEqual(res.returncode, 0)
+            self.assertEqual(res.stdout.splitlines(), [
+                f"{clean.as_posix()}: 1 sentences, average 4.0 words; no findings",
+                "prose load: no findings (1 file)"])
+            bad = Path(tmp) / "notes.md"
+            bad.write_text(self.BAD + "\n")
+            res = self._run(bad)
+            self.assertEqual(res.returncode, 0, "advice must not fail a run")
+            self.assertEqual(res.stdout.splitlines(), [
+                f"{bad.as_posix()}:1: P3 aside in brackets",
+                f"{bad.as_posix()}: 1 sentences, average 7.0 words; P3 1",
+                "prose load: 1 finding(s) in 1 file. Advice only: see docs/WRITING.md section 10."])
+            self.assertEqual(self._run(Path(tmp) / "missing.md").returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

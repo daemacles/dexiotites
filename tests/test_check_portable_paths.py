@@ -144,6 +144,22 @@ class TestFileSelection(unittest.TestCase):
             self.assertEqual([p.as_posix() for p in cpp.files_to_check(root)],
                              [".github/ci.yml", ".gitignore", "new.txt"])
 
+    def test_single_file_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            clean = Path(tmp) / "ok.txt"
+            clean.write_text("fine\n", encoding="utf-8")
+            bad = Path(tmp) / "bad.txt"
+            bad.write_text(self.BAD, encoding="utf-8")
+            blob = Path(tmp) / "blob.bin"
+            blob.write_bytes(b"\xff\xfe/home/dana/x\x00")
+            res = self._run(clean)
+            self.assertEqual((res.returncode, res.stdout), (0, "portable paths: no findings (1 file)\n"))
+            res = self._run(bad)
+            self.assertEqual(res.returncode, 1)
+            self.assertEqual(res.stdout.splitlines()[0], f"{bad.as_posix()}:1: home-directory path `/home/dana`")
+            self.assertEqual(self._run(blob).stdout, "portable paths: no files to check\n")
+            self.assertEqual(self._run(Path(tmp) / "missing.txt").returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
