@@ -1421,7 +1421,9 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
          force: bool = False, with_jim: bool = False,
          no_skills: list[str] | None = None, with_agentic: bool = False,
          with_lang: list[str] | None = None, no_lang: list[str] | None = None,
-         with_references: bool = False, bug_lints: bool | None = None) -> tuple[list[Change], dict]:
+         with_references: bool = False, bug_lints: bool | None = None,
+         no_jim: bool = False, no_agentic: bool = False,
+         no_references: bool = False) -> tuple[list[Change], dict]:
     """Compute every change needed to bring one project up to date with the source.
 
     Args:
@@ -1444,6 +1446,12 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
             manifest remembers it.
         bug_lints: True to install the bug-pattern gate, False to remove it, None to reuse
             the manifest's choice (default False).
+        no_jim: Remove the maintainer's personal instructions and skills again, and forget
+            the choice. Wins over `with_jim`.
+        no_agentic: Remove the two guides for agent-run projects and their section again.
+            Wins over `with_agentic`.
+        no_references: Leave out the guides' sections for the human reader again. Wins over
+            `with_references`.
 
     Returns:
         The planned changes, and the manifest to write if any managed content changes.
@@ -1457,8 +1465,8 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
         raise InstallError("refusing to install dexiotites into its own repository")
     manifest = load_manifest(project)
     lint = manifest.get("lint", True) if lint is None else lint
-    with_jim = with_jim or bool(manifest.get("with_jim"))
-    with_agentic = with_agentic or bool(manifest.get("with_agentic"))
+    with_jim = (with_jim or bool(manifest.get("with_jim"))) and not no_jim
+    with_agentic = (with_agentic or bool(manifest.get("with_agentic"))) and not no_agentic
     guides = (*CORE_GUIDES, *(AGENTIC_GUIDES if with_agentic else ()))
     sections = (CORE_SECTION, *((AGENTIC_SECTION,) if with_agentic else ()))
     skills, excluded = choose_skills(source, manifest, skills or [], no_skills or [], with_jim)
@@ -1472,7 +1480,7 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     owned = {cfg.dest for cfg in LINT_CONFIGS} | {BUG_GATE} | set(manifest.get("files", {}))
     languages, lang_added, lang_excluded = choose_languages(
         detect_languages(files, owned), manifest, with_lang or [], no_lang or [])
-    with_references = with_references or bool(manifest.get("with_references"))
+    with_references = (with_references or bool(manifest.get("with_references"))) and not no_references
     bug_lints = bool(manifest.get("with_bug_lints")) if bug_lints is None else bug_lints
     changes = plan_copies(source, project, manifest, skills, lint, files, rules, guides, languages,
                           with_references, bug_lints)
@@ -1677,6 +1685,68 @@ def conflict_report(source: Path, project: Path, change: Change, full: bool = Fa
     return [*lines, *diff]
 
 
+# The features a project can turn on and off, in the order the summary prints them: the
+# manifest key, the state when the key is absent, what the feature installs, and the flags that
+# turn it on and off.
+FEATURES = (
+    ("lint", True, "doc-linter configs and gate scripts", "--lint", "--no-lint"),
+    ("with_bug_lints", False, "bug-pattern gate (scripts/check_bug_patterns.py)",
+     "--with-bug-lints", "--no-bug-lints"),
+    ("with_agentic", False, "guides for projects that agents build from specs",
+     "--with-agentic", "--no-agentic"),
+    ("with_references", False, "guide sections for the human reader (sources, further reading)",
+     "--with-references", "--no-references"),
+    ("with_jim", False, "the maintainer's personal instructions and skills",
+     "--with-jim", "--no-jim"),
+)
+
+
+# Widest flag text that still sets the width of the summary's flag column. A longer one,
+# such as several `--skill NAME` in a row, runs past the column instead of widening it.
+_FLAG_COLUMN = 20
+
+
+def feature_summary(manifest: dict) -> list[str]:
+    """Describe which features a project has on and off, and the flag that changes each.
+
+    Args:
+        manifest: The manifest `plan` returned for the project: its state after this run.
+
+    Returns:
+        Lines to print, without indentation: a heading, one line for each entry of
+        `FEATURES`, then the languages and the skills, each followed by a line for the
+        ones left out by choice when there are any. The flag on a line is the one that
+        changes that line's state; where the flag takes a name, the names that apply are
+        filled in.
+    """
+    rows = []
+    for key, default, label, on_flag, off_flag in FEATURES:
+        on = bool(manifest.get(key, default))
+        rows.append(("on" if on else "off", label, off_flag if on else on_flag))
+    languages = manifest.get("languages", [])
+    rows.append(("on", f"commenting rules for: {', '.join(languages)}", "--no-lang NAME"))
+    added = manifest.get("languages_added", [])
+    if added:
+        rows.append(("", f"of these, added by choice: {', '.join(added)}",
+                     " ".join(f"--no-lang {name}" for name in added)))
+    excluded = manifest.get("languages_excluded", [])
+    if excluded:
+        rows.append(("off", f"commenting rules left out by choice: {', '.join(excluded)}",
+                     " ".join(f"--lang {name}" for name in excluded)))
+    else:
+        rows.append(("off", "commenting rules for any other language (added when a file in it appears)",
+                     "--lang NAME"))
+    skills = manifest.get("skills", [])
+    rows.append(("on", f"skills: {', '.join(skills)}", "--no-skill NAME"))
+    left_out = manifest.get("skills_excluded", [])
+    if left_out:
+        rows.append(("off", f"skills left out: {', '.join(left_out)}",
+                     " ".join(f"--skill {name}" for name in left_out)))
+    width = max(len(flag) for _, _, flag in rows if len(flag) <= _FLAG_COLUMN)
+    return ["features (state, flag that changes it, feature):",
+            *(f"  {state:3}  {flag:{width}}  {label}" for state, label, flag in rows)]
+
+
 def run(source: Path, project: Path, args: argparse.Namespace) -> int:
     """Plan and report the changes for one project, then apply and commit them.
 
@@ -1697,11 +1767,14 @@ def run(source: Path, project: Path, args: argparse.Namespace) -> int:
     changes, manifest = plan(source, project, args.skill, lint, args.force, args.with_jim,
                              args.no_skill, args.with_agentic, args.lang, args.no_lang,
                              args.with_references,
-                             False if args.no_bug_lints else (True if args.with_bug_lints else None))
-    print(f"  languages: {', '.join(manifest['languages'])} (the commenting guide holds rules for these)")
+                             False if args.no_bug_lints else (True if args.with_bug_lints else None),
+                             args.no_jim, args.no_agentic, args.no_references)
     linted = [name for names, _ in BUG_TOOLS.values() for name in names if name in manifest["languages"]]
     if linted and not manifest.get("with_bug_lints"):
         print("  " + BUG_LINTS_INFO.format(languages=", ".join(linted)))
+
+    for line in feature_summary(manifest):
+        print(f"  {line}")
 
     conflicts = [c for c in changes if c.status == "conflict"]
     pending = [c for c in changes if c.status in ("create", "update", "remove")]
@@ -1786,10 +1859,14 @@ def main(argv: list[str] | None = None) -> int:
                     help="also install the maintainer's personal default instructions for "
                          "agents (terms of art, plan first, prompt coaching) and his personal "
                          "skills; remembered")
+    ap.add_argument("--no-jim", action="store_true",
+                    help="remove the maintainer's personal instructions and skills again")
     ap.add_argument("--with-agentic", action="store_true",
                     help="also install the guides for projects that agents build from written "
                          "specs, or that build agent tooling (AGENTIC-ENGINEERING.md, "
                          "AGENT-HARNESSES.md), and their AGENTS.md section; remembered")
+    ap.add_argument("--no-agentic", action="store_true",
+                    help="remove the guides for agent-run projects and their section again")
     ap.add_argument("--lang", action="append", metavar="NAME",
                     help="install the commenting rules for a language the project has no file "
                          "in yet, e.g. Rust; repeatable, and remembered")
@@ -1799,6 +1876,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--with-references", action="store_true",
                     help="keep each guide's sections for the human reader (sources and further "
                          "reading), which are otherwise left in the dexiotites repository; remembered")
+    ap.add_argument("--no-references", action="store_true",
+                    help="leave out the guides' sections for the human reader again")
     ap.add_argument("--full-diff", action="store_true",
                     help=f"print the whole diff under a conflict, not only its first {MAX_DIFF_LINES} lines")
     ap.add_argument("--with-bug-lints", action="store_true",

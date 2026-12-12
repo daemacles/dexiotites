@@ -107,6 +107,22 @@ is in place.
 | Doc-linter config | For each language found; see [Doc linters](#doc-linters-tier-1). |
 | `.dexiotites.json` | Manifest: the dexiotites commit installed, options, and a hash of each copied file. Commit it. |
 
+**What a run prints.** Every run, `--check` included, starts with a table of
+the project's features: whether each is on or off, and the flag that changes
+it. Skills and languages left out by choice are listed with the flag that
+brings each back.
+
+```text
+  features (state, flag that changes it, feature):
+    on   --no-lint          doc-linter configs and gate scripts
+    off  --with-bug-lints   bug-pattern gate (scripts/check_bug_patterns.py)
+    off  --with-agentic     guides for projects that agents build from specs
+    on   --no-lang NAME     commenting rules for: Python, Kotlin
+    off  --lang Lua         commenting rules left out by choice: Lua
+    on   --no-skill NAME    skills: annotate-code, dex-code-review, ...
+    off  --skill distill-spec  skills left out: distill-spec
+```
+
 **Options**
 
 | Option | Effect |
@@ -116,10 +132,13 @@ is in place.
 | `--no-skill NAME` | Leave out a skill, and remove it if it is installed (for example `--no-skill distill-spec`). Repeatable. Remembered for later runs. `annotate-code` cannot be left out: the `AGENTS.md` section points to it. |
 | `--skill NAME` | Install again a skill left out with `--no-skill`. Repeatable. |
 | `--with-references` | Also install each guide's sections for the human reader: its sources and further reading. By default they stay in this repository and the installed guide links to them. Remembered. |
+| `--no-references` | Leave the guides' sections for the human reader out again. The choice is forgotten. |
 | `--lang NAME` | Install the commenting rules for a language the project has no file in yet (for example `--lang Rust`). Repeatable. Remembered. |
 | `--no-lang NAME` | Leave out the commenting rules for a language though the project has files in it. Repeatable. Remembered. |
 | `--with-jim` | Also install the maintainer's personal defaults for working with an agent (`instructions/rules/jim-defaults.md`): teach terms of art, show a plan first, coach the prompt. Also installs the [personal skills](#personal-workflow--maintenance-skills). Remembered. Leave it off unless you are Jim or want the same. |
+| `--no-jim` | Remove the maintainer's personal defaults and personal skills again. The choice is forgotten. |
 | `--with-agentic` | Also install the two [opt-in engineering guides](#engineering-guides) and their `AGENTS.md` section. Remembered. Use it for a project that agents build from written specs, or that builds agent tooling. |
+| `--no-agentic` | Remove the two opt-in engineering guides and their `AGENTS.md` section again. The choice is forgotten. |
 | `--with-bug-lints` / `--no-bug-lints` | Also install `scripts/check_bug_patterns.py`, a gate that runs each language's linter for bug patterns only, or remove it again. Remembered. See [Bug-pattern gate](#bug-pattern-gate-opt-in). |
 | `--no-lint` / `--lint` | Leave out (and remove) the doc-linter configs and the gate script, or turn them back on. Remembered. |
 | `--force` | Replace conflicting files. Local edits in them are lost. |

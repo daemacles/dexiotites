@@ -1413,7 +1413,7 @@ class TestLanguages(InstallTestCase):
             self.assertIn("https://github.com/biomejs/biome/releases", res.stdout)
             self.assertIn("Looked on the PATH, in the project's node_modules/.bin, .venv/bin, venv/bin", res.stdout)
         self.assertEqual("Python: `ruff` is not installed" in res.stdout, shutil.which("ruff") is None)
-        self.assertNotIn("Lua:", res.stdout.split("languages:", 1)[1].split("\n", 1)[1])
+        self.assertNotIn("Lua:", res.stdout)                 # no warning for a language without a tool
         (proj / "node_modules/.bin").mkdir(parents=True)
         (proj / "node_modules/.bin/biome").write_text("")
         (proj / ".gitignore").write_text("node_modules/\n")
@@ -1439,7 +1439,7 @@ class TestLanguages(InstallTestCase):
         proj = self.project(files={"tool.lua": "print(1)\n", "old.py": "x = 1\n"})
         res = self.install(proj, "--lang", "rust", "--no-lang", "Python")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertIn("languages: Rust, Lua", res.stdout)
+        self.assertIn("commenting rules for: Rust, Lua", res.stdout)
         self.assertEqual(self.parts(proj), ["Rust", "Lua"])
         self.assertEqual(self.install(proj).returncode, 0)             # remembered without the flags
         self.assertEqual(self.parts(proj), ["Rust", "Lua"])
@@ -1450,6 +1450,90 @@ class TestLanguages(InstallTestCase):
         bad = self.install(proj, "--lang", "Cobol")
         self.assertEqual(bad.returncode, 2)
         self.assertIn("unknown language: Cobol", bad.stderr)
+
+
+class TestFeatureSummary(InstallTestCase):
+    """The table of what is on and off, and the flags that turn features off again."""
+
+    def rows(self, text: str) -> dict[str, tuple[str, str]]:
+        """Map each summary line's flag text to its state and its description."""
+        lines = text.splitlines()
+        start = next(i for i, line in enumerate(lines) if line.strip().startswith("features ("))
+        found = {}
+        for line in lines[start + 1:]:
+            if not line.startswith("    "):
+                break
+            state, rest = line[4:7].strip(), line[9:]
+            flag, _, label = rest.partition("  ")
+            found[flag.strip()] = (state, label.strip())
+        return found
+
+    def test_a_default_install_shows_each_feature_with_the_flag_that_changes_it(self) -> None:
+        rows = self.rows(self.install(self.project(files={"a.py": "x = 1\n"})).stdout)
+        self.assertEqual(rows["--no-lint"], ("on", "doc-linter configs and gate scripts"))
+        for flag in ("--with-bug-lints", "--with-agentic", "--with-references", "--with-jim"):
+            self.assertEqual(rows[flag][0], "off", flag)
+        self.assertEqual(rows["--no-lang NAME"], ("on", "commenting rules for: Python"))
+        self.assertEqual(rows["--lang NAME"][0], "off")
+        self.assertEqual(rows["--no-skill NAME"][0], "on")
+        self.assertIn("annotate-code", rows["--no-skill NAME"][1])
+        self.assertNotIn("--skill NAME", rows)
+
+    def test_every_feature_turned_on_shows_the_flag_that_turns_it_off(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        res = self.install(proj, "--with-jim", "--with-agentic", "--with-references", "--with-bug-lints",
+                           "--no-lint")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        rows = self.rows(res.stdout)
+        self.assertEqual(rows["--lint"][0], "off")
+        for flag in ("--no-bug-lints", "--no-agentic", "--no-references", "--no-jim"):
+            self.assertEqual(rows[flag][0], "on", flag)
+
+    def test_names_left_out_or_added_by_choice_are_shown_with_their_own_flags(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n", "m.rs": "fn main() {}\n"})
+        res = self.install(proj, "--no-skill", "distill-spec", "--no-skill", "dex-dataviz",
+                           "--no-lang", "Rust", "--lang", "Lua")
+        rows = self.rows(res.stdout)
+        self.assertEqual(rows["--lang Rust"], ("off", "commenting rules left out by choice: Rust"))
+        self.assertEqual(rows["--no-lang Lua"], ("", "of these, added by choice: Lua"))
+        self.assertEqual(rows["--skill dex-dataviz --skill distill-spec"],
+                         ("off", "skills left out: dex-dataviz, distill-spec"))
+        self.assertNotIn("distill-spec", rows["--no-skill NAME"][1])
+
+    def test_the_summary_is_printed_when_checking_and_describes_the_recorded_state(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        self.install(proj, "--with-agentic")
+        res = self.install(proj, "--check")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(self.rows(res.stdout)["--no-agentic"][0], "on")
+
+    def test_each_off_flag_removes_what_its_on_flag_installed_and_forgets_the_choice(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        self.install(proj, "--with-jim", "--with-agentic", "--with-references")
+        installed = ["docs/AGENTIC-ENGINEERING.md", "docs/AGENT-HARNESSES.md",
+                     ".agents/rules/jim-defaults.md", ".agents/skills/prompt-lint/SKILL.md"]
+        for rel in installed:
+            self.assertTrue((proj / rel).is_file(), rel)
+        with_refs = (proj / "docs/COMMENTING.md").read_text()
+        res = self.install(proj, "--no-jim", "--no-agentic", "--no-references")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        for rel in installed:
+            self.assertFalse((proj / rel).exists(), rel)
+        self.assertNotIn("jim-defaults", (proj / "CLAUDE.md").read_text())
+        self.assertLess(len((proj / "docs/COMMENTING.md").read_text()), len(with_refs))
+        manifest = json.loads((proj / ".dexiotites.json").read_text())
+        for key in ("with_jim", "with_agentic", "with_references"):
+            self.assertNotIn(key, manifest)
+        # The choice is forgotten, not only overridden for one run.
+        after = self.install(proj)
+        self.assertIn("already up to date", after.stdout)
+        self.assertEqual(self.rows(after.stdout)["--with-jim"][0], "off")
+
+    def test_an_off_flag_wins_over_its_on_flag_in_the_same_run(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        res = self.install(proj, "--with-agentic", "--no-agentic")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertFalse((proj / "docs/AGENTIC-ENGINEERING.md").exists())
 
 
 class TestProjectAndPersonalInstructions(InstallTestCase):

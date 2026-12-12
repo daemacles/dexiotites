@@ -1077,6 +1077,23 @@ way to avoid conflicts and suggested a header naming the last project.
 - **Chosen here, not asked:** once a ledger exists, an item of unknown origin
   is protected like another project's.
 
+### E32. The installer prints what is on and off, and every feature has an off flag
+
+2026-12-12, at the maintainer's request for a summary of enabled and disabled
+features with the flag that toggles each.
+
+- **Every run prints the table,** `--check` included, from the manifest the
+  run computes. It replaces the single line that listed the languages.
+- **Three features could not be turned off.** `--with-jim`, `--with-agentic`
+  and `--with-references` were remembered with no flag to undo them; the only
+  way back was to edit the manifest, which the manifest's own notice forbids.
+  `--no-jim`, `--no-agentic` and `--no-references` now exist. Each removes
+  what its counterpart installed and deletes the remembered choice. An off
+  flag wins over its on flag in the same run, as `--no-lint` already did.
+- **A line names what applies.** A skill or language left out by choice is
+  shown with its own flag, such as `--skill distill-spec`, so the line can be
+  copied.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

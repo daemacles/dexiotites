@@ -522,6 +522,16 @@ MUTATIONS: list[dict] = [
          file="README.md", old="| `cargo clippy --all-targets -- -D missing_docs` and", new="| `cargo clippy -- -D missing_docs` and"),
     dict(id="lint-config-renamed", why="a lint config is renamed; installer, README and guide still use the old name",
          file="instructions/lint/luarc-docs.json", rename="instructions/lint/luarc.json"),
+    dict(id="summary-shows-the-wrong-flag", why="the feature summary shows the flag for the state a feature is already in",
+         file=INSTALL, old="off_flag if on else on_flag", new="on_flag if on else off_flag"),
+    dict(id="no-jim-ignored", why="--no-jim leaves the personal instructions installed",
+         file=INSTALL, old='bool(manifest.get("with_jim"))) and not no_jim', new='bool(manifest.get("with_jim")))'),
+    dict(id="no-agentic-ignored", why="--no-agentic leaves the agentic guides installed",
+         file=INSTALL, old='bool(manifest.get("with_agentic"))) and not no_agentic',
+         new='bool(manifest.get("with_agentic")))'),
+    dict(id="no-references-ignored", why="--no-references leaves the human reader's sections installed",
+         file=INSTALL, old='bool(manifest.get("with_references"))) and not no_references',
+         new='bool(manifest.get("with_references")))'),
     dict(id="skill-embeds-a-script-again", why="a script's text is copied back into its SKILL.md",
          file="skills/dex-dataviz/SKILL.md", old="## The helper\n",
          new="## The helper\n\n<!-- embedded-file: scripts/dexviz.py -->\n"),
@@ -713,6 +723,14 @@ CAUGHT_BY: dict[str, str] = {
     "guide-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "readme-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "lint-config-renamed": "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "summary-shows-the-wrong-flag":
+        "test_install.TestFeatureSummary.test_a_default_install_shows_each_feature_with_the_flag_that_changes_it",
+    "no-jim-ignored":
+        "test_install.TestFeatureSummary.test_each_off_flag_removes_what_its_on_flag_installed_and_forgets_the_choice",
+    "no-agentic-ignored":
+        "test_install.TestFeatureSummary.test_each_off_flag_removes_what_its_on_flag_installed_and_forgets_the_choice",
+    "no-references-ignored":
+        "test_install.TestFeatureSummary.test_each_off_flag_removes_what_its_on_flag_installed_and_forgets_the_choice",
     "skill-embeds-a-script-again":
         "test_repo_hygiene.TestRepoHygiene.test_scripts_are_files_and_never_text_inside_a_skill",
     "checker-new-language-undocumented":
