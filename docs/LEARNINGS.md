@@ -1,3 +1,5 @@
+<!-- [Jim] this is an example comment of feedback Jim will put into LEARNINGS.md. Do not delete this line. When asked to address comments in this file, reply with your own comment just below it with `DONE [optional explanation]` and I will manage comment deletion. -->
+
 # Learnings Across LLM Projects
 
 This guide collects transferable practices, failure modes, and practitioner
@@ -404,6 +406,16 @@ before running comparisons.
 ---
 
 ## 6. Common failure modes at a glance
+
+<!-- [Jim] Convert table so each row becomes a paragraph. The table format is hard to read in portrait layout and implies a limit on descriptive text. Example:
+
+*Failure mode:* Setup fault disguised as model failure
+*How it hides:* ...
+*Root cause:* ...
+*Countermeasure:* ..
+
+Give a similar treatment to section 7.'s table below
+-->
 
 | Failure mode | How it hides | Root cause | Countermeasure |
 | --- | --- | --- | --- |
