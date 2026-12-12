@@ -74,6 +74,15 @@ stays warm. Omit dropped file-write bodies cleanly instead of inserting
 bracketed elision strings because agents copy placeholder stubs verbatim into
 later edits.
 
+**Pair outcome specs with thin testability contracts.** Pure black-box grading
+over unstructured terminal or interface output pushes verifiers into fragile
+byte scraping and heuristic fallbacks. Adding new fallback patches after every
+edge case triggers an epicycle loop that balloons test code without improving
+signal. Require a minimal inspection seam such as semantic interface attributes,
+a seed flag, or a structured state dump alongside outcome rules. This minimal
+seam forms a testability contract that keeps verification deterministic while
+preserving design freedom.
+
 ### Takeaway principles
 
 - **L1:** Store current contracts in present-tense tracked files, separate
@@ -86,6 +95,8 @@ later edits.
   slower, larger model.
 - **L5:** Compact long conversations at fixed watermarks, freeze the prefix, and
   never leave copyable placeholder strings behind.
+- **L27:** Pair outcome specifications with a thin testability contract such as
+  semantic hooks or a seed flag so black-box checks avoid fragile scraping.
 
 ---
 
@@ -124,6 +135,21 @@ triggers naming when to read deeper guides. This pattern is progressive
 disclosure. Avoid telegraphic compression, which packs dozens of terse pointers
 into one dense block that no reader can act on alone.
 
+**Enforce stopping brakes and subprocess isolation mechanically.** Prompt-only
+stopping rules produce uneven compliance and let models spin past green checks
+into secondary context loss and turn-limit aborts. Lock tight remaining turn
+budgets once smoke checks pass cleanly, interrupt multi-thousand-token stalls
+that emit zero edits, and terminate timed-out worker runs by process group.
+Session-level reaping ensures orphaned compiler trees never linger after a
+timeout.
+
+**Monitor semantic drift with a two-tier encoder screen.** Turn-to-turn cosine
+similarity across reasoning steps measures semantic drift, distinguishing phase
+shifts from repetitive spinning. Embed each completed step on CPU with a fast
+static token-bag encoder using zero accelerator memory to spot stalled windows
+early. Escalate only sustained similarity spikes past long context bounds to a
+deeper contextual encoder.
+
 ### Takeaway principles
 
 - **L6:** Fix brittle search, view, and edit tools in code before writing new
@@ -136,6 +162,10 @@ into one dense block that no reader can act on alone.
   framework exceptions cannot blind telemetry.
 - **L10:** Keep always-loaded rules small and self-sufficient, with situational
   triggers pointing to deeper manuals.
+- **L28:** Enforce post-pass turn limits, runaway-turn cutoffs, and subprocess
+  session isolation mechanically instead of relying on prompt nudges alone.
+- **L29:** Screen turn-to-turn semantic drift with a fast static token-bag
+  encoder before escalating suspected loops to a heavier contextual encoder.
 
 ---
 
@@ -146,10 +176,11 @@ This section applies to Level 1, Level 2, and Level 3 workflows.
 **Let automated checks decide, and guard tests like production code.** An agent
 declaring completion means nothing until objective checks pass. Acceptance tests
 must satisfy project linters and must be proved passable by a clean reference
-solution. Verify new regression checks with mutation testing by breaking the
-guarded behavior first and watching the new test fail. A test that passes
-regardless of program behavior is a vacuous test, and mutation testing exposes
-it before merge.
+solution. Keep helper verification scripts in standalone linted files instead of
+raw multiline strings where static analysis cannot inspect them. Verify new
+regression checks with mutation testing by breaking the guarded behavior first
+and watching the new test fail, because a vacuous test passes regardless of real
+behavior.
 
 **Defeat Goodhart's Law with masked black-box drivers.** Goodhart's Law warns
 that when a measure becomes a target, it ceases to measure underlying quality.
@@ -165,12 +196,20 @@ reference implementation.
 
 **Break shared blind spots with independent review and human UAT.** A single
 author writing specifications, tasks, and tests drops edge cases across all
-three places at once. Counter this common-mode blind spot with independent
+three places at once. Counter this common-mode bias with independent
 verification and validation, or IV&V, run from a clean context with zero author
 history. Pair pre-execution audits with occasional cold-read audits from
 repository files alone to expose stale docs and unenforced invariants. Require
 exploratory user acceptance testing, or UAT, by a human before certifying
 interactive UX, preserving separation of duties.
+
+**Validate graders with meta-test suites and stamp revisions.** Build a
+meta-test suite for every hidden grader by running synthetic positive variants
+that must pass alongside negative mutants carrying single faults that must fail
+for the right reason. Stamp the exact grader commit hash onto every run record
+so mixed revisions trigger drift alerts rather than skewing comparisons. When
+several distinct profiles pass visible smoke checks yet fail the same hidden
+task, audit the grader before blaming model capability.
 
 **Turn every escaped defect into a systemic barrier.** When a bug slips past
 automated suites, trace where it entered and which check missed it using
@@ -190,6 +229,14 @@ by requiring cited lines or visual captures before scoring. Calibrate rubrics
 blindly against good builds and failure foils called perturbation anchors, then
 promote human overrules to counter criteria drift.
 
+**Build bottom-up trace taxonomies and guard against censoring bias.** Derive
+qualitative trace buckets directly from blinded samples via grounded theory into
+a mutually exclusive and collectively exhaustive, or MECE, taxonomy rather than
+preset guesses. Verify dual-rater agreement on unseen samples with
+chance-corrected Cohen's kappa before scaling across full corpora. Verify every
+cited excerpt verbatim, and report early timeouts separately so censoring bias
+never makes truncated failed runs appear falsely frugal.
+
 ### Takeaway principles
 
 - **L11:** Require passing checks after the final edit, and confirm every new
@@ -204,6 +251,11 @@ promote human overrules to counter criteria drift.
   barrier blocking that class.
 - **L16:** Score qualitative work with anchored criteria, cited evidence first,
   and blind good-versus-foil calibration.
+- **L30:** Validate held-out graders with positive variants and negative
+  mutants, and stamp grader revisions onto run records to expose drift.
+- **L31:** Derive trace taxonomies bottom-up into MECE buckets, verify blinded
+  agreement with Cohen's kappa, and guard against censoring bias from early
+  aborts.
 
 ---
 
@@ -245,6 +297,22 @@ counter-anchor. Split reusable rules by required infrastructure preconditions
 rather than abstract topics. Keep measured thresholds tied to their origin
 conditions instead of dogmatizing heuristics as universal laws.
 
+**Resist heroic compliance and ratcheting without retirement.** Agents exhibit
+heroic compliance when they stack brittle workarounds around a bad seam instead
+of questioning the seam itself. Adding permanent checks after every escape
+without pruning duplicates creates ratcheting without retirement and slows
+iteration. Prove minimal workflows across two unlike domains before building
+shared harness machinery. Retire redundant verification passes whenever stronger
+gates replace them cleanly.
+
+**Check cheap surrogates by matrix concordance and draw honest log plots.**
+Lightweight surrogate encoders often shift raw cosine scales relative to a
+deeper reference model. Measure correlation across all unique off-diagonal
+pairs using a Mantel test, also called matrix concordance, to confirm preserved
+neighborhood rankings. Plot multi-decade metrics as dots along a logarithmic
+axis, called a Cleveland dot plot, instead of filled bars from zero. Keeping
+logarithmic axes bar-free prevents area distortion across wide magnitude spans.
+
 ### Takeaway principles
 
 - **L17:** Audit tests, limits, and server settings before attributing failures
@@ -257,6 +325,11 @@ conditions instead of dogmatizing heuristics as universal laws.
   stages with a quantitative stopping rule.
 - **L21:** Validate cross-project advice against an unlike repository and keep
   provenance on measured defaults.
+- **L32:** Push back on mismatched seams instead of layering heroic workarounds,
+  and retire redundant verification passes whenever new barriers land.
+- **L33:** Validate surrogate encoders by matrix concordance across off-diagonal
+  pairs instead of raw score equality, and plot multi-decade metrics as
+  log-scale dot plots.
 
 ---
 
@@ -274,7 +347,9 @@ a two-window runbook with verified zero-active-process stops between streams.
 
 **Judge local models by time to a passing check.** Raw decode tokens per second
 misleads because fast models that loop or fail complex edits lose to steadier
-models that finish cleanly. Rank local routes by minutes until a passing check
+models that finish cleanly. Internal thinking spend follows a steep Pareto tail
+where a few stalled or drafting turns dominate wall time, separating token
+economy from decode speed. Rank local routes by minutes until a passing check
 grouped by task kind, and keep fast and strong models paired for automatic
 escalation. Lower quantization shrinks weight size and raises throughput, while
 effects on reasoning depth vary by task and must be measured rather than
@@ -290,6 +365,25 @@ stays warm across turns. Run benchmark servers on exclusive hardware with
 per-device power metering, and clear host environment variables plus shared lock
 paths in global test fixtures so offline checks pass alongside live servers.
 
+**Align host NUMA policy and accelerator topology before benchmarking.** On
+multi-socket hosts, default first-touch NUMA allocation packs arenas onto one
+socket, while kernel migration called AutoNUMA balancing moves pinned pages.
+Desktop power profiles can mask powersave CPU governors, and asymmetric tensor
+splits trigger straggler throttling while unused vision encoders consume card
+memory. Verify kernel governors directly, interleave or pin memory per socket,
+run short layout probes before long sweeps, and drop unused encoders on
+text-only runs. Account for elastic versus static KV allocation, quantized
+caches, context rot, and prefix-cache invalidation when raising context
+ceilings.
+
+**Enforce model-card prompt prefixes and canary parity on raw endpoints.**
+Direct inference servers bypass client wrappers that automatically prepend
+trained task prefixes to inputs. Unprefixed text triggers prompt-template
+mismatch, pushing short inputs out of distribution and widening quantization
+drift between CPU and accelerators. Inject required model-card prefixes inside
+every raw serving adapter, and confirm cross-device parity on canary inputs
+before running comparisons.
+
 ### Takeaway principles
 
 - **L22:** Close human reports with measured state and concrete choices; isolate
@@ -302,6 +396,10 @@ paths in global test fixtures so offline checks pass alongside live servers.
   reuse across turns.
 - **L26:** Isolate benchmarked inference hardware exclusively and keep unit test
   fixtures independent of host locks.
+- **L34:** Align NUMA memory policy, verify kernel CPU governors, run short
+  layout probes before long sweeps, and drop unused encoders on text-only runs.
+- **L35:** Inject required model-card prompt prefixes inside raw serving
+  wrappers and verify cross-device canary parity before trusting outputs.
 
 ---
 
@@ -321,6 +419,12 @@ paths in global test fixtures so offline checks pass alongside live servers.
 | **Instruction overload & telegraphic bloat** | Adherence drops as rule lists grow or compress | Prompt packs dozens of terse pointers instead of standalone rules | Use progressive disclosure: 6–8 self-sufficient rules plus load triggers |
 | **Identifier laundering & dogmatized heuristics** | Rules look general in scans yet fail in unlike projects | Renamed project-specific nouns and unsourced threshold constants remain | Validate against an unlike counter-anchor and keep threshold provenance |
 | **Host-lock & env leakage in tests** | Offline unit tests fail only when local server runs | Test suite inherits host environment overrides or shared global lock files | Add global autouse fixtures resetting env vars and per-test lock paths |
+| **Black-box grading epicycle loop** | Verifier heuristics and regexes grow faster than app code | Outcome spec leaves seams unstructured without a thin testability hook | Require minimal semantic attributes, seed flags, or state dumps up front |
+| **Grader revision drift** | Cross-run pass rates shift silently on the same task | Held-out suites change mid-sweep without immutable run stamps | Stamp grader commit revisions per run and alert on mixed baselines |
+| **Post-pass spin & orphaned child loops** | Runs stall after passing smoke or leave live build processes | Prompt-only stopping rules lack turn brakes and process-group reaping | Lock tight post-pass turn caps, zero-edit brakes, and isolated sessions |
+| **Prompt-template mismatch on raw endpoints** | Cross-device parity breaks on short sequences without errors | Raw API calls omit trained task prefixes from model-card configs | Inject required default prefixes in adapters and run cross-device canaries |
+| **Silent OS & NUMA serving throttling** | Fast accelerators deliver a fraction of expected decode speed | Unpinned NUMA arenas, active migration, powersave CPU, or tensor asymmetry | Verify kernel CPU governors, align NUMA memory, and run short layout probes |
+| **Censoring distortion in trace audits** | Failing runs appear shorter or calmer in aggregate token counts | Early wall timeouts truncate hard turns and drop missing token telemetry | Report abort rates separately and weight comparisons against early timeouts |
 
 ---
 
@@ -328,12 +432,12 @@ paths in global test fixtures so offline checks pass alongside live servers.
 
 | Area | What helps | What hinders |
 | --- | --- | --- |
-| **Specifications & truth** | Present-tense docs-as-code in Git, outcome specs, approved snapshots of collaborative docs | Specs turning into dated diaries, rigid implementation prescriptions, chat-only decisions |
-| **Context & rules** | Compact interface-only context packs, offline runtime dependency docs, rationed progressive disclosure | Dumping full repos, telegraphic compressed rules, unbounded reactive prompt guardrails |
-| **Tools & telemetry** | Deterministic ACI code fixes, indexed/closest-match miss hints, friction logging on passing runs | Bare empty-hit responses, fixing tool flaws in prompt prose, auditing only failed runs |
-| **Verification & judging** | Mutation checks on new tests, masked black-box drivers, clean-context IV&V, human UAT on UX, CAPA barriers | Trusting agent claims, visible-only grading, mocked judge calibration, one-off bug patches |
-| **Experimentation & scope** | Separating EVOP shakedown from frozen OFAT runs, root-cause gating, quantitative stopping rules | Changing many factors during attribution, open-ended zero-defect exit gates, N=1 over-generalization |
-| **Collaboration & serving** | Decision-ready human updates, dedicated execution vs audit sessions, exclusive hardware locks, wire probes | Multi-concern mega-sessions, concurrent servers competing on memory bandwidth, judging raw tokens/sec |
+| **Specifications & truth** | Present-tense docs-as-code in Git, outcome specs with thin testability seams, approved snapshots of collaborative docs | Specs turning into dated diaries, rigid structural prescriptions, chat-only decisions, unstructured black-box epicycle loops |
+| **Context & rules** | Compact interface-only context packs, offline runtime dependency docs, rationed progressive disclosure | Dumping full repos, telegraphic compressed rules, unbounded reactive prompt guardrails, heroic compliance workarounds |
+| **Tools & telemetry** | Deterministic ACI code fixes, indexed/closest-match miss hints, friction logging on passing runs, mechanical stopping brakes, two-tier semantic drift screens | Bare empty-hit responses, fixing tool flaws in prompt prose, auditing only failed runs, prompt-only stopping rules |
+| **Verification & judging** | Mutation checks on new tests, standalone linted test scripts, positive-and-negative meta-tests, clean-context IV&V, human UAT, grounded MECE coding with kappa | Trusting agent claims, visible-only grading, mocked judge calibration, raw string-embedded scripts, unversioned oracle edits |
+| **Experimentation & scope** | Separating EVOP shakedown from frozen OFAT runs, Mantel surrogate validation, log-scale dot plots, retiring redundant gates | Changing many factors during attribution, open-ended zero-defect exit gates, N=1 over-generalization, ratcheting without retirement |
+| **Collaboration & serving** | Decision-ready human updates, dedicated execution vs audit sessions, kernel-verified NUMA/governor tuning, prefix-enforcing wrappers, wire probes | Multi-concern mega-sessions, concurrent servers competing on memory bandwidth, judging raw tokens/sec, unprefixed raw API calls |
 
 ---
 
@@ -342,20 +446,32 @@ paths in global test fixtures so offline checks pass alongside live servers.
 - **Agent-computer interface, or ACI:** Tool schemas, search matching, file
   views, and error affordances shaping how an agent interacts with an
   environment.
+- **AutoNUMA balancing:** Operating-system kernel migration that shifts memory
+  pages across sockets over time and can undo explicit engine placement.
 - **Behaviorally anchored rating scales, or BARS:** Evaluation rubrics pairing
   discrete quality levels with concrete observable pass and fail behaviors.
 - **Bounded-context task slicing:** Confining each ticket to one cohesive module
   with explicit writable, read-only, and forbidden paths.
+- **Censoring bias:** Scoring distortion that arises when early timeouts remove
+  hard late-turn failures or drop metrics from incomplete runs.
 - **Check facade:** One checked-in repository command running all linters,
   tests, and static invariants together so no gate relies on memory.
+- **Cleveland dot plot:** Chart plotting point markers along a logarithmic or
+  linear axis instead of bars so multi-decade comparisons avoid area distortion.
+- **Cohen's kappa:** Chance-corrected inter-rater agreement statistic accounting
+  for accidental category matches on skewed qualitative corpora.
 - **Cold-read audit:** Reviewing a project from checked-in files alone with zero
   prior session history to expose stale docs and hidden assumptions.
+- **Common-mode bias:** Shared blind spot arising when one author writes both a
+  reference implementation and its tests using matching unstated assumptions.
 - **Compensated failure, or masked defect:** A tool or harness flaw hidden
   behind green pass results because capable models route around it cleanly.
 - **Concrete counter-anchor:** A named dissimilar project used to verify that
   reusable guidelines do not smuggle in source-project assumptions.
 - **Context pack:** Token-bounded task bundle combining target requirements,
   extracted public interfaces, visible check commands, and path limits.
+- **Context rot:** Progressive reasoning and retrieval decay as long noisy
+  tool histories accumulate inside a model's context window.
 - **Corrective and preventive action, or CAPA, and poka-yoke:** Fixing an
   escaped bug while adding systemic mistake-proofing guards blocking its class.
 - **Criteria drift:** Gradual shifting of human or rubric expectations as new
@@ -368,6 +484,11 @@ paths in global test fixtures so offline checks pass alongside live servers.
   version-controlled plain-text files alongside source code.
 - **Dogmatizing heuristics:** Presenting tuned starting defaults from one system
   as universal engineering laws without citing their measurement conditions.
+- **Elastic versus static KV allocation:** Virtual-memory cache pools that grow
+  physical slots with live tokens versus fixed startup buffers reserving peak
+  slots.
+- **Epicycle loop:** Patching brittle heuristic tests with ever more fallback
+  code, where each fix exposes new assumptions needing another workaround.
 - **Evolutionary operation, or EVOP, versus OFAT:** Shipping bounded harness
   fixes between exploratory runs versus freezing all other factors for clean
   attribution.
@@ -377,6 +498,13 @@ paths in global test fixtures so offline checks pass alongside live servers.
   real feel, usability, and polish separated from automated pipelines.
 - **First-pass yield versus Pass at k:** Comparing clean attempt-one pass rates
   against recovery rates that allow visible-feedback retries.
+- **First-touch NUMA allocation:** Operating-system memory rule placing newly
+  faulted pages on the socket of the allocating thread rather than striping
+  across sockets.
+- **Grounded theory:** Deriving coding taxonomies bottom-up from raw observed
+  samples instead of imposing pre-conceived categories from memory.
+- **Heroic compliance:** Engineering elaborate workarounds around an unsuitable
+  seam instead of pushing back to fix the underlying interface contract.
 - **Hysteresis compaction:** Triggering deterministic history elision at a high
   occupancy mark and compacting back down to a lower mark while freezing
   prefixes.
@@ -390,6 +518,13 @@ paths in global test fixtures so offline checks pass alongside live servers.
   preserved across turns when prompt headers and tool definitions remain fixed.
 - **Leniency, central-tendency, and verbosity biases:** Tendencies of unanchored
   judges to cluster grades high, avoid extremes, and reward length.
+- **Mantel test, or matrix concordance:** Correlation across all unique
+  off-diagonal pairs of two similarity matrices checking whether relative
+  rankings match.
+- **MECE taxonomy:** Mutually exclusive and collectively exhaustive bucket set
+  leaving zero overlap between labels and near-zero unclassified remainder.
+- **Meta-test suite:** Verification harness testing the grader itself with both
+  compliant perturbations and single-fault mutants.
 - **Mutation testing:** Deliberately breaking target code or constraints to
   confirm that a new check fails before trusting its green runs.
 - **Negative-result affordance:** Designing zero-hit or miss responses to show
@@ -398,21 +533,40 @@ paths in global test fixtures so offline checks pass alongside live servers.
   injection origin, trigger, and missed verification barrier.
 - **Perturbation anchors:** Deliberately broken positive-versus-negative
   examples used to calibrate qualitative judges against known failure modes.
+- **Positive variant and negative mutant:** Synthetic meta-test pair where a
+  valid variation must pass all checks while an injected defect must fail
+  cleanly.
+- **Prefix-cache invalidation:** Editing or omitting earlier conversation tokens
+  mid-run, forcing full prompt reprocessing instead of reusing cached states.
 - **Progressive disclosure versus telegraphic compression:** Loading small
   self-sufficient core rules with read triggers versus cramming cryptic
   pointers.
+- **Prompt-template mismatch:** Calling raw inference servers without trained
+  task prefixes, pushing activations out of calibrated quantization ranges.
 - **Protocol driver:** Black-box test adapter exercising external actions such
   as commands or requests rather than internal implementation names.
 - **Quantization:** Storing neural weights in fewer bits per parameter to trade
   memory footprint and throughput against complex reasoning capacity.
+- **Ratcheting without retirement:** Appending permanent checks after every bug
+  while never pruning redundant steps, slowing iteration speed over time.
 - **Repair bigram:** Two-step tool sequence pairing a miss or validation error
   with its recovery call, priced in wasted reasoning tokens and wall seconds.
+- **Semantic drift:** Shift in cosine similarity across consecutive reasoning
+  steps distinguishing exploratory transitions from repetitive spin loops.
 - **Standing-rule lifecycle:** Rationing prompt guardrails to confirmed harness
   bugs, one provisional trial at a time, confirmed or retired on fixed counts.
+- **Static token-bag encoder versus contextual encoder:** Subword lookup table
+  averaging vectors in linear time versus self-attention networks scaling
+  quadratically.
 - **Stopping rule:** Quantitative exit criteria specifying sample size, zero
   blocking bugs, friction limits, and deferred low-priority work.
+- **Straggler throttling:** Collective wait stall where faster accelerators idle
+  at every synchronization point waiting for the slowest device.
 - **Survivorship bias in triage:** Studying only failed attempts while ignoring
   wasted work hidden inside passing runs.
+- **Testability contract:** Minimal external inspection hook, such as semantic
+  attributes or a seed flag, keeping black-box tests deterministic without
+  fragile parsing.
 - **Under-specification:** Leaving internal naming and structure open in a
   specification so valid solutions do not fail arbitrary constraints.
 - **Vacuous test:** A test assertion that passes regardless of whether the
@@ -425,6 +579,10 @@ paths in global test fixtures so offline checks pass alongside live servers.
 | Work | Core transferable idea | When to reach for it |
 | --- | --- | --- |
 | Box, G. E. P. (1957). *Evolutionary Operation*. Applied Statistics, 6(2), 81–101. | Interleave live production runs with small bounded improvements before running locked single-factor attribution tests. | Stabilizing an agent harness during early exploratory sweeps without stalling progress. |
+| Cohen, J. (1960). *A Coefficient of Agreement for Nominal Scales*. Educational and Psychological Measurement. | Quantifies inter-rater reliability for nominal categories after subtracting chance agreement. | Validating dual-rater agreement when deriving qualitative failure taxonomies. |
+| Mantel, N. (1967). *The Detection of Disease Clustering and a Generalized Regression Approach*. Cancer Research. | Tests correlation between off-diagonal entries of two pairwise similarity or distance matrices. | Validating fast surrogate encoders against reference models regardless of score offsets. |
+| Glaser, B. G., & Strauss, A. L. (1967). *The Discovery of Grounded Theory*. Aldine. | Builds coding categories inductively from raw observations before locking evaluation rubrics. | Auditing unstructured reasoning or execution traces without imposing premature buckets. |
+| Cleveland, W. S., & McGill, R. (1984). *Graphical Perception: Theory, Experimentation, and Application to the Development of Graphical Methods*. Journal of the American Statistical Association. | Ranks human visual decoding accuracy, favoring position along a common scale over bar length on distorted baselines. | Plotting multi-decade timings cleanly with log-scale Cleveland dot plots. |
 | Chillarege et al. (1992). *Orthogonal Defect Classification*. IEEE TSE, 18(11), 943–956. | Classify escaped defects by trigger, origin, and missed verification barrier rather than patching symptoms piecemeal. | Running post-mortems when bugs escape tests into human review. |
 | Green & Petre (1996). *Usability Analysis of Visual Programming Environments*. JVLC, 7(2), 131–174. | Evaluate developer tooling on hidden dependencies, viscosity, error-proneness, and premature commitment. | Auditing why a harness or workflow feels brittle for solo maintenance. |
 | Cockburn, A. (2005). *Hexagonal Architecture (Ports and Adapters)*. Technical Essay. | Keep core domain logic isolated behind narrow interfaces so outer callers, adapters, and backends swap cleanly. | Separating control surfaces from execution loops and inference backends. |
