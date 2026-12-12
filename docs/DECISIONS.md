@@ -1059,6 +1059,24 @@ way to avoid conflicts and suggested a header naming the last project.
   `LEARNINGS-SOURCES.md`, with it. The ledger names projects, and this
   repository is public.
 
+### E31. The ledger stays out of this repository; a guide without one is open
+
+2026-12-11, the maintainer's answer to the open point in E30.
+
+- **`LEARNINGS-SOURCES.md` is in `.gitignore`.** It names the projects that fed
+  the guide, and this repository is public. The ledger therefore exists only
+  on the machine where the skill ran.
+- **A guide with no ledger is open to change.** The skill used to create a
+  ledger and treat every existing item as another project's. Now no item is
+  protected on that run. Two questions remain, and waiving plan approval does
+  not skip them: each item the plan would delete, retire, reverse or narrow is
+  listed for confirmation, and the user is asked whether to create a ledger.
+- **Consequence.** On a second machine the guide arrives without its ledger,
+  so the first run there is open as well. Protection of one project's items
+  from another holds only where the ledger is.
+- **Chosen here, not asked:** once a ledger exists, an item of unknown origin
+  is protected like another project's.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

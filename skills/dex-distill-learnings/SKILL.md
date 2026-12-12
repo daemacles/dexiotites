@@ -51,10 +51,12 @@ quality (`VOICE`) > verification (`CHECK`).
   in-place merge plan (existing file) — listing additions, merges, tightening,
   applicability scoping, and explicit justification for any new section or
   restructuring — then **stop and wait for the user's reply**. Skip this pause
-  only when the user explicitly instructed not to wait for approval.
+  only when the user explicitly instructed not to wait for approval. The pause
+  in `LEDGER-8` is never skipped.
 - `PROC-4`: Keep the current project repository unmodified unless the user asks.
   If `<dest_dir>` sits inside a git repository, commit only if the user asks,
-  and then commit `LEARNINGS.md` and `LEARNINGS-SOURCES.md` together.
+  and then commit `LEARNINGS.md` and `LEARNINGS-SOURCES.md` together. If git
+  ignores the ledger, commit the guide alone (`LEDGER-10`).
 - `PROC-5`: If `<dest_dir>` sits inside a git repository and either file has
   uncommitted changes, another update may be unfinished. Say so, then **stop
   and wait for the user's reply**.
@@ -86,7 +88,8 @@ quality (`VOICE`) > verification (`CHECK`).
    or propose document-level restructuring only when requested by the user or
    when cogency breaks, and write out the justification explicitly. For every
    existing item the plan touches, look up in the ledger which projects stand
-   behind it, and apply `LEDGER-4` to `LEDGER-6`.
+   behind it, and apply `LEDGER-4` to `LEDGER-6`. With no ledger, apply
+   `LEDGER-8` instead.
 5. **Propose and pause (unless waived by `PROC-3`).** Present the merge plan
    or outline — highlighting applicability levels, what gets stripped, any
    justification for new sections or restructuring, and every item of another
@@ -155,10 +158,21 @@ Revision 7, 2026-12-11.
   the revision by one and set its date. Set this project's row to today's date
   and to how far each source has now been read. Add a row for each new item.
   Mark a retired item's row "retired" and keep the row.
-- `LEDGER-8`: If the guide exists and the ledger does not, create the ledger at
-  revision 1 with a row for every item and "unknown" under "Added by". Treat an
-  item of unknown origin as another project's (`LEDGER-4`). For a new guide,
-  create both files.
+- `LEDGER-8`: If the guide exists and the ledger does not, no item is
+  protected. `LEDGER-3` to `LEDGER-6` do not apply, and any item may be merged,
+  reworded or scoped on this project's evidence. Two things still need the
+  user's answer, even when plan approval was waived (`PROC-3`). List every item
+  the plan would delete, retire, reverse or narrow, with its text before and
+  after. Ask whether to create the ledger. Then **stop and wait for the user's
+  reply**.
+- `LEDGER-9`: A ledger created for an existing guide starts at revision 1, with
+  a row for every item and "unknown" under "Added by". Enter this project only
+  for the items this run added or supported. On later runs, treat an item of
+  unknown origin as another project's (`LEDGER-4`). If the user declines a
+  ledger, write none, and skip `LEDGER-7` and `CHECK-5`. For a new guide, create
+  both files without asking.
+- `LEDGER-10`: The ledger names projects, so its owner may keep it out of
+  version control. If git ignores it, do not force it into a commit.
 
 ### Generalization scope (`SCOPE`)
 
@@ -259,3 +273,5 @@ Revision 7, 2026-12-11.
 - [ ] No item of another project deleted, retired, reversed or narrowed without
       approval (`LEDGER-4`, `LEDGER-6`).
 - [ ] Ledger updated and in agreement with the guide (`LEDGER-7`, `CHECK-5`).
+- [ ] With no ledger: deletions confirmed, and the user asked whether to create
+      one (`LEDGER-8`).

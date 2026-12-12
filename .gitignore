@@ -1,3 +1,5 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+# The ledger of dex-distill-learnings names the projects that fed the guide.
+LEARNINGS-SOURCES.md
