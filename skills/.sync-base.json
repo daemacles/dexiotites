@@ -4,8 +4,8 @@
     "sha256": "eae39d98d9707d14141a13e3786d60cf5e4260651c8840ca563fa6a882cad22e"
   },
   "dex-baseline-findings": {
-    "account_updated_at": "2026-12-11T05:36:19.597700Z",
-    "sha256": "bb8b627b5bf2a6aa8bbcdfccd44e0c18779ab580da45e314d13a42ca0977690a"
+    "account_updated_at": "2026-12-12T04:31:27.100342Z",
+    "sha256": "8b3fd226bb0b39e633f250bd07d02a4937221056414ebd6cdab2ffd288c9ede0"
   },
   "dex-code-review": {
     "account_updated_at": "2026-12-09T03:12:57.832267Z",
@@ -14,6 +14,10 @@
   "dex-dataviz": {
     "account_updated_at": "2026-12-09T20:01:51.413807Z",
     "sha256": "6e073e65aadb68cab17b86033695bf729e4bfabc3de1e7ee1280145814fb2993"
+  },
+  "dex-distill-learnings": {
+    "account_updated_at": "2026-12-12T04:31:18.453979Z",
+    "sha256": "e540fed058469c4c9d1e035eb45ff8ca5d15b5bbb81af6e8f7398b653004677c"
   },
   "distill-learnings": {
     "account_updated_at": "2026-12-11T05:38:04.227470Z",
