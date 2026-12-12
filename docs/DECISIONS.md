@@ -1020,6 +1020,31 @@ following, and this entry records what was changed.
   command that removes an entry. The entry is inert once the account skill of
   that name is deleted.
 
+### E29. `distill-learnings`: a ledger for several projects
+
+2026-12-11. The maintainer will run the skill from independent projects
+against one `LEARNINGS.md`, kept inside another git repository. He asked for a
+way to avoid conflicts and suggested a header naming the last project.
+
+- **Two conflicts were chosen:** a project distilling material it already
+  contributed, and a later run undoing an item another project added. Two
+  sessions writing at once was not chosen. The repository's history covers
+  it, and `PROC-5` stops a run that finds uncommitted changes.
+- **A header was not enough.** "Last updated by" names one project. Neither
+  conflict can be decided without a record for every project and every item.
+- **The record is a separate file,** `LEARNINGS-SOURCES.md`. The skill strips
+  project names from the guide and scans for them, so the guide cannot hold
+  the record.
+- **Per project:** how far each source was read. The next run starts there.
+- **Per item:** who added it, who else supports it, who disputes it. An item
+  of another project may be extended, scoped or reworded, and may not be
+  deleted, reversed or narrowed without the user's approval for that item. A
+  contradiction is recorded as a limit on the item and a dispute in the
+  ledger.
+- **No script checks the ledger.** `CHECK-5` asks the agent to compare the
+  ledger's rows with the guide's identifiers. The skill has not been run with
+  two projects.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

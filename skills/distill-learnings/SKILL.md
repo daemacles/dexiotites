@@ -11,10 +11,16 @@ chronological retrospective, `LEARNINGS.md` is a curated living field guide:
 new insights integrate **in-place** into existing sections rather than appending
 dated entries.
 
-Requirement IDs (`PROC-n`, `SCOPE-n`, `MERGE-n`, `VOICE-n`, `CHECK-n`) let any
-update be checked against this skill. When requirements conflict, follow this
-order: workflow control (`PROC`) > generalization scope (`SCOPE`) > in-place
-integration (`MERGE`) > prose quality (`VOICE`) > verification (`CHECK`).
+Several independent projects feed one `LEARNINGS.md`. A companion file beside
+it, `LEARNINGS-SOURCES.md`, is the ledger: it records what each project has
+already contributed and which projects stand behind each item. The guide itself
+never names a project; the ledger does.
+
+Requirement IDs (`PROC-n`, `LEDGER-n`, `SCOPE-n`, `MERGE-n`, `VOICE-n`,
+`CHECK-n`) let any update be checked against this skill. When requirements
+conflict, follow this order: workflow control (`PROC`) > the ledger (`LEDGER`)
+> generalization scope (`SCOPE`) > in-place integration (`MERGE`) > prose
+quality (`VOICE`) > verification (`CHECK`).
 
 ## Arguments and destination
 
@@ -45,18 +51,25 @@ integration (`MERGE`) > prose quality (`VOICE`) > verification (`CHECK`).
   restructuring — then **stop and wait for the user's reply**. Skip this pause
   only when the user explicitly instructed not to wait for approval.
 - `PROC-4`: Keep the current project repository unmodified unless the user asks.
-  If `<dest_dir>` sits inside a git repository, commit `<dest_dir>/LEARNINGS.md`
-  only if the user asks.
+  If `<dest_dir>` sits inside a git repository, commit only if the user asks,
+  and then commit `LEARNINGS.md` and `LEARNINGS-SOURCES.md` together.
+- `PROC-5`: If `<dest_dir>` sits inside a git repository and either file has
+  uncommitted changes, another update may be unfinished. Say so, then **stop
+  and wait for the user's reply**.
 
 ## Procedure
 
 1. **Resolve destination and tools.** Confirm `<dest_dir>` (or suggest via
-   upward-only search and stop). Check whether `<dest_dir>/LEARNINGS.md` already
-   exists, and check whether `docs/WRITING.md` and `./scripts/check_*.py` exist
-   in the current workspace.
-2. **Read target and project sources in full.** Read all of existing
-   `<dest_dir>/LEARNINGS.md` (if present) and read `docs/WRITING.md` (if
-   present). Read the current project's durable synthesis documents from disk —
+   upward-only search and stop). Check whether `<dest_dir>/LEARNINGS.md` and its
+   ledger `<dest_dir>/LEARNINGS-SOURCES.md` already exist, and apply `PROC-5`.
+   Check whether `docs/WRITING.md` and `./scripts/check_*.py` exist in the
+   current workspace. Settle this project's name for the ledger (`LEDGER-2`).
+2. **Read target, ledger, and project sources.** Read all of existing
+   `<dest_dir>/LEARNINGS.md` and `<dest_dir>/LEARNINGS-SOURCES.md` (if present)
+   and read `docs/WRITING.md` (if present). Find this project's row in the
+   ledger, and read each source only from where the row says the last run
+   stopped (`LEDGER-3`). Read the
+   current project's durable synthesis documents from disk —
    for example `docs/RETROSPECTIVE.md`, `docs/BACKGROUND.md`,
    `docs/BASELINE-FINDINGS.md`, `docs/DECISIONS.md`, or user-named files —
    never relying on compacted chat memory alone.
@@ -69,21 +82,81 @@ integration (`MERGE`) > prose quality (`VOICE`) > verification (`CHECK`).
    sections, merge overlapping bullets, generalize existing prose, add table
    rows or glossary entries cleanly, and tighten stale wording. Add new sections
    or propose document-level restructuring only when requested by the user or
-   when cogency breaks, and write out the justification explicitly.
+   when cogency breaks, and write out the justification explicitly. For every
+   existing item the plan touches, look up in the ledger which projects stand
+   behind it, and apply `LEDGER-4` to `LEDGER-6`.
 5. **Propose and pause (unless waived by `PROC-3`).** Present the merge plan
-   or outline — highlighting applicability levels, what gets stripped, and any
-   justification for new sections or restructuring — then **stop and wait for
-   the user's reply**.
+   or outline — highlighting applicability levels, what gets stripped, any
+   justification for new sections or restructuring, and every item of another
+   project that the plan changes (`LEDGER-4`) — then **stop and wait for the
+   user's reply**.
 6. **Write `<dest_dir>/LEARNINGS.md`, following `docs/WRITING.md` (`VOICE-n`).**
    Edit or create `<dest_dir>/LEARNINGS.md` cleanly using short active
    sentences, zero parenthetical asides in prose, plain words before terms of
    art, `<= 80`-column wrapping, and stable principle IDs.
-7. **Verify and report (`CHECK-n`).** Run all checks on
-   `<dest_dir>/LEARNINGS.md`, scan for leaked project/model/code strings,
-   confirm the current workspace repository was untouched, and report concisely
-   to the user.
+7. **Update the ledger (`LEDGER-7`), then verify and report (`CHECK-n`).** Run
+   all checks on `<dest_dir>/LEARNINGS.md`, scan it for leaked
+   project/model/code strings, confirm the current workspace repository was
+   untouched, and report concisely to the user.
 
 ## Requirements
+
+### The ledger (`LEDGER`)
+
+`<dest_dir>/LEARNINGS-SOURCES.md` has a revision line and two tables:
+
+```markdown
+# Sources of LEARNINGS.md
+
+Revision 7, 2026-12-11.
+
+## Projects
+
+| Project | Last run | Contributed through |
+|---|---|---|
+| orbit-planner | 2026-12-11 | `docs/RETROSPECTIVE.md` Parts 1-3; `docs/DECISIONS.md` to E12 |
+| tide-logger | 2026-11-30 | `docs/RETROSPECTIVE.md` Part 1 |
+
+## Items
+
+| Item | Added by | Also supported by | Disputed by |
+|---|---|---|---|
+| L4 | orbit-planner | tide-logger | |
+| L9 | tide-logger | | orbit-planner |
+```
+
+- `LEDGER-1`: The ledger is the only place a project is named. `SCOPE` and the
+  leakage scan (`CHECK-2`) do not apply to it. It MUST NOT hold home-directory
+  paths, hostnames or credentials.
+- `LEDGER-2`: Name this project the same way on every run: the name of its git
+  remote repository, or the name of its root folder if it has no remote. If the
+  ledger holds a similar name, ask which is meant, then **stop and wait for the
+  user's reply**.
+- `LEDGER-3`: Do not distill the same material twice. This project's row says
+  how far each source was read on earlier runs; read each source from that
+  point on. If a part read earlier has changed since, say so in the plan, and
+  distill it again only if the user agrees. A project with no row has
+  contributed nothing yet.
+- `LEDGER-4`: An item that another project added or supports is not this
+  project's to undo. On this project's evidence alone you may extend it, scope
+  it to an applicability level, reword it without changing its claim, or merge
+  it with an item that says the same. You MUST NOT delete it, retire it,
+  reverse it or narrow its claim. List every such item the plan changes, with
+  its text before and after.
+- `LEDGER-5`: When this project's evidence agrees with an existing item, enter
+  this project under "Also supported by". The item's text need not change.
+- `LEDGER-6`: When this project's evidence contradicts an item of another
+  project, keep the item. Add the condition under which it did not hold, as a
+  limit on the item, and enter this project under "Disputed by". Retiring a
+  disputed item needs the user's explicit approval for that item.
+- `LEDGER-7`: After writing the guide, update the ledger in the same run. Raise
+  the revision by one and set its date. Set this project's row to today's date
+  and to how far each source has now been read. Add a row for each new item.
+  Mark a retired item's row "retired" and keep the row.
+- `LEDGER-8`: If the guide exists and the ledger does not, create the ledger at
+  revision 1 with a row for every item and "unknown" under "Added by". Treat an
+  item of unknown origin as another project's (`LEDGER-4`). For a new guide,
+  create both files.
 
 ### Generalization scope (`SCOPE`)
 
@@ -153,8 +226,13 @@ integration (`MERGE`) > prose quality (`VOICE`) > verification (`CHECK`).
 - `CHECK-3`: Re-read `<dest_dir>/LEARNINGS.md` (or confirm clean line/word
   metrics) and verify `git status` shows no unintended edits in the project.
 - `CHECK-4`: Report concisely: target path, summary of items added, merged,
-  tightened, or retired, justification for any new section or restructuring, and
-  verified check counts.
+  tightened, or retired, justification for any new section or restructuring,
+  the ledger's new revision, every item of another project that was changed or
+  disputed, and verified check counts.
+- `CHECK-5`: Confirm the ledger and the guide agree: every item identifier in
+  the guide has one row in the ledger, and every row not marked "retired" names
+  an identifier in the guide. When installed, run `check_portable_paths.py` and
+  `check_markdown_width.py` on the ledger as well.
 
 ## Not in `LEARNINGS.md`
 
@@ -162,6 +240,7 @@ integration (`MERGE`) > prose quality (`VOICE`) > verification (`CHECK`).
 - Specific model comparisons, benchmark tables, hardware specs, or commit SHAs.
 - File paths, function symbols, code blocks, or stack-specific rules.
 - Unsourced numbers presented as universal engineering law.
+- Project names, or a record of who contributed what. The ledger holds those.
 
 ## Checklist before saving
 
@@ -174,3 +253,7 @@ integration (`MERGE`) > prose quality (`VOICE`) > verification (`CHECK`).
 - [ ] Stable principle IDs preserved (`MERGE-2`).
 - [ ] Zero `P1–P5` prose-load findings, `<= 80`-col wrapping, zero `should`.
 - [ ] Zero project, model, host, code, commit, or date leakage (`CHECK-2`).
+- [ ] Ledger read first; nothing distilled twice (`LEDGER-3`).
+- [ ] No item of another project deleted, retired, reversed or narrowed without
+      approval (`LEDGER-4`, `LEDGER-6`).
+- [ ] Ledger updated and in agreement with the guide (`LEDGER-7`, `CHECK-5`).
