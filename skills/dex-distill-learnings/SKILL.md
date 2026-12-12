@@ -1,9 +1,9 @@
 ---
-name: distill-learnings
+name: dex-distill-learnings
 description: Distill transferable, project- and model-agnostic practices, failure modes, patterns, terms of art, and references from the current project into a shared evergreen LEARNINGS.md, updated in place and written by the rules of the project's docs/WRITING.md guide. Use when asked to extract general cross-project LLM or engineering learnings, update a global LEARNINGS.md file, or integrate new lessons without append-only history. Not for a chronological project retrospective (write-retrospective), a findings report for the dexiotites maintainer (dex-baseline-findings), or a functional specification (distill-spec).
 ---
 
-# distill-learnings
+# dex-distill-learnings
 
 This skill creates or updates a shared, project- and model-agnostic
 `LEARNINGS.md` in a required destination directory `<dest_dir>`. Unlike a
@@ -32,12 +32,14 @@ quality (`VOICE`) > verification (`CHECK`).
   source files to read, or request new top-level sections.
 - **Upward-only discovery when `<dest_dir>` is omitted:** Inspect the current
   working directory and each ancestor directory straight up to the filesystem
-  root (`cwd`, parent, grandparent, ..., root) checking **only** for a direct
-  `LEARNINGS.md` file in each directory. **Never** descend into child or sibling
-  directories on other filesystem branches. If pre-existing `LEARNINGS.md` files
-  are found along that upward chain, suggest them; otherwise say none was found.
-  Ask the user to confirm or name `<dest_dir>`, then **stop and wait for the
-  user's reply** before reading further or writing.
+  root (`cwd`, parent, grandparent, ..., root). In each one, check for exactly
+  three files: `LEARNINGS.md`, `dexiotites.git/docs/LEARNINGS.md` and
+  `dexiotites/docs/LEARNINGS.md`. The last two find a guide kept in a clone of
+  the dexiotites repository that sits beside the project or above it. **Never**
+  descend into any other child or sibling directory. If `LEARNINGS.md` files
+  are found along that upward chain, suggest them, nearest first; otherwise say
+  none was found. Ask the user to confirm or name `<dest_dir>`, then **stop and
+  wait for the user's reply** before reading further or writing.
 
 ## When to write
 

@@ -1,6 +1,6 @@
 ---
 name: dex-baseline-findings
-description: Compare how this project actually came to work against the dexiotites standards installed in it, and write the differences up as findings for the dexiotites maintainer - each with its evidence, its conditions, what a project needs in order to follow it, and how it relates to the installed guides. Use when the user asks to feed this project's lessons back to dexiotites, to report what the installed standards miss or get wrong, to write baseline findings, or to diff the project's practice against the baseline. Not for a general guide of lessons that a person reads across projects (distill-learnings), a retrospective the user rereads (write-retrospective) or a spec (distill-spec).
+description: Compare how this project actually came to work against the dexiotites standards installed in it, and write the differences up as findings for the dexiotites maintainer - each with its evidence, its conditions, what a project needs in order to follow it, and how it relates to the installed guides. Use when the user asks to feed this project's lessons back to dexiotites, to report what the installed standards miss or get wrong, to write baseline findings, or to diff the project's practice against the baseline. Not for a general guide of lessons that a person reads across projects (dex-distill-learnings), a retrospective the user rereads (write-retrospective) or a spec (distill-spec).
 ---
 
 # dex-baseline-findings

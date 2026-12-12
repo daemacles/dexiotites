@@ -1045,6 +1045,20 @@ way to avoid conflicts and suggested a header naming the last project.
   ledger's rows with the guide's identifiers. The skill has not been run with
   two projects.
 
+### E30. `distill-learnings` renamed; discovery looks into a dexiotites clone
+
+2026-12-11, at the maintainer's request.
+
+- **`distill-learnings` is now `dex-distill-learnings`.** Entries above keep the
+  old name, as history.
+- **Discovery checks three files in each ancestor folder:** `LEARNINGS.md`,
+  `dexiotites.git/docs/LEARNINGS.md` and `dexiotites/docs/LEARNINGS.md`. The
+  maintainer keeps the guide in his clone of this repository, which sits beside
+  his projects. The skill still only suggests what it finds and waits.
+- **Open:** a guide kept in this repository brings its ledger,
+  `LEARNINGS-SOURCES.md`, with it. The ledger names projects, and this
+  repository is public.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**
