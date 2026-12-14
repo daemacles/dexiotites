@@ -23,11 +23,6 @@ project. It can be used in two ways.
 evidence because each was tested on people who were reading or listening to
 text.
 
-**Working in the dexiotites project? Read this.** The project's own writing
-rules are in the file `instructions/WRITING.md`, and this guide does not replace
-them. It supplies the research behind those rules and adds a few practices,
-which section A.8 of Appendix A lists. Other readers can skip this paragraph.
-
 ## Contents
 
 Every section and subsection is numbered, and each entry below links to it.
@@ -317,11 +312,12 @@ test the written note, which is a reasoned step from the finding.
 
 **Do.** Include everything that the novice reader will need. Put background
 material in a block of its own, with a label that tells the expert reader that
-they can skip it.
+they can skip it. Put the label at the start of the block, because a label at
+the end arrives after the block has already been read.
 
 **Check.** A novice reader can follow the draft when they read every block. An
-expert reader can follow it when they skip the labelled blocks. Each label says
-who the block is for.
+expert reader can follow it when they skip the labelled blocks. Each label
+comes before its block and says who the block is for.
 
 **Example.** A label that lets a reader skip:
 
@@ -880,10 +876,9 @@ annoying and also stops readers from working on what it says. [11]
 - **Practice 12.** The records above and the reference list use labelled
   fragments, such as "Evidence: reasoned." They are notes to look things up in,
   not text to read through.
-- **Practice 9.** The paragraph for the dexiotites project in the
-  introduction names
-  files that it does not explain. It is labelled so that other readers can skip
-  it.
+- **Practice 9.** Practice 3 and section A.8 name files of the dexiotites
+  project without explaining them. Each mention opens by saying that it is for
+  readers who work in that project.
 - **Practice 3.** The guide has had two cold readers. The first was a program,
   and the guide was changed after its report. The second was a person, who
   commented on the opening sections in two rounds, and those comments shaped a
