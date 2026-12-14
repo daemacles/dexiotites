@@ -1,20 +1,24 @@
 # Writing for Humans
 
+<!-- [Jim] "this guide is to help you learn how to write about complicated topics in a way that is easily understood. It's content is based on research into human psychology. To help apply it in practice we approach it as a checklist to start... -->
 This guide is a checklist for writing about difficult topics in a way that
 other people can follow. It contains 14 practices, and each one is tied to
 research on how people read, remember and learn.
 
+<!-- [Jim] Not all research is equally strong: ... -->
 The ties are not all equally strong: some practices are backed by data from
 studies, while others are conclusions drawn from a finding that no study has
 tested directly. Each practice states which kind it is, so that you can judge
 how much weight to give it.
 
+<!-- [Jim] the "two ways" are not defined -->
 The guide is intended for anyone who writes for other people, whether the
 document is a report, a tutorial, a long message or the file that introduces a
 project. It can be used in two ways. Read the practices once to understand the
 reasoning behind them, and from then on, run down the checklist before you
 share a draft.
 
+<!-- [Jim] good - acknowledge not everone has intrinsic pedagological interest in this document -->
 **Short on time?** Use practices 1, 4, 5 and 11, which have the strongest
 evidence because each was tested on people who were reading or listening to
 text.
@@ -23,6 +27,8 @@ text.
 rules are in the file `instructions/WRITING.md`, and this guide does not
 replace them. It supplies the research behind those rules and adds a few
 practices, which Appendix A lists. Other readers can skip this paragraph.
+
+<!-- [Jim] give a table of contents here, of sorts. Number each section and sub-section. at the beginning here should be a way for a reader to shortcut to section they'd like to catch up on -->
 
 ## The checklist
 
