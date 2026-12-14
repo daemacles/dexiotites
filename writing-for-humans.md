@@ -1,42 +1,79 @@
 # Writing for Humans
 
-<!-- [Jim] "this guide is to help you learn how to write about complicated topics in a way that is easily understood. It's content is based on research into human psychology. To help apply it in practice we approach it as a checklist to start... -->
-This guide is a checklist for writing about difficult topics in a way that
-other people can follow. It contains 14 practices, and each one is tied to
-research on how people read, remember and learn.
+This guide is meant to help you learn how to write about complicated topics in
+a way that is easily understood. Its content is based on research into how
+people read, remember and learn. To make that research usable in practice, the
+guide is organised as a checklist of 14 practices.
 
-<!-- [Jim] Not all research is equally strong: ... -->
-The ties are not all equally strong: some practices are backed by data from
-studies, while others are conclusions drawn from a finding that no study has
-tested directly. Each practice states which kind it is, so that you can judge
-how much weight to give it.
+The research does not support every practice equally: some practices are backed
+by data from studies, while others are conclusions drawn from a finding that no
+study has tested directly. Each practice states which kind it is, so that you
+can judge how much weight to give it.
 
-<!-- [Jim] the "two ways" are not defined -->
 The guide is intended for anyone who writes for other people, whether the
 document is a report, a tutorial, a long message or the file that introduces a
-project. It can be used in two ways. Read the practices once to understand the
-reasoning behind them, and from then on, run down the checklist before you
-share a draft.
+project. It can be used in two ways.
 
-<!-- [Jim] good - acknowledge not everone has intrinsic pedagological interest in this document -->
+- **As a tutorial.** Read sections 2 and 3 once, to understand the reasoning
+  behind the practices.
+- **As a checklist.** From then on, run down the checklist in section 1 before
+  you share a draft.
+
 **Short on time?** Use practices 1, 4, 5 and 11, which have the strongest
 evidence because each was tested on people who were reading or listening to
 text.
 
 **Working in the dexiotites project? Read this.** The project's own writing
-rules are in the file `instructions/WRITING.md`, and this guide does not
-replace them. It supplies the research behind those rules and adds a few
-practices, which Appendix A lists. Other readers can skip this paragraph.
+rules are in the file `instructions/WRITING.md`, and this guide does not replace
+them. It supplies the research behind those rules and adds a few practices,
+which section A.8 of Appendix A lists. Other readers can skip this paragraph.
 
-<!-- [Jim] give a table of contents here, of sorts. Number each section and sub-section. at the beginning here should be a way for a reader to shortcut to section they'd like to catch up on -->
+## Contents
 
-## The checklist
+Every section and subsection is numbered, and each entry below links to it.
+
+- [1. The checklist](#1-the-checklist): the 14 practices in short form, each
+  linked to its full description
+- [2. The idea behind the checklist](#2-the-idea-behind-the-checklist): four
+  findings that explain why the practices work
+  - [2.1 Finding 1: a reader can hold about four new things at a time](#21-finding-1-a-reader-can-hold-about-four-new-things-at-a-time)
+  - [2.2 Finding 2: a familiar idea takes one place, and a new idea takes several](#22-finding-2-a-familiar-idea-takes-one-place-and-a-new-idea-takes-several)
+  - [2.3 Finding 3: a reader understands a new thing by connecting it to a known thing](#23-finding-3-a-reader-understands-a-new-thing-by-connecting-it-to-a-known-thing)
+  - [2.4 Finding 4: the curse of knowledge](#24-finding-4-the-curse-of-knowledge)
+  - [2.5 What information theory adds](#25-what-information-theory-adds)
+  - [2.6 What research on language models adds](#26-what-research-on-language-models-adds)
+- [3. The practices](#3-the-practices): each practice in full, with a test, an
+  example and the research
+- [Appendix A: Why these practices](#appendix-a-why-these-practices): how the
+  practices were chosen, how strong the evidence is, and the limits
+  - [A.1 How the sources were found](#a1-how-the-sources-were-found)
+  - [A.2 How a practice was chosen](#a2-how-a-practice-was-chosen)
+  - [A.3 Why the guide has this form](#a3-why-the-guide-has-this-form)
+  - [A.4 How strong the evidence is](#a4-how-strong-the-evidence-is)
+  - [A.5 The record for each practice](#a5-the-record-for-each-practice)
+  - [A.6 Where practices pull against each other](#a6-where-practices-pull-against-each-other)
+  - [A.7 Where this guide breaks its own practices](#a7-where-this-guide-breaks-its-own-practices)
+  - [A.8 What this guide adds to the project's rules](#a8-what-this-guide-adds-to-the-projects-rules)
+  - [A.9 What was left out](#a9-what-was-left-out)
+  - [A.10 Limits of this guide](#a10-limits-of-this-guide)
+  - [A.11 Notes for a later version for agents](#a11-notes-for-a-later-version-for-agents)
+- [Appendix B: Information theory and language models](#appendix-b-information-theory-and-language-models):
+  optional background reading
+  - [B.1 How much of English is redundant](#b1-how-much-of-english-is-redundant)
+  - [B.2 Languages that pack more into a syllable are spoken more slowly](#b2-languages-that-pack-more-into-a-syllable-are-spoken-more-slowly)
+  - [B.3 Speakers spread information evenly](#b3-speakers-spread-information-evenly)
+  - [B.4 What this means for a writer](#b4-what-this-means-for-a-writer)
+  - [B.5 How language models handle language](#b5-how-language-models-handle-language)
+- [References](#references): every source, with a link and a note on how much of
+  it was read
+
+## 1. The checklist
 
 The checklist has four groups. Each numbered line is the short form of one
-practice, and the same number leads to the full description in the section "The
-practices" further down. Every full description includes a test, named
-**Check**, that tells you whether the line has been done. A short note after
-each group explains why the practices in that group work.
+practice, and the line is a link to the full description of that practice in
+section 3. Every full description includes a test, named **Check**, that tells
+you whether the line has been done. A short note after each group explains why
+the practices in that group work.
 
 When a line tells you to do something, actually do it. For example, "pick one
 reader and write down what they know" means that you imagine a real reader and
@@ -46,9 +83,9 @@ work, and it keeps your goal in view.
 
 **Know your reader**
 
-1. Pick one reader and write down what they know.
-2. When readers differ, write for the one who knows less.
-3. Ask someone who was not there to read the draft.
+1. [Pick one reader and write down what they know.](#practice-1-pick-one-reader-and-write-down-what-they-know)
+2. [When readers differ, write for the one who knows less.](#practice-2-when-readers-differ-write-for-the-one-who-knows-less)
+3. [Ask someone who was not there to read the draft.](#practice-3-ask-someone-who-was-not-there-to-read-the-draft)
 
 *Why these work:* the right amount of explanation depends on who is reading,
 and you cannot judge that from the inside, because you cannot set aside what
@@ -58,9 +95,9 @@ see.
 
 **Put things in order**
 
-4. Say the topic and the main point first.
-5. Start each sentence with the known and end with the new.
-6. Teach the parts before the whole.
+4. [Say the topic and the main point first.](#practice-4-say-the-topic-and-the-main-point-first)
+5. [Start each sentence with the known and end with the new.](#practice-5-start-each-sentence-with-the-known-and-end-with-the-new)
+6. [Teach the parts before the whole.](#practice-6-teach-the-parts-before-the-whole)
 
 *Why these work:* a reader understands a new fact by attaching it to something
 they already hold. If the thing it should attach to has not arrived yet, the
@@ -71,10 +108,10 @@ missing piece appears.
 
 Load is the amount that a reader must hold in mind at one time.
 
-7. Bring in no more than four new things in a paragraph.
-8. Give a new idea a name, then use that name consistently.
-9. Explain a term in the place where you use it.
-10. Bring back what the reader needs after a gap.
+7. [Bring in no more than four new things in a paragraph.](#practice-7-bring-in-no-more-than-four-new-things-in-a-paragraph)
+8. [Give a new idea a name, then use that name consistently.](#practice-8-give-a-new-idea-a-name-then-use-that-name-consistently)
+9. [Explain a term in the place where you use it.](#practice-9-explain-a-term-in-the-place-where-you-use-it)
+10. [Bring back what the reader needs after a gap.](#practice-10-bring-back-what-the-reader-needs-after-a-gap)
 
 *Why these work:* in memory experiments, people could keep only about four
 unfamiliar items in mind at once, and when more items arrived, earlier ones
@@ -86,10 +123,10 @@ of other material would each count as a gap.
 
 **Say enough**
 
-11. Say how ideas connect.
-12. Spend your words on what is new, and do not cut words only to be brief.
-13. Show a worked example.
-14. Let a figure show the structure, and let its text say what to notice.
+11. [Say how ideas connect.](#practice-11-say-how-ideas-connect)
+12. [Spend your words on what is new, and do not cut words only to be brief.](#practice-12-spend-your-words-on-what-is-new-and-do-not-cut-words-only-to-be-brief)
+13. [Show a worked example.](#practice-13-show-a-worked-example)
+14. [Let a figure show the structure, and let its text say what to notice.](#practice-14-let-a-figure-show-the-structure-and-let-its-text-say-what-to-notice)
 
 *Why these work:* think of words as a budget, and spend them where they buy the
 most understanding. A reader who is new to a topic depends on connections that
@@ -97,7 +134,7 @@ are stated explicitly, and the shortest possible phrasing removes exactly those
 connections. Practice 14 explains how a figure and the surrounding text can
 share the work without repeating each other.
 
-## The idea behind the checklist
+## 2. The idea behind the checklist
 
 Four findings explain most of the practices. Three of them describe what it is
 like to be a reader who is encountering new ideas, and the fourth describes a
@@ -109,14 +146,14 @@ about the topic of the document, and an *expert* reader is someone who already
 knows it well. Both words describe knowledge of that one topic and say nothing
 about intelligence or reading ability.
 
-### Finding 1: a reader can hold about four new things at a time
+### 2.1 Finding 1: a reader can hold about four new things at a time
 
 Experiments have shown that people have a small mental workspace, called
 *working memory*, which holds whatever they are actively thinking about. In
 carefully controlled tests with lists of simple items, young adults could hold
 only three to five items in working memory at once. [3]
 
-### Finding 2: a familiar idea takes one place, and a new idea takes several
+### 2.2 Finding 2: a familiar idea takes one place, and a new idea takes several
 
 Working memory does not count words. It counts units, and a unit can be large
 or small. An idea that you have encountered many times behaves as a single
@@ -142,7 +179,7 @@ trying to hold the same idea. Notice the count under each side.
 A single word from the writer has filled the novice reader's working memory,
 and a second unfamiliar term in the same sentence would push something out.
 
-### Finding 3: a reader understands a new thing by connecting it to a known thing
+### 2.3 Finding 3: a reader understands a new thing by connecting it to a known thing
 
 When a reader encounters a new fact, they look back for something that the fact
 can attach to. If the text supplied that anchor a moment ago, the connection is
@@ -150,7 +187,7 @@ quick. If no anchor is available, the reader has to infer what the connection
 is, and measurements of reading time show that the inference slows them down.
 [9]
 
-### Finding 4: the curse of knowledge
+### 2.4 Finding 4: the curse of knowledge
 
 This finding deserves the most attention, because it explains why the first
 three are so difficult to act on.
@@ -182,7 +219,7 @@ You write down what the reader knows, so that you are not relying on your own
 sense of what is obvious. You also ask a fresh reader to find the gaps that you
 cannot see.
 
-### What information theory adds
+### 2.5 What information theory adds
 
 Information theory is the study of how messages carry information, and it
 explains why a short text is not necessarily a clear one.
@@ -199,7 +236,7 @@ conclusion on readers, so it is a reasoned step and not a measured result.
 Practice 12 rests on this conclusion, and Appendix B explains the underlying
 studies for a reader who wants to learn more.
 
-### What research on language models adds
+### 2.6 What research on language models adds
 
 A language model is a program that produces text, such as a chat assistant. Many
 documents are now drafted with the help of a language model. A writer may
@@ -216,7 +253,7 @@ from the reference list. It is also unrelated to Shannon's three quarters,
 which measures how predictable letters are, so the two numbers match only by
 coincidence.
 
-## The practices
+## 3. The practices
 
 Each practice from the checklist above is described here in full, and each
 description has the same four parts.
@@ -237,7 +274,7 @@ The examples all share one topic, so that you only have to learn it once. The
 topic is a team that keeps backup copies of its database, where a database is
 the store of a program's data.
 
-### 1. Pick one reader and write down what they know
+### Practice 1: Pick one reader and write down what they know
 
 **Do.** Before you write, name one reader. Write a short note containing two
 lists: what this reader already knows about the topic, and what they do not
@@ -276,7 +313,7 @@ No version of a text is therefore best for everyone, and a version can only be
 best for a particular reader. The study compared versions of a text. It did not
 test the written note, which is a reasoned step from the finding.
 
-### 2. When readers differ, write for the one who knows less
+### Practice 2: When readers differ, write for the one who knows less
 
 **Do.** Include everything that the novice reader will need. Put background
 material in a block of its own, with a label that tells the expert reader that
@@ -313,7 +350,7 @@ That study used a single text, as its authors acknowledge. They recommend
 writing a text to fit what its readers already know. No study in the reference
 list tested labels, so the label is a reasoned step. [12]
 
-### 3. Ask someone who was not there to read the draft
+### Practice 3: Ask someone who was not there to read the draft
 
 **Do.** Give the draft to a person who took no part in the work. This guide
 calls that person a *cold reader*. Ask the cold reader to mark each place where
@@ -330,8 +367,8 @@ change in the draft.
 >
 > Fix: "We keep the copies in a second building, which we call the vault."
 
-**Why.** Evidence: reasoned. The curse of knowledge, described under Finding 4
-near the top of this guide, does not yield to effort. In the study that named
+**Why.** Evidence: reasoned. The curse of knowledge, described in section
+2.4, does not yield to effort. In the study that named
 it, people who knew a fact could not set it aside when they predicted what
 others would think. Being paid for accuracy and being shown their results made
 no difference. [14]
@@ -348,7 +385,7 @@ find the problems before sending. [13]
 In the dexiotites project, the skill in `skills/dex-cold-read` performs this
 job by giving the page to a program that has seen nothing else.
 
-### 4. Say the topic and the main point first
+### Practice 4: Say the topic and the main point first
 
 **Do.** Open the document by stating what it is about and what its main point
 is. Do the same at the top of each section, and give each one a title that
@@ -381,7 +418,7 @@ instead of reading them, so the effect on ordinary text is probably smaller.
 The studies also tested whole passages. Applying the same rule to each section
 of a document is a reasoned step.
 
-### 5. Start each sentence with the known and end with the new
+### Practice 5: Start each sentence with the known and end with the new
 
 **Do.** Begin a sentence with something the reader has already encountered, and
 put the new fact at the end.
@@ -397,10 +434,10 @@ the page, or to something on the "knows" list from practice 1.
 > snapshot. We keep seven snapshots.
 
 **Why.** Evidence: tested on readers. This practice follows directly from
-Finding 3. The psychologists Herbert Clark and Susan Haviland proposed that a
-reader divides each sentence into a known part and a new part. The reader
-searches memory for the known part and then attaches the new part to it.
-Speakers and listeners both expect sentences to work this way, and Clark and
+Finding 3, in section 2.3. The psychologists Herbert Clark and Susan Haviland
+proposed that a reader divides each sentence into a known part and a new part.
+The reader searches memory for the known part and then attaches the new part to
+it. Speakers and listeners both expect sentences to work this way, and Clark and
 Haviland called the shared expectation the *given-new contract*. [9]
 
 When the known part is missing, the reader must construct a connection, and
@@ -410,7 +447,7 @@ beer, they took about 0.84 seconds. When the previous sentence had mentioned
 only picnic supplies, they took about 1.02 seconds, because they first had to
 infer that the beer was among the supplies. [9]
 
-### 6. Teach the parts before the whole
+### Practice 6: Teach the parts before the whole
 
 **Do.** When an idea has several parts that work together, explain each part
 separately first. Then show how the parts connect.
@@ -433,13 +470,14 @@ sentence of its own before another new part depends on it.
 > database.
 
 **Why.** Evidence: tested in teaching. Parts that must be considered together
-fill working memory quickly, as Finding 1 and Finding 2 would predict. In
+fill working memory quickly, as Finding 1 and Finding 2, in sections 2.1 and
+2.2, would predict. In
 teaching studies reviewed by the psychologist John Sweller and his colleagues,
 novice learners learned more when they studied the parts separately before they
 studied the whole. Expert learners showed no gain, which is the expertise
 reversal effect from practice 1 appearing again. [7][8]
 
-### 7. Bring in no more than four new things in a paragraph
+### Practice 7: Bring in no more than four new things in a paragraph
 
 **Do.** Count the new things in each paragraph, where a new thing is a term or
 a name that this reader has not encountered. If you count more than four, split
@@ -480,7 +518,7 @@ single place in working memory.
 These experiments used lists and chess boards, not prose. Counting four new
 things in a paragraph is this guide's rule of thumb, and no study tested it.
 
-### 8. Give a new idea a name, then use that name consistently
+### Practice 8: Give a new idea a name, then use that name consistently
 
 **Do.** After you explain a new idea, give it a short name. Use that exact name
 every time the idea returns, and do not vary it for the sake of style.
@@ -508,7 +546,7 @@ one earlier thing that the mention could refer to. A second name therefore
 looks like a second thing, and the reader spends effort deciding whether it is
 one. [9]
 
-### 9. Explain a term in the place where you use it
+### Practice 9: Explain a term in the place where you use it
 
 **Do.** Explain a new term in the same sentence, or in the next one. Do not
 send the reader to a glossary, another page or a link before they can follow
@@ -535,7 +573,7 @@ reviewed the studies on reading text that contains links. They found that the
 additional decisions which links demand tend to impair reading. The harm fell
 mostly on readers with a small working memory and on novice readers. [15]
 
-### 10. Bring back what the reader needs after a gap
+### Practice 10: Bring back what the reader needs after a gap
 
 **Do.** When a term or a fact returns after a gap, restate in a few words what
 it is. A gap is any stretch long enough for the reader to have let the idea go:
@@ -564,7 +602,7 @@ additional time to rebuild those cues. [5]
 A reminder hands the reader a ready-made cue. That conclusion is a reasoned
 step, because no study in the reference list tested reminders directly.
 
-### 11. Say how ideas connect
+### Practice 11: Say how ideas connect
 
 **Do.** State the connection between two facts explicitly instead of leaving
 the reader to infer it. Use words such as *because*, *so*, *but*, *then* and
@@ -596,7 +634,7 @@ many correctly. [12]
 A missing connection costs time even between two simple sentences, as the beer
 experiment in practice 5 demonstrates. [9]
 
-### 12. Spend your words on what is new, and do not cut words only to be brief
+### Practice 12: Spend your words on what is new, and do not cut words only to be brief
 
 **Do.** Write complete sentences. Give a new or surprising idea more words than
 a step the reader already expects. Think of words as a budget: the aim is not
@@ -630,14 +668,14 @@ Jaeger and his colleague Roger Levy concluded that speakers distribute
 information evenly across their words, so that no stretch of speech carries too
 much at once. [18][19]
 
-English as a whole has the same safety margin. As the section "What information
-theory adds" explained, roughly three quarters of ordinary text is redundancy,
-and redundancy allows a reader to recover from a slip. [16]
+English as a whole has the same safety margin. As section 2.5 explained, roughly
+three quarters of ordinary text is redundancy, and redundancy allows a reader to
+recover from a slip. [16]
 
 None of these studies tested readers who were given compressed text. The step
 from the studies to this practice is therefore a reasoned one.
 
-### 13. Show a worked example
+### Practice 13: Show a worked example
 
 **Do.** After you state a rule or a method, show one complete case from
 beginning to end, using real values.
@@ -660,7 +698,7 @@ which is the expertise reversal effect once more. [7][8]
 The studies compared solved problems with unsolved ones. They did not test an
 example added to a passage of prose, so that application is a reasoned step.
 
-### 14. Let a figure show the structure, and let its text say what to notice
+### Practice 14: Let a figure show the structure, and let its text say what to notice
 
 **Do.** A figure and its text have different jobs. The figure shows how things
 are arranged or connected, which is difficult to express in words. The text
@@ -675,7 +713,7 @@ figure can be understood without any text.
 on or beside the part that it names. The text near each figure says what to
 look for.
 
-**Example.** The figure under Finding 2, near the top of this guide, carries
+**Example.** The figure in section 2.2 carries
 its labels on it, and the sentence before it says only what to notice.
 
 > Before: A diagram of the backup system, followed by a paragraph that lists
@@ -699,7 +737,7 @@ This appendix explains how the practices were chosen and how strong the
 evidence is for each one. It also says what was left out, and where the work
 behind the guide is weak.
 
-### How the sources were found
+### A.1 How the sources were found
 
 The sources were not found by a systematic search of the research. The list
 began as a set of well-known papers on memory and reading that came up in a
@@ -714,7 +752,7 @@ the list as a set of landmark papers and not as a survey of the field. Most of
 the core studies were run between 1956 and 2007, and most of them tested
 students.
 
-### How a practice was chosen
+### A.2 How a practice was chosen
 
 A practice had to pass three tests.
 
@@ -722,10 +760,10 @@ A practice had to pass three tests.
 2. A writer can act on it without special tools.
 3. A second person can check whether it was done.
 
-Advice that is common but has no source in the list was left out. The section
-"What was left out" names the main cases.
+Advice that is common but has no source in the list was left out. Section A.9
+names the main cases.
 
-### Why the guide has this form
+### A.3 Why the guide has this form
 
 - **Fourteen practices.** Fourteen passed the three tests. They are arranged in
   four groups so that no group has more than four members, in line with
@@ -741,7 +779,7 @@ Advice that is common but has no source in the list was left out. The section
   reason attached reads as a conclusion, and a practice without one reads as an
   arbitrary rule.
 
-### How strong the evidence is
+### A.4 How strong the evidence is
 
 Each practice carries one of four labels, and the label is repeated at the
 start of its Why.
@@ -754,7 +792,7 @@ start of its Why.
 - **Reasoned.** The practice follows from a finding, but no study in the list
   tested the practice itself.
 
-### The record for each practice
+### A.5 The record for each practice
 
 Each record gives the evidence label, the sources and the main limit. The
 records are written as labelled notes for looking things up, not as running
@@ -823,7 +861,7 @@ learners, and the studies did not test examples in prose.
 Evidence: tested in teaching. Source: Sweller and others [7]. Limit: source 8
 reports that expert learners needed less text than novice learners.
 
-### Where practices pull against each other
+### A.6 Where practices pull against each other
 
 Practices 10, 11 and 12 all add words, and the research behind practices 1 and
 2 says that added words can cost the expert reader.
@@ -837,20 +875,22 @@ The authors of source 11 name the same risk. They write that writers often
 underestimate their readers, and that a text which spells out too much is
 annoying and also stops readers from working on what it says. [11]
 
-### Where this guide breaks its own practices
+### A.7 Where this guide breaks its own practices
 
 - **Practice 12.** The records above and the reference list use labelled
   fragments, such as "Evidence: reasoned." They are notes to look things up in,
   not text to read through.
-- **Practice 9.** The paragraph for the dexiotites project near the top names
+- **Practice 9.** The paragraph for the dexiotites project in the
+  introduction names
   files that it does not explain. It is labelled so that other readers can skip
   it.
 - **Practice 3.** The guide has had two cold readers. The first was a program,
-  and the guide was changed after its report. The second was a person, who read
-  and commented on the first 127 lines, and those comments shaped a rewrite of
-  the whole guide. Nobody has yet cold-read the rewritten text.
+  and the guide was changed after its report. The second was a person, who
+  commented on the opening sections in two rounds, and those comments shaped a
+  rewrite of the whole guide. Nobody has yet cold-read the rewritten text from
+  start to finish.
 
-### What this guide adds to the project's rules
+### A.8 What this guide adds to the project's rules
 
 This section is for readers who work in the dexiotites project. The project's
 rules in `instructions/WRITING.md` already cover much of the same ground, and
@@ -865,7 +905,7 @@ This guide also gives sources for three rules that the project's file states
 without one. They are the order of known and new, the reminder after a gap,
 and the rule against compressed text.
 
-### What was left out
+### A.9 What was left out
 
 Five things were left out on purpose.
 
@@ -876,8 +916,8 @@ Five things were left out on purpose.
   supports it as a measure of understanding, and one source counts against it.
   In that study, the full version scored more than a grade harder than the
   sparse version, because stating connections makes sentences longer. Yet the
-  full version was the one that helped more groups of readers. The section on
-  limits below gives this guide's own score. [12]
+  full version was the one that helped more groups of readers. Section A.10
+  gives this guide's own score. [12]
 - **Sparse text for the expert reader.** One study found that expert readers
   understand a text more deeply when they must fill gaps themselves. A later
   study found a gain from sparse text only among expert readers with weaker
@@ -889,7 +929,7 @@ Five things were left out on purpose.
 - **Live talk.** In live talk, each side can check that the other understood.
   This guide is about documents, where the reader cannot answer. [13]
 
-### Limits of this guide
+### A.10 Limits of this guide
 
 Six limits apply to the guide as a whole.
 
@@ -916,7 +956,7 @@ Six limits apply to the guide as a whole.
 - **No test of the guide itself.** Nobody has measured whether writers who use
   this checklist are understood better.
 
-### Notes for a later version for agents
+### A.11 Notes for a later version for agents
 
 This guide is written for people. A later version may be given to a program
 that writes documents, which this project calls an agent. The table below shows
@@ -956,12 +996,12 @@ them.
 
 ## Appendix B: Information theory and language models
 
-This appendix fills in the two short sections near the top of the guide, "What
-information theory adds" and "What research on language models adds". You do
+This appendix fills in sections 2.5 and 2.6, which introduced information
+theory and language models in a few sentences each. You do
 not need either part to use the checklist. Both are here because the
 topics are worth exploring for their own sake.
 
-### How much of English is redundant
+### B.1 How much of English is redundant
 
 In 1951, the engineer Claude Shannon measured how predictable English is. His
 method was a guessing game, in which a person saw the start of a passage and
@@ -982,7 +1022,7 @@ on a bad phone line. For further reading, Shannon's 1948 paper "A Mathematical
 Theory of Communication" is the starting point of the whole field, and the 1951
 paper cites it.
 
-### Languages that pack more into a syllable are spoken more slowly
+### B.2 Languages that pack more into a syllable are spoken more slowly
 
 In 2019, a team led by the linguist Christophe Coupé recorded 170 people
 reading aloud in 17 languages. For each language, the team measured how much
@@ -998,7 +1038,7 @@ at about 39 bits each second. The authors read this result as a limit on people
 and not on languages. Speech that packs too much into each second is hard to
 produce and hard to follow. [17]
 
-### Speakers spread information evenly
+### B.3 Speakers spread information evenly
 
 The same balance shows up inside single sentences. The amount of information in
 a word depends on how expected the word is. A word that the listener could have
@@ -1011,7 +1051,7 @@ more often just before a surprising stretch, which gives the listener a little
 more time. The idea that speakers keep the flow of information even is called
 *uniform information density*. [18][19]
 
-### What this means for a writer
+### B.4 What this means for a writer
 
 Taken together, the three results suggest that human language is tuned to the
 limits of the person receiving it. Language carries redundancy, and speakers
@@ -1022,7 +1062,7 @@ This conclusion is a reasoned step and not a tested one. The studies measured
 speakers and samples of text. They did not measure readers who were given
 compressed text.
 
-### How language models handle language
+### B.5 How language models handle language
 
 Three studies describe how language models deal with different languages. None
 of them leads to a writing practice, so this section is for interest only.
