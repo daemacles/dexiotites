@@ -144,15 +144,23 @@ know" list is explained in the draft.
 > Reader: a new member of the team. Knows: how to use our program. Does not
 > know: what a backup is, where ours are kept, or who checks them.
 
-**Why.** Evidence: tested on readers. The right amount of explanation depends on
-the reader. In one study, students read a biology text in one of two versions.
-The full version spelled out the connections between its ideas, and the sparse
-version left them out. [8][11]
+**Why.** Evidence: tested on readers. The right amount of explanation depends
+on the reader. In one study, 56 students aged 10 to 15 read a text about heart
+disease in one of four versions. The full version spelled out the connections
+between its ideas. The sparse version left them out, and it was about a third
+shorter. [11]
 
-Students who knew less about biology learned more from the full version.
-Students who knew more did best with the sparse version. [8][11]
+Students who knew less about the heart did better with the full version. They
+remembered less of the sparse version, and reading it changed their picture of
+the topic less. [11]
 
-The same switch appears across many kinds of teaching material, and it is
+Students who knew more showed a split result. On questions about single facts,
+they too did a little better with the full version, though that difference was
+not a reliable one. On questions that needed two ideas to be joined, or a
+problem to be solved, they did better with the sparse version. The authors'
+explanation is that the gaps made these students use what they knew. [11]
+
+A similar switch appears across many kinds of teaching material, and it is
 called the *expertise reversal effect*. [8]
 
 So no version of a text is best for everyone. A version can only be best for a
@@ -180,13 +188,19 @@ at all. A reader who knows more can skip a block, if a label shows them where it
 is.
 
 Without a label, the reader who knows more also pays. Text that repeats what a
-person knows is hard to ignore. In the biology study of practice 1, students
-who knew more learned less from the full version. [8][11]
+person knows is hard to ignore. In the heart-disease study of practice 1,
+students who knew more answered the deeper questions less well after the full
+version. Its authors warn that writing which spells out too much keeps readers
+from thinking for themselves. [8][11]
 
-A later study suggests that this cost is narrow. It gave a full version and a
-sparse version to 143 students. Only one group did better with the sparse
-version: students who knew the topic well but were weaker readers. The authors
-advise writers to make the connections in a text plain to see. [12]
+A later study suggests that this cost is narrow. It gave 143 college students a
+full version or a sparse version of a text about how cells divide. It also
+tested how well each student read in general. Among the students who knew more,
+only the weaker readers did better with the sparse version. The stronger
+readers did better with the full version. [12]
+
+That study used a single text, as its authors point out. They advise writing a
+text to fit what its readers already know. [12]
 
 No study in the list tested labels. The label is a reasoned step.
 
@@ -241,14 +255,18 @@ section.
 > copies. Each month we open one copy to check that it works.
 
 **Why.** Evidence: tested on readers. A topic helps most when it comes first. In
-four studies, people heard a passage that was hard to follow without knowing its
-topic. People who were told the topic before the passage understood more and
-remembered more. People who were told the topic after the passage did much
-worse. [10]
+four studies, people heard a passage that was hard to follow without knowing
+what it was about. Some were told the topic before the passage, some after it,
+and some not at all. [10]
 
-The passages were written to be vague, so expect a smaller effect on normal
-text. The studies tested whole passages. Doing the same for each section is a
-reasoned step.
+In one of the studies, the passage described washing clothes without naming it.
+People who were told the topic first recalled about 6 of its 18 ideas. People
+who were told the topic afterwards recalled fewer than 3. That was no better
+than the people who were never told. [10]
+
+The passages were written to be vague, and people heard them once and did not
+read them. So expect a smaller effect on normal text. The studies tested whole
+passages. Doing the same for each section is a reasoned step.
 
 ### 5. Start each sentence with the known and end with the new
 
@@ -437,10 +455,14 @@ missing.
 > from Tuesday.
 
 **Why.** Evidence: tested on readers. Researchers made the full version of a
-text by doing the things this practice lists. They replaced pronouns with nouns,
-and they added connecting words and headings. Readers who knew less about the
-topic learned more from the full version. How well the parts of a text are
-connected is called its *cohesion*. [8][11][12]
+text by doing the things this practice lists. They replaced pronouns with
+nouns. They added connecting words, headings and sentences that state the
+theme. How well the parts of a text are connected is called its *cohesion*.
+[11][12]
+
+Readers who knew less about the topic gained from the full version. In one
+study, on questions that needed two ideas to be joined, they got about twice as
+many answers right. [12]
 
 A missing connection costs time even between two simple sentences, as the beer
 test of practice 5 shows. [9]
@@ -542,7 +564,8 @@ behind the guide is weak.
 The sources were not found by a full search of the research. The list began as
 well-known papers on memory and reading that came up in a conversation. Each
 paper was then looked up and its details were checked. One more paper, source
-12, was added because another source pointed to it.
+12, was added because another source pointed to it. Sources 10, 11 and 12 were
+first known only from summaries, and were later read in full from copies.
 
 Evidence against the practices was not searched for. Source 12 is the one case
 where a later study narrowed an earlier one. A reader should treat the list as
@@ -590,14 +613,15 @@ Each practice has one of four labels, and the label is repeated in its Why.
 Each record gives the evidence label, the sources and the main limit.
 
 **1. Pick one reader and write down what they know.** Evidence: tested on
-readers. Sources: McNamara and others [11], as reported by Kalyuga and others
-[8]. Limit: source 11 was not read at all, and the note with two lists is a
+readers. Sources: McNamara and others [11], and Kalyuga and others [8]. Limits:
+the study used one text and 56 students, and the note with two lists is a
 reasoned step.
 
 **2. When readers differ, write for the one who knows less.** Evidence: tested
 on readers, and reasoned for the label. Sources: Kalyuga and others [8],
-McNamara and others [11], and O'Reilly and McNamara [12]. Limit: source 12 is
-known here only through its title and one student's summary.
+McNamara and others [11], and O'Reilly and McNamara [12]. Limit: source 12 used
+a single text, and the two studies measured the cost to readers who know more
+in different ways.
 
 **3. Ask someone who was not there to read the draft.** Evidence: reasoned.
 Sources: Camerer and others [14], and Clark and Brennan [13]. Limits: source 14
@@ -605,8 +629,9 @@ tested people predicting company earnings. Source 13 sets books and other
 one-way writing aside, so applying it to a document goes beyond the paper.
 
 **4. Say the topic and the main point first.** Evidence: tested on readers.
-Source: Bransford and Johnson [10]. Limits: only the abstract was read, and the
-passages were written to be vague.
+Source: Bransford and Johnson [10]. Limits: the passages were written to be
+vague, and people heard them and did not read them. In the first study the
+help was a picture, not a topic.
 
 **5. Start each sentence with the known and end with the new.** Evidence:
 tested on readers. Source: Clark and Haviland [9]. Limit: the tests used pairs
@@ -633,9 +658,10 @@ DeStefano and LeFevre [15]. Limit: only the abstract of source 15 was read.
 Sources: Cowan [3], and Ericsson and Kintsch [5]. Limit: source 5 was read only
 through another person's summary.
 
-**11. Say how ideas connect.** Evidence: tested on readers. Sources: Kalyuga
-and others [8], McNamara and others [11], O'Reilly and McNamara [12], and Clark
-and Haviland [9]. Limit: sources 11 and 12 were not read directly.
+**11. Say how ideas connect.** Evidence: tested on readers. Sources: McNamara
+and others [11], O'Reilly and McNamara [12], and Clark and Haviland [9]. Limit:
+in source 12, readers who knew less gained on one kind of question and not on
+the other.
 
 **12. Spend words on what is new, and do not compress.** Evidence: reasoned.
 Sources: Shannon [16], Levy and Jaeger [18], and Jaeger [19]. Limit: none of
@@ -657,6 +683,10 @@ says that added words cost the reader who knows more.
 The guide settles this in two ways. First, practice 1 decides: add words for
 the reader you named, not for every reader. Second, practice 2 asks for labels,
 so that a reader who knows more can skip a block. Neither answer was tested.
+
+The authors of source 11 name the same risk. They write that writers often
+underestimate their readers. A text that spells out too much, they say, is
+annoying, and it also stops readers from working on what it says. [11]
 
 ### Where this guide breaks its own practices
 
@@ -693,12 +723,16 @@ Five things were left out on purpose.
   project's rules set a limit of 30 words, taken from plain-language practice.
 - **The reading grade as a practice.** A reading grade is a score worked out
   from the length of sentences and the length of words. No source in the list
-  supports it as a measure of understanding. The section on limits below gives
-  this guide's score.
-- **Sparse text for the reader who knows more.** One study found that some
-  readers who know more learn more when they must fill gaps themselves. A later
-  study found this for only one group. The finding is too narrow to turn into a
-  practice of its own. [11][12]
+  supports it as a measure of understanding, and one source counts against it.
+  In that study, the full version scored more than a grade harder than the
+  sparse version, because stating connections makes sentences longer. Yet the
+  full version was the one that helped more groups of readers. The section on
+  limits below gives this guide's score. [12]
+- **Sparse text for the reader who knows more.** One study found that readers
+  who know more understand a text more deeply when they must fill gaps
+  themselves. A later study found a gain from sparse text only among weaker
+  readers. The finding is too narrow to turn into a practice of its own.
+  [11][12]
 - **Speech with pictures.** Teaching studies found that a spoken explanation
   with a picture can beat a written one. That does not apply to a written
   document. [7]
@@ -709,8 +743,8 @@ Five things were left out on purpose.
 
 Six limits apply to the guide as a whole.
 
-- **Reading depth.** The sources were read through a tool that returns parts
-  of a page. Eight sources were read only as an abstract or as another person's
+- **Reading depth.** The sources were read through a tool that returns parts of
+  a page. Five sources were read only as an abstract or as another person's
   summary, or not at all. The reference list marks how each one was read.
 - **Numbers.** The figures in the guide come from those parts and summaries.
   One source is a scan in which some numbers were hard to read. Check a figure
@@ -725,7 +759,8 @@ Six limits apply to the guide as a whole.
   which uses words per sentence and syllables per word. The text before the
   appendices scored below grade 6, against a target of grade 10 or below. A low
   score shows short sentences and short words. It does not show that the guide
-  is understood.
+  is understood. Short sentences can also hide connections, which works against
+  practice 11.
 - **No test of the guide itself.** Nobody has measured whether writers who use
   this checklist are understood better.
 
@@ -921,19 +956,19 @@ page.
     of Verbal Learning and Verbal Behavior*, 11(6), 717–726. No free copy was
     found.
     [A record of the paper](https://www.scilit.net/publications/040ac601d25073bdd60cbd5b850f2931).
-    Read: the abstract only, as an index page gives it.
+    Read: the full text, from a scanned copy.
 11. McNamara, D. S., Kintsch, E., Songer, N. B., and Kintsch, W. (1996). "Are
     Good Texts Always Better? Interactions of Text Coherence, Background
     Knowledge, and Levels of Understanding in Learning From Text." *Cognition
     and Instruction*, 14(1), 1–43. No free copy was found.
     [The publisher's page for the paper](https://doi.org/10.1207/s1532690xci1401_1).
-    Read: nothing directly. Its findings are taken from the account in source
-    8.
+    Read: the full text, from a scanned copy. The numbers were read by a
+    program from the scan, so check them against the paper.
 12. O'Reilly, T., and McNamara, D. S. (2007). "Reversing the Reverse Cohesion
     Effect: Good Texts Can Be Better for Strategic, High-Knowledge Readers."
     *Discourse Processes*, 43(2), 121–152. No free copy was found.
-    [A student's summary of the paper](https://eng574research.blogspot.com/2011/02/eng-574-reversing-reverse-cohesion.html).
-    Read: that summary only.
+    [The publisher's page for the paper](https://doi.org/10.1080/01638530709336895).
+    Read: the full text, from a copy of the paper.
 13. Clark, H. H., and Brennan, S. E. (1991). "Grounding in Communication." In
     L. B. Resnick, J. M. Levine and S. D. Teasley, editors, *Perspectives on
     Socially Shared Cognition*, pages 127–149. American Psychological
