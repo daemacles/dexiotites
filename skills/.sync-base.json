@@ -4,8 +4,8 @@
     "sha256": "eae39d98d9707d14141a13e3786d60cf5e4260651c8840ca563fa6a882cad22e"
   },
   "dex-baseline-findings": {
-    "account_updated_at": "2026-12-12T04:31:27.100342Z",
-    "sha256": "8b3fd226bb0b39e633f250bd07d02a4937221056414ebd6cdab2ffd288c9ede0"
+    "account_updated_at": "2026-12-14T05:19:08.240301Z",
+    "sha256": "7b866a1de4f5226f82435ccc0bc64761759063840ca66e0aee062f0c5f8cd034"
   },
   "dex-code-review": {
     "account_updated_at": "2026-12-09T03:12:57.832267Z",
@@ -19,6 +19,10 @@
     "account_updated_at": "2026-12-12T04:46:14.680329Z",
     "sha256": "ed921551ed95f63a709b2a257a4625fa8bc8fa4f0d946701b59cb2a7d1b29c3f"
   },
+  "dex-new-issue": {
+    "account_updated_at": "2026-12-14T05:19:00.568937Z",
+    "sha256": "cea05737c9ef86d4d5cbb63ced203267ad78c3ada738007dde3f2e5687b2ff34"
+  },
   "distill-learnings": {
     "account_updated_at": "2026-12-11T05:38:04.227470Z",
     "sha256": "be20a901f615df4495ed61220e566d69a20069658d2e428394dda4642777a337"
@@ -28,8 +32,8 @@
     "sha256": "35a8f8583a121d301821cf87ce665d942d4281d9a72c8a6486cf3236804ddc9a"
   },
   "distill-spec": {
-    "account_updated_at": "2026-12-05T12:14:50.178065Z",
-    "sha256": "5591984b13af61d31673d498af595237c9d0705ff08af39e5886aad71ce656fe"
+    "account_updated_at": "2026-12-14T05:39:33.573650Z",
+    "sha256": "7d388f887b4df552ff6370a01f5922941dc0f3a8d57d35691b895b88c0f28c21"
   },
   "fix-escaped-defect": {
     "account_updated_at": "2026-12-05T11:39:18.611327Z",
