@@ -47,7 +47,7 @@ quality (`VOICE`) > verification (`CHECK`).
   a shared `LEARNINGS.md`.
 - `PROC-2`: Require `<dest_dir>` before writing. When omitted, use upward-only
   discovery solely to suggest candidates, then stop and wait for confirmation.
-- `PROC-3`: By default, present a concise proposed outline (new file) or
+- `PROC-3`: By default, present a proposed outline (new file) or
   in-place merge plan (existing file) — listing additions, merges, tightening,
   applicability scoping, and explicit justification for any new section or
   restructuring — then **stop and wait for the user's reply**. Skip this pause
@@ -102,7 +102,7 @@ quality (`VOICE`) > verification (`CHECK`).
 7. **Update the ledger (`LEDGER-7`), then verify and report (`CHECK-n`).** Run
    all checks on `<dest_dir>/LEARNINGS.md`, scan it for leaked
    project/model/code strings, confirm the current workspace repository was
-   untouched, and report concisely to the user.
+   untouched, and report to the user (`CHECK-4`).
 
 ## Requirements
 
@@ -241,7 +241,8 @@ Revision 7, 2026-12-11.
   any finding and re-run checks after the final edit.
 - `CHECK-3`: Re-read `<dest_dir>/LEARNINGS.md` (or confirm clean line/word
   metrics) and verify `git status` shows no unintended edits in the project.
-- `CHECK-4`: Report concisely: target path, summary of items added, merged,
+- `CHECK-4`: Report in whole sentences, few points and each stated in full:
+  target path, summary of items added, merged,
   tightened, or retired, justification for any new section or restructuring,
   the ledger's new revision, every item of another project that was changed or
   disputed, and verified check counts.

@@ -53,8 +53,8 @@ without recall (AUD) > true to the records (EVID) > coverage (CONT) > form
 5. **Write the part** to the requirements below, appended after the last part.
 6. **Check it** against the checklist at the end, then save and commit (PROC-3,
    FORM-3).
-7. **Tell the user** in a few lines: the part's span, where it is, and the
-   commit.
+7. **Tell the user** in a few whole sentences: the part's span, where it is,
+   and the commit.
 
 ## Requirements
 

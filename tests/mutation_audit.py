@@ -524,6 +524,8 @@ MUTATIONS: list[dict] = [
          file="README.md", old="| `cargo clippy --all-targets -- -D missing_docs` and", new="| `cargo clippy -- -D missing_docs` and"),
     dict(id="lint-config-renamed", why="a lint config is renamed; installer, README and guide still use the old name",
          file="instructions/lint/luarc-docs.json", rename="instructions/lint/luarc.json"),
+    dict(id="writing-rules-not-installed", why="the rules for writing to a person are left out of AGENTS.md",
+         file=INSTALL, old="    sections = (CORE_SECTION, WRITING_SECTION, ", new="    sections = (CORE_SECTION, "),
     dict(id="summary-shows-the-wrong-flag", why="the feature summary shows the flag for the state a feature is already in",
          file=INSTALL, old="off_flag if on else on_flag", new="on_flag if on else off_flag"),
     dict(id="no-jim-ignored", why="--no-jim leaves the personal instructions installed",
@@ -725,6 +727,8 @@ CAUGHT_BY: dict[str, str] = {
     "guide-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "readme-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "lint-config-renamed": "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "writing-rules-not-installed":
+        "test_install.TestWritingRules.test_every_install_carries_the_writing_rules_after_the_engineering_rules",
     "summary-shows-the-wrong-flag":
         "test_install.TestFeatureSummary.test_a_default_install_shows_each_feature_with_the_flag_that_changes_it",
     "no-jim-ignored":

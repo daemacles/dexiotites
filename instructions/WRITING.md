@@ -5,7 +5,9 @@ This guide holds the rules for documents a person reads. It is installed at
 
 - a README, a retrospective, a decision record, a hand-off note or a report;
 - the text of an issue or a pull request;
-- a message that a tool prints for a person.
+- a message that a tool prints for a person;
+- a report of finished work, a plan or a question that an agent writes to a
+  person in a session (section 12).
 
 Code comments have their own guide, `docs/COMMENTING.md`. Its section on voice
 and this guide follow the same idea and do not conflict.
@@ -35,6 +37,9 @@ understand it, and can act on it.
 - **Write for a reader with a small working memory.** A person holds about four
   unfamiliar things at once. Every code name, number, path, unexplained term and
   aside in a sentence takes one of those places.
+- **The reader has only the page.** A reader was not in the session that
+  produced the text. A person who was there no longer holds its details. What
+  the page does not say, the reader does not have.
 - **The document must work read straight through.** A tired reader, or one
   working in a second language, does not skim well. Nothing may make sense only
   after the reader has jumped ahead.
@@ -52,6 +57,16 @@ understand it, and can act on it.
 - **A table for a comparison.** Use one when several things are compared on the
   same attributes, or when more than three numbers belong together.
 - **A heading names one topic,** in the words the reader would search for.
+- **Context before every block.** Before a table, a list, a code block or a
+  figure, one sentence says what it is and what to look for in it. Context
+  given after the block comes too late: the reader has already read the block
+  without knowing what it was for.
+- **A table cell holds a word, a number or a short phrase.** When the cells
+  need sentences, the table is hiding paragraphs. Write each row as a short
+  paragraph with a label for each part. A table of sentences cannot be read on
+  a narrow screen, and it pushes the writer to cut each cell short.
+- **Group a long list.** A list of more than about five items gets
+  sub-headings, or is split, so that the reader holds one group at a time.
 
 ## 3. Sentences
 
@@ -72,6 +87,18 @@ understand it, and can act on it.
 7. **State a finding literally.** A figure of speech or a slogan makes the
    reader translate it back. Write "report the quantity the reader pays for, not
    a share of it", not "a share is not a volume".
+8. **Start with what the reader has, and end with what is new.** Open a
+   sentence with the thing already introduced, and put the new fact after it. A
+   sentence that opens with something new leaves the reader holding it until
+   its anchor arrives.
+9. **Spend words where the idea is new.** A familiar step needs few words. A
+   new idea, an unfamiliar name or a surprising result needs more: what it is,
+   then what follows from it. Do not give it one clause between commas.
+10. **Write whole sentences.** Keep the verbs, the articles and the connecting
+    words. No arrows, no chains such as *build/test/deploy*, no shorthand such
+    as *w/* or *vs*, and no row of nouns in place of a sentence. Compressed
+    text is quick to write and slow to read, and the reader cannot ask what
+    was meant.
 
 ## 4. Words
 
@@ -79,13 +106,18 @@ understand it, and can act on it.
   *commence* and *prior to*. Keep a technical term where the reader's field
   makes it the clearer word.
 - **Cut filler:** *to*, not *in order to*; *because*, not *due to the fact
-  that*; *if*, not *in the event that*.
+  that*; *if*, not *in the event that*. Filler is a phrase that carries
+  nothing. A word that says how two ideas connect, or what a name refers to,
+  is not filler: keep it.
 - **One term for one thing.** Repeat the term. A second word for the same thing
   makes the reader check whether it means something else.
 - **Define a term once, where the reader first meets it.** When a term is used
   in several sections, collect the definitions in a glossary. A term used only
   once is written out in full and not defined.
 - **Expand an acronym the first time.**
+- **Say it again after a gap.** When a term or a name returns in a later
+  section, repeat in a few words what it is. A glossary is a backup. It is not
+  the first place a reader should have to look.
 
 ## 5. Numbers and evidence
 
@@ -111,6 +143,13 @@ understand it, and can act on it.
   renumber. Mark a removed item as removed, because other files and messages
   cite the number.
 - **Name a file by its path from the project root.**
+- **Every reference resolves on the page.** A pronoun, "the earlier fix", "as
+  discussed" and "the usual check" each need something on the page that they
+  point to. Words that point into the conversation, or into the writer's
+  memory of the work, point at nothing for the reader.
+- **Explain in the sentence, and link for checking.** The reader must be able
+  to follow the text without opening a link. A link or a path lets them verify
+  a statement, or read further.
 
 ## 7. Summaries
 
@@ -197,6 +236,65 @@ What changed: the sentence of 51 words became three. The code names moved to
 the record. The reader learns what was done and what it achieved before
 meeting a name.
 
+A second case: a report at the end of a task. The first version is short and
+every word in it is true. It is also written for someone who watched the work.
+
+Before:
+
+> Fixed flaky `test_sync` (race in `flush()` -> added lock, `store.py:212`).
+> Also bumped timeout 5->30s per earlier discussion; CI green. `T14` unblocked.
+
+After:
+
+> **The sync test now passes every time.** It used to fail about one run in
+> ten, because two threads could write to the store at the same moment. I
+> added a lock around that write. The change is in the function `flush()`, in
+> `store.py`.
+>
+> I also raised the test's time limit from 5 to 30 seconds, as you asked when
+> the build server was slow. The full test suite passes on the build server.
+> The next task, exporting the store, was waiting for this fix and can start.
+
+What changed: the result comes first. Each name arrives with what it is. The
+arrow and the brackets became sentences that state the cause. "Earlier
+discussion" and "`T14`" pointed into the session; the page now says what they
+were. The text is longer and takes less time to read.
+
+## 12. Messages to a person in a session
+
+A report of finished work, a plan shown for approval and a question are
+documents too. Their reader is often returning from other work, and is reading
+on a small screen.
+
+- **Open with the result, or with the decision that is needed.** Then give
+  what the reader needs in order to trust it or act on it.
+- **Introduce each name as if for the first time.** The reader did not watch
+  the work. A file, a function, a test, a ticket, and a label you made up along
+  the way each get a few words the first time they appear in the message.
+- **Short means few points, not few words.** Leave out what the reader does
+  not need. State in full what remains. Three points in whole sentences are
+  read faster than eight in fragments.
+- **A question stands alone.** Say what was found, what the choices are and
+  what each one leads to, so that it can be answered without reading anything
+  else.
+- **Say what was not done and what was not checked,** in the same plain
+  sentences.
+
+## 13. The cold-read check
+
+A writer cannot see the gaps in their own text. What the writer knows, they
+cannot stop knowing, and trying harder does not help. So the check is done by
+a reader who has nothing but the page.
+
+The `dex-cold-read` skill has the steps. A fresh agent is given only the
+document and one sentence about who the reader is. It lists every term and
+reference it cannot resolve, every sentence it had to read twice, and what it
+would do after reading. The writer then repairs the document, not the reader's
+understanding.
+
+Run it on a document that others will rely on: a README, a retrospective, a
+report or a guide. A two-line reply does not need it.
+
 ## Where the numbers come from
 
 Each number is stated here once. None is taken from the text of a standard, and
@@ -209,6 +307,7 @@ following them is not a claim to conform to one.
 | Maximum sentence length | 30 words | The same |
 | Sentences in a paragraph | 5 | The same |
 | Code names in a sentence | 2 | A default of this project, from the working-memory limit |
+| Items in a list before it is grouped | about 5 | A default of this project, from the upper end of the same limit |
 
 <!-- dexiotites:repo-only -->
 ## References (for the human reader)

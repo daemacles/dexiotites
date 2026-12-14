@@ -63,7 +63,7 @@ def imports(*lines: str, begin: str = "") -> str:
 
 
 
-PORTABLE_SKILLS = ["annotate-code", "dex-baseline-findings", "dex-code-review", "dex-dataviz", "dex-distill-learnings", "dex-new-issue", "distill-spec",
+PORTABLE_SKILLS = ["annotate-code", "dex-baseline-findings", "dex-code-review", "dex-cold-read", "dex-dataviz", "dex-distill-learnings", "dex-new-issue", "distill-spec",
                    "fix-escaped-defect", "write-retrospective"]
 
 
@@ -1450,6 +1450,28 @@ class TestLanguages(InstallTestCase):
         bad = self.install(proj, "--lang", "Cobol")
         self.assertEqual(bad.returncode, 2)
         self.assertIn("unknown language: Cobol", bad.stderr)
+
+
+class TestWritingRules(InstallTestCase):
+    """The rules for writing to a person are in every project's always-loaded block."""
+
+    def test_every_install_carries_the_writing_rules_after_the_engineering_rules(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        agents = (proj / "AGENTS.md").read_text()
+        block = agents.split("<!-- dexiotites:begin", 1)[1].split("<!-- dexiotites:end -->", 1)[0]
+        self.assertIn("## Writing for the Person", block)
+        for rule in ("Ground every reference", "Do not compress", "dex-cold-read"):
+            self.assertIn(rule, block)
+        self.assertLess(block.index("## Engineering Practice"), block.index("## Writing for the Person"))
+        self.assertTrue((proj / ".agents/skills/dex-cold-read/SKILL.md").is_file())
+        self.assertIn("## 13. The cold-read check", (proj / "docs/WRITING.md").read_text())
+
+    def test_the_agentic_section_still_follows_when_it_is_on(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        self.assertEqual(self.install(proj, "--with-agentic").returncode, 0)
+        agents = (proj / "AGENTS.md").read_text()
+        self.assertLess(agents.index("## Writing for the Person"), agents.index("## Agent-Run Engineering"))
 
 
 class TestFeatureSummary(InstallTestCase):

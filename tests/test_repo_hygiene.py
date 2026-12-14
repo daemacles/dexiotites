@@ -136,6 +136,8 @@ class TestRepoHygiene(unittest.TestCase):
                 f"{skill_md} holds a whole script in a code block; keep it in scripts/ instead",
             )
             for name in sorted(set(SCRIPT_NAMED_RE.findall(text))):
+                if (LINT_DIR / name).is_file():
+                    continue        # a gate script the installer puts in the project's scripts/
                 self.assertTrue(
                     (skill_md.parent / "scripts" / name).is_file(),
                     f"{skill_md} names scripts/{name}, which is not in {skill_md.parent / 'scripts'}",

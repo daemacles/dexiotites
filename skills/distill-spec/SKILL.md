@@ -274,8 +274,8 @@ the delivery message.
    `SPEC-smaug-lid.md`). Set the high-water mark on the **Distilled from** line
    to the last turn you read.
 3. **Send or link the file.**
-4. **Write the reply.** Keep it to a few lines, and don't paste the spec into
-   the chat. Cover:
+4. **Write the reply.** Keep it to a few points, each a whole sentence, and
+   don't paste the spec into the chat. Cover:
    - the requirement count, broken down by MUST, SHOULD and MAY;
    - the defaults you took;
    - the open issues that remain;

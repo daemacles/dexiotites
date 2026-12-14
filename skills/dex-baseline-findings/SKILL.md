@@ -78,8 +78,8 @@ form (FORM).
 6. **Write the report** in the form below, appended after the last report.
 7. **Check it** against the checklist at the end, then save and commit (PROC-2,
    FORM-3).
-8. **Tell the user** in a few lines: where the report is, the baseline commit,
-   and how many findings of each kind it holds.
+8. **Tell the user** in a few whole sentences: where the report is, the
+   baseline commit, and how many findings of each kind it holds.
 9. **Offer to send it upstream.** The reader takes reports as issues on the
    dexiotites repository; the `dex-new-issue` skill gives the command and what
    a public issue may hold. The issue carries the report's

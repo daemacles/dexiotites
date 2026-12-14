@@ -1151,7 +1151,85 @@ It is one project and one spec; the gaps are reported, not measured.
   search for an existing issue. Whether the agent loaded the skill unprompted
   is not known.
 
+### E35. Writing for a person: grounding, compression and the cold read
+
+2026-12-13. The maintainer finds text written by models dense and hard to
+read: short, full of names that are not explained, and pointing at things only
+the session saw. A chat in his project had gathered 26 sources on working
+memory, reading and information density. They were read here, and the
+installed text was compared with them. Sixteen were read in full or in large
+part, four as an abstract or a summary, and three could not be opened (Miller
+1956, Sweller 1988, DeStefano and LeFevre 2007).
+
+**What the sources support.**
+
+- **Writing moves the cost to the writer.** In a written medium the reader
+  cannot cheaply repair a misunderstanding, so the writer must (Clark and
+  Brennan, 1991).
+- **Spread information, and add words where it is dense.** A limited channel
+  carries best when information is even; speakers insert an optional word
+  where a stretch would carry too much (Jaeger, 2010). English is about 75%
+  redundant, and the redundancy corrects errors (Shannon, 1951).
+- **A reference needs an antecedent the reader holds.** Without one the reader
+  must build a bridge, which measurably slows comprehension (Clark and
+  Haviland, 1977).
+- **Context given after a passage does much less than context given before**
+  (Bransford and Johnson, 1972, from its abstract).
+- **About three to five chunks are held at once** (Cowan, 2001 and 2010).
+- **Effort does not remove the writer's blind spot.** Neither incentives nor
+  feedback removed the curse of knowledge (Camerer, Loewenstein and Weber,
+  1989).
+
+These are laboratory studies of people reading and speaking. None studied
+text written by a model. Applying them here is an inference.
+
+**What was wrong in dexiotites.**
+
+- The writing guide covered documents, and nothing always loaded covered an
+  agent's own reports, plans and questions.
+- Every pressure pointed toward shorter text. Four skills told the agent to
+  report "concisely" or "in a few lines". No rule said when to add words.
+- No rule kept the session out of the document.
+- `docs/LEARNINGS.md` passed the advisory score with no findings, and the
+  maintainer still had to ask for a table of sentences to be unpacked.
+
+**What changed.**
+
+- A third always-loaded section, `AGENTS-writing-section.md`, with four
+  rules. It costs every session about 190 words. That price was accepted
+  because a guide read once is lost when a session is summarized (E33).
+- `WRITING.md` gained rules for grounding, for the order of given and new,
+  for spending words on what is new, for whole sentences, for context before
+  a block, for table cells and for grouping a list. Section 12 covers
+  messages in a session and section 13 the cold read. Existing section
+  numbers were kept.
+- The four skills now ask for few points, each stated in full.
+- A new skill, `dex-cold-read`, runs a fresh reader on the document alone.
+  It follows from the last finding above: the check must not depend on the
+  writer.
+
+**Not verified.** The claim that a link costs the reader more than a gloss in
+the sentence rests on DeStefano and LeFevre, which could not be opened. No
+agent has yet written under the new rules, and `dex-cold-read` has not been
+run.
+
+**Deferred, as issues 6, 7 and 8 on the repository:** a description of each
+project's reader, new counts for the advisory score, and the sources in the
+guide's reference list.
+
 ## 4. Open threads
+
+**Deferred from the work on writing for a person (E35)**
+
+Each is an open issue on the repository, so that it cannot be lost with a
+session. Say "take in issue N" to a session in this repository.
+
+- **Issue 6:** let a project describe its reader, so that agents write for
+  that reader.
+- **Issue 7:** new advisory counts for compressed prose in
+  `check_prose_load.py`.
+- **Issue 8:** give the writing guide's new rules their sources, and open the
+  three sources that could not be read.
 
 **From issue 2 (E20)**
 - **An indented paragraph that is not under a list item passes at any length

@@ -126,6 +126,8 @@ TEMPLATE = Path("instructions") / "AGENTS-commenting-section.md"
 # The commenting section is not listed: it is `TEMPLATE`, and always comes first in the block.
 CORE_GUIDES = ("COMMENTING.md", "SOFTWARE-ENGINEERING.md", "WRITING.md")
 CORE_SECTION = Path("instructions") / "AGENTS-engineering-section.md"
+# How to write to a person. Installed in every project, after the engineering section.
+WRITING_SECTION = Path("instructions") / "AGENTS-writing-section.md"
 AGENTIC_GUIDES = ("AGENTIC-ENGINEERING.md", "AGENT-HARNESSES.md")
 AGENTIC_SECTION = Path("instructions") / "AGENTS-agentic-section.md"
 
@@ -307,6 +309,8 @@ SKILL_RULES = {
     "dex-new-issue": SkillRule(),
     "fix-escaped-defect": SkillRule(),
     "dex-code-review": SkillRule(),
+    "dex-cold-read": SkillRule(needs="a subagent tool when one is present, and asks you to run the "
+                                     "reader's prompt in a new session when it is not"),
     "dex-dataviz": SkillRule(),
     "prompt-lint": SkillRule(personal=True, needs="the Google Drive connector to read the prompting "
                                                   "guide, and its embedded checklist without it"),
@@ -1468,7 +1472,7 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     with_jim = (with_jim or bool(manifest.get("with_jim"))) and not no_jim
     with_agentic = (with_agentic or bool(manifest.get("with_agentic"))) and not no_agentic
     guides = (*CORE_GUIDES, *(AGENTIC_GUIDES if with_agentic else ()))
-    sections = (CORE_SECTION, *((AGENTIC_SECTION,) if with_agentic else ()))
+    sections = (CORE_SECTION, WRITING_SECTION, *((AGENTIC_SECTION,) if with_agentic else ()))
     skills, excluded = choose_skills(source, manifest, skills or [], no_skills or [], with_jim)
     legacy = has_legacy_project_file(project)
     rules = [*([PROJECT_RULE] if legacy else []), *([JIM_RULE] if with_jim else [])]

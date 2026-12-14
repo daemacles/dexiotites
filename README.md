@@ -472,9 +472,19 @@ that carries five code names and two asides is not read.
 
 - **What it covers:** knowing the reader, structure, sentences, words, numbers
   and evidence, references, summaries, rules, and the messages a tool prints.
-- **How an agent reaches it:** the "Truth lives in files" rule in `AGENTS.md`
-  tells it to read the guide before writing a document for a person. No rule
-  was added: both sections are at their limit of eight.
+- **How an agent reaches it:** a block of four rules in `AGENTS.md`, "Writing
+  for the Person", is loaded in every session. It covers the agent's own
+  reports, plans and questions as well as documents: result first, ground
+  every reference, do not compress, and cold-read a document that matters. A
+  guide read once is lost when a long session is summarized; these four rules
+  are not.
+- **Against compression:** a model's text is often short and hard to read. The
+  guide says when to spend words: on a new idea, when a term returns after a
+  gap, and before every table, list or code block. A table cell holds a word
+  or a phrase; rows that need sentences become labelled paragraphs.
+- **The cold-read check:** the `dex-cold-read` skill gives the document alone
+  to a fresh agent, which lists what it cannot resolve. A writer cannot find
+  those gaps by trying harder, so the check does not rely on the writer.
 - **The advisory score:** `python3 scripts/check_prose_load.py .` counts five
   rules a script can count and prints each file's average sentence length. It
   reads `README.md` and the Markdown files directly in `docs/`. It always exits
@@ -734,9 +744,9 @@ ones need `--with-jim`, and `--no-skill` leaves out any other but
 installed, and any agent can load it, but it may stop at the step that needs
 them. The installer prints a note naming those tools whenever it installs or
 updates such a skill; the External requirements column below says the same.
-Eight skills work in any agent: `annotate-code`, `write-retrospective`,
+Nine skills work in any agent: `annotate-code`, `write-retrospective`,
 `dex-baseline-findings`, `dex-distill-learnings`, `dex-new-issue`,
-`fix-escaped-defect`, `dex-code-review` and `dex-dataviz`.
+`fix-escaped-defect`, `dex-code-review`, `dex-cold-read` and `dex-dataviz`.
 
 ### Portable / project skills
 
@@ -754,6 +764,7 @@ Code, Claude Desktop). Installed in every project:
 | `dex-new-issue` | Reports a fault in an installed dexiotites file, or requests a feature, as an issue on this repository: what was observed, on which installed commit, and what was expected. Shows the user the text first, keeps private things out, and never patches the installed copy. See [Reporting a fault or a suggestion](#reporting-a-fault-or-a-suggestion). | The GitHub command-line tool `gh`, signed in (optional; without it the skill hands the user the text to file). |
 | `fix-escaped-defect` | Handles a bug that got past the project's checks, in a fixed order: reproduce it, classify where it entered and which check missed it, add a check for that class of bug and see it fail, then fix. Carries out `SOFTWARE-ENGINEERING.md` section 7. | The project's own test, build and lint commands. Git, for the record in the commit message (optional). |
 | `dex-code-review` | Reviews a code change against the project's own checks, written standards and stated intent, in three passes that are kept apart. Every finding is verified by a run or a traced read before it is reported, and the report says what was not checked. Read-only; it posts nothing without approval. Also covers acting on a review. See [Code review](#code-review). | `git`. `gh` (optional; to read or comment on a pull request). A subagent tool (optional; the passes then run one after another). The `fix-escaped-defect` skill (optional; for a finding that shows a gap in the checks). |
+| `dex-cold-read` | Tests whether a document for a person can be read without the session that produced it. A fresh reader that has only the page lists every term and reference it cannot resolve, every sentence it read twice, and what it would do next; the writer then repairs the document. See [Writing for a person](#writing-for-a-person). | A subagent tool (optional; without one the skill gives the user the reader's prompt to run in a new session). |
 | `dex-dataviz` | Draws plots of data, diagrams (data flow, protocols, state machines, processes) and figures of mathematical ideas in one visual language: Paul Tol's colour schemes, Computer Modern type, fixed line weights and diagram shapes. Sets what a figure may not do to its data, and checks colours and typefaces with `scripts/dexviz.py` before the figure is looked at and delivered. See [Figures and diagrams](#figures-and-diagrams). | Python 3.9+ with matplotlib 3.6+ (for plots and mathematical figures). Graphviz `dot` and `rsvg-convert` (optional; for graph and state machine diagrams). Mermaid's `mmdc` (optional; for sequence diagrams). The Latin Modern or CMU typefaces installed (optional; matplotlib carries its own Computer Modern, the diagram programs warn and use another typeface without them). |
 
 ### Personal workflow & maintenance skills
