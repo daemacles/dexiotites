@@ -1,9 +1,13 @@
+<!-- [Jim] this is an example of how I'll put comments into this doc. Unless specicified, comments refer to the following paragraph or reasonable new-line break. Ellipsis etc. should be interpreted as "no comment" for the corresponding text range. -->
+
 # Writing for Humans
+<!-- [Jim] My comments here are written immediately as I read through the document. A comment might already be addressed by you later on, so my comments should be taken as feedback from a fresh reader that hasn't gone through the entire document; that a comment represents confusion or ambiguity at the point its made, and a goal of this document is to be as confusion free as possible during a straight through reading  -->
 
 This guide is a checklist for writing about hard topics so that people can
 follow you. It has 14 practices, and each one is tied to research on how people
 read, remember and learn.
 
+<!-- [Jim] reworded: The ties are not all equally strong: some are backed by data from studies and others are conclusion from findings. Each practice... -->
 The ties are not all equally strong. For some practices, a study tested
 something close to the practice. For others, the practice is a reasoned step
 from a finding, and no study tested it. Each practice says which kind it is.
@@ -26,12 +30,13 @@ Appendix A lists. Other readers can skip this paragraph.
 The checklist has four groups. Each line is the short form of one practice, and
 its number leads to the full practice further down. The full practice has a
 test, named **Check**, that tells you whether the line is done.
+<!-- [Jim] added: "When guided to 'do something', actually do it: E.g. 'Pick one reader and write down what they know.' means actually imagine a reader, physically write down who they are, and the write out what you reasonably expect they'd know. This gives you a visual artifact to refer to and keep your goal in mind." -->
 
 **Know your reader**
 
 1. Pick one reader and write down what they know.
-2. When readers differ, write for the one who knows less.
-3. Ask someone who was not there to read the draft.
+2. When readers differ, write for the one who knows less. <!-- [Jim] Or, as my mom put it, "Write as though you were writing for a 2-year old who doesn't know anything.  -->
+3. Ask someone who was not there to read the draft. <!-- [Jim] Here and elsewhere, it helps to give the "why"; in this case someone who was not there is coming in fresh and doesn't share (all) your biases. Stating the "why" for these practices helps cement them as logical conclusions rather than arbitrary maxims. However, the "why" shouldn't drown the "what" in noise. It's a fine line to walk. I suggest: at the end of each group give evidence: a sentence or two about the "why", what each practice is targeting. -->
 
 **Put things in order**
 
@@ -43,24 +48,26 @@ test, named **Check**, that tells you whether the line is done.
 
 Load is how much the reader must hold in mind at one time.
 
-7. Bring in no more than four new things in a paragraph.
-8. Give a new idea a name, then keep the name.
+7. Bring in no more than four new things in a paragraph. <!-- [Jim] when there's a threshold number like "four new things" include a brief justification for that number in the group evidence, like "experiments by [*]" and/or "more than four will likely be forgotten -->
+8. Give a new idea a name, then keep the name. <!-- [Jim] and use it consistently  -->
 9. Explain a term in the place where you use it.
-10. Bring back what the reader needs after a gap.
+10. Bring back what the reader needs after a gap. <!-- [Jim] give an intuition of what constitutes a gap -->
 
 **Say enough**
 
 11. Say how ideas connect.
-12. Spend words on what is new, and do not compress.
-13. Show a worked example.
-14. Let a figure and its text do different jobs.
+12. Spend words on what is new, and do not compress. <!-- [Jim] "compress" itself is a new word in this document in this context. reword "Spend words on what is new, don't try to come up with the shortest possible phrase for its own sake if you don't know where your reader is coming from. Think of words as your currency, you have a limited amount, so spend them where they buy the most." -- Analogies are strong grounding mechanisms -->
+13. Show a worked example. 
+14. Let a figure and its text do different jobs. <!-- [Jim] what jobs do they have? This practice is too succinct to stand on its own. Give a pointer to where this idea is explored in more depth.  -->
 
 ## The idea behind the checklist
 
+<!-- [Jim] reworded: There are four findings that explain most of the practices. Three have to do with understanding what it means to be a reader of new ideas, and the fourth about a writer's role. Knowing them will make the checklist easier to remember. -->
 Four findings explain most of the practices. Three are about the reader, and
 the fourth is about the writer. Read them once, and the checklist will be
 easier to remember.
 
+<!-- [Jim] reworded: ...experiments have shown that you have what is called *working memory* which is pretty small. This is memory used for *new* concepts, ideas or situations that aren't part of your regular experience. Repeated exposure to an idea converts how the brain treats it from working memory to what you "just know". -->
 **A reader can hold about four new things at a time.** The part of memory that
 holds what you are thinking about right now is small, and it is called *working
 memory*. In careful tests with lists of simple items, young adults held three
@@ -71,13 +78,13 @@ much is inside it. An item of this kind is called a *chunk*. An idea that is
 new to the reader is not a chunk yet, so the reader must hold its parts one by
 one. [1][4]
 
-The figure below shows the result. Notice the count under each side.
+The figure below shows the result<!-- [Jim] ...shows an example of the difference between a writer's mental model and how a novice reader might be trying to understand it -->. Notice the count under each side.
 
 ```
   What the writer holds            What the reader holds
   ---------------------            ---------------------
-  [ snapshot ]                     [ a copy ]  [ of the database ]
-                                   [ made each night ]  [ kept a week ]
+  [ "snapshot" ]                   [ a copy ]  [ of the database ]
+  *snapshot* is a term-of-art      [ made each night ]  [ kept a week ]
 
   1 chunk                          4 items
 ```
@@ -86,6 +93,7 @@ The figure below shows the result. Notice the count under each side.
 reader looks back for something that the new fact can attach to. When nothing
 is there, the reader has to guess the connection, and guessing takes time. [9]
 
+<!-- [Jim] The "curse of knowledge" is a concept that is worth making very clear. In my experience it is the cause of most miscommunication problems. It's worth spending more mental energy on than the paragraph here which doesn't significantly stand out from its surroundings. -->
 **A writer cannot see their own gaps.** What you know, you cannot stop knowing,
 so your draft seems clearer to you than it is. This is called the *curse of
 knowledge*. [14]
@@ -95,17 +103,20 @@ knowledge*. [14]
 Information theory is the study of how messages carry information. It explains
 why a short text is not always a clear one.
 
+<!-- [Jim] "the engineer" -> give an actual name so the reader can search and follow up if they're interested. Also add as an interesting aside that for LLMs, a token is often approximated at 0.75 of a word. -->
 Much of written English can be guessed from what came before. The engineer who
 first measured this put the share at roughly three quarters of the letters.
 This guessable share is called *redundancy*. Redundancy is not waste, because
 it lets a reader recover when a word is missed or misread. [16]
 
+<!-- [Jim] "that is a reasoned step" - 'that' pronoun unclear -->
 So a writer who compresses a text removes some of what protects the reader.
 That is a reasoned step, not a tested one. Practice 12 comes from it, and
 Appendix B explains the studies for a reader who wants to learn more.
 
 ### What research on language models adds
 
+<!-- [Jim] "Much text is now drafted by one" out of context assertion. Why does the reader of this document care? much text of what? by one - which one? -->
 A language model is a program that writes text, such as a chat assistant. Much
 text is now drafted by one. Three studies of how language models handle
 different languages are in the reference list. They are worth reading, but none
@@ -113,6 +124,7 @@ of them gives a writing practice. Appendix B says what they found. [20][21][22]
 
 ## The practices
 
+<!-- [Jim] reworded: "Each practice from the checklist above..." - don't forget to keep referencese within this document consistently applied. As stated "Each practice" is a gap back to the pracitices above separated by information theory, LLM research, etc. -->
 Each practice has the same four parts.
 
 - **Do** says what to do.
