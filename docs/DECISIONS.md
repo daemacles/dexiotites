@@ -1217,6 +1217,32 @@ run.
 project's reader, new counts for the advisory score, and the sources in the
 guide's reference list.
 
+### E36. Issue 9: a stop rule for a check the environment cannot run
+
+2026-12-14. An agent in the OpenCode harness had to confirm a visual-mode key
+mapping in an interactive editor. Its only tool was a headless run of the
+editor, which does not act on scripted keys in that mode. It made about five
+attempts, each a variation of the last, until the user interrupted. The guide
+said to report a change as unverified when the project has no check for it. It
+said nothing about a check the agent devises that cannot reach the behaviour.
+
+- **Added to section 2 of `instructions/SOFTWARE-ENGINEERING.md`:** ask first
+  whether the environment can deliver the input and show the result; tell a
+  failure that is about the code from one that is about the environment; stop
+  at the second failure with the same environmental cause; hand the check to
+  the person with what was tried, what the confidence rests on and the steps.
+- **One sentence in the always-loaded block,** folded into the "Checks decide"
+  rule. The block is at its limit of 8 rules, so no rule was added.
+- **Not taken as proposed:** the issue asked that each check be labelled
+  blocking or confirmatory. An open label would let an agent call a failing
+  test confirmatory and pass over it. The guide instead fixes the boundary:
+  the project's tests, build and linters are never handed off, and a failure
+  counts as environmental only when the output shows that the run never
+  reached the change.
+- **The number two is a judgement.** Section 10 of the guide says so. Nothing
+  was measured.
+- **Not verified:** no agent has worked under the rule yet.
+
 ## 4. Open threads
 
 **Deferred from the work on writing for a person (E35)**

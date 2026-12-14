@@ -6,7 +6,10 @@ it before changing code, tests or specs. Core rules:
   not only at the end. State a fact about code, git or a command's result only
   after reading it from the source in this session. When the checks pass and the
   task is met, stop: no refactoring that nobody asked for. If no check covers
-  your change, say it is unverified (`docs/SOFTWARE-ENGINEERING.md` §2).
+  your change, say it is unverified. Do not simulate behaviour this environment
+  cannot exercise: after two failures with the same environmental cause, stop,
+  report it as unverified and give the person the steps to check it
+  (`docs/SOFTWARE-ENGINEERING.md` §2).
 - **Fix the cause:** never weaken an assertion, skip or delete a test, raise a
   timeout or add a retry to get a pass. Tests assert behaviour the spec or
   public interface states, not private names or unpromised strings (§3).

@@ -62,6 +62,45 @@ in its `AGENTS.md` or README.
 **After:** *"Ran `cargo test` after the last edit: 41 passed, 0 failed.
 `cargo clippy` is clean."*
 
+### When the environment cannot run the check
+
+Some behaviour cannot be exercised where you are working. Examples are an
+interactive editor or interface that needs real keystrokes, hardware, a
+device's screen, a service the session cannot reach, and another operating
+system. The rules below are for a check that you devise yourself for such
+behaviour. They are not for the project's own checks.
+
+- **Ask first whether the check can reach the behaviour.** Before you rely on a
+  way of verifying something, name what has to happen for it to count: which
+  input must arrive, and what must be observed. If the environment cannot
+  deliver that input or show that result, do not start.
+- **Tell the two kinds of failure apart.** A run that exercises your change and
+  shows a wrong result is a fact about the code: fix the cause (section 3). A
+  run that never reaches your change is a fact about the environment. Count a
+  failure as environmental only when the output shows it: the input never
+  arrived, a program is missing, or the feature needs a terminal or a display
+  that the run does not have.
+- **Stop at the second failure with the same environmental cause.** Do not try
+  a third variation of an approach that the environment cannot support. Section
+  10 says where the number comes from.
+- **Hand the check to the person.** Report the change as unverified in this
+  environment. Say what you tried and what the output showed. Say what your
+  confidence rests on, for example a documented pattern and where it is
+  documented. Give the exact steps: what the person does and what they should
+  see. Section 8 covers what only a person can judge.
+- **Never hand off the project's own checks this way.** Its tests, build and
+  linters pass before you finish. If one of them cannot run here, for example
+  because a tool is missing, that is not a pass: report it by name as not run.
+
+**Before:** five headless runs of an editor, each sending the same keys in a
+different way, each ending with nothing selected.
+
+**After:** *"Not verified here: the headless editor ignores scripted keys in
+visual mode. Two runs show the mapping was never triggered; their output is
+below. The mapping follows the form given in the editor's manual under
+'visual-mode mappings'. To check it: open any file, select two lines, press
+the mapped key. Both lines should end up indented."*
+
 ## 3. Fix the cause, not the check
 
 A failing check is information about the code. Changing the check until it
@@ -224,6 +263,13 @@ the measurements behind it. Treat it as a starting value. A project may set its
 own limit in its `AGENTS.md`, outside the dexiotites block. A second project,
 reporting back after three days of work by three agents, said the limit was
 neither observed nor measured there.
+
+The limit of two failures in section 2, for a check that the environment cannot
+run, is a judgement and not a measurement. The first failure may come from a
+mistake in how the check was written. A second failure with the same cause is
+evidence about the environment. One project reported an agent that made about
+five such attempts, each a variation of the last, until its user interrupted
+it.
 
 ## 11. Keep Markdown readable as plain text
 

@@ -1474,6 +1474,22 @@ class TestWritingRules(InstallTestCase):
         self.assertLess(agents.index("## Writing for the Person"), agents.index("## Agent-Run Engineering"))
 
 
+class TestStopRuleForUnrunnableChecks(InstallTestCase):
+    """The rule for a check the environment cannot run reaches every project (issue 9)."""
+
+    def test_every_install_carries_the_stop_rule_in_the_block_and_in_the_guide(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        self.assertEqual(self.install(proj).returncode, 0)
+        block = " ".join((proj / "AGENTS.md").read_text().split())
+        self.assertIn("after two failures with the same environmental cause, stop", block)
+        guide = (proj / "docs/SOFTWARE-ENGINEERING.md").read_text()
+        self.assertIn("### When the environment cannot run the check", guide)
+        # The guard against using the rule to skip a real check travels with it.
+        self.assertIn("Never hand off the project's own checks this way", guide)
+        self.assertLess(guide.index("### When the environment cannot run the check"),
+                        guide.index("## 3. Fix the cause"))
+
+
 class TestFeatureSummary(InstallTestCase):
     """The table of what is on and off, and the flags that turn features off again."""
 

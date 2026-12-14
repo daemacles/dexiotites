@@ -524,6 +524,11 @@ MUTATIONS: list[dict] = [
          file="README.md", old="| `cargo clippy --all-targets -- -D missing_docs` and", new="| `cargo clippy -- -D missing_docs` and"),
     dict(id="lint-config-renamed", why="a lint config is renamed; installer, README and guide still use the old name",
          file="instructions/lint/luarc-docs.json", rename="instructions/lint/luarc.json"),
+    dict(id="stop-rule-dropped-from-block", why="the always-loaded block no longer tells an agent to stop retrying",
+         file="instructions/AGENTS-engineering-section.md",
+         old="after two failures with the same environmental cause, stop,", new="when a check keeps failing,"),
+    dict(id="stop-rule-loses-its-guard", why="the guide's stop rule no longer protects the project's own checks",
+         file=ENG_GUIDE, old="- **Never hand off the project's own checks this way.**", new="- **Project checks.**"),
     dict(id="writing-rules-not-installed", why="the rules for writing to a person are left out of AGENTS.md",
          file=INSTALL, old="    sections = (CORE_SECTION, WRITING_SECTION, ", new="    sections = (CORE_SECTION, "),
     dict(id="summary-shows-the-wrong-flag", why="the feature summary shows the flag for the state a feature is already in",
@@ -727,6 +732,10 @@ CAUGHT_BY: dict[str, str] = {
     "guide-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "readme-gate-differs": "test_repo_hygiene.TestRepoHygiene.test_finish_gate_commands_agree_everywhere",
     "lint-config-renamed": "test_repo_hygiene.TestRepoHygiene.test_installer_can_find_what_it_installs",
+    "stop-rule-dropped-from-block":
+        "test_install.TestStopRuleForUnrunnableChecks.test_every_install_carries_the_stop_rule_in_the_block_and_in_the_guide",
+    "stop-rule-loses-its-guard":
+        "test_install.TestStopRuleForUnrunnableChecks.test_every_install_carries_the_stop_rule_in_the_block_and_in_the_guide",
     "writing-rules-not-installed":
         "test_install.TestWritingRules.test_every_install_carries_the_writing_rules_after_the_engineering_rules",
     "summary-shows-the-wrong-flag":
