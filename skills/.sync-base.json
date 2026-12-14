@@ -4,20 +4,24 @@
     "sha256": "eae39d98d9707d14141a13e3786d60cf5e4260651c8840ca563fa6a882cad22e"
   },
   "dex-baseline-findings": {
-    "account_updated_at": "2026-12-14T05:19:08.240301Z",
-    "sha256": "7b866a1de4f5226f82435ccc0bc64761759063840ca66e0aee062f0c5f8cd034"
+    "account_updated_at": "2026-12-14T06:58:05.158633Z",
+    "sha256": "bdeb22ad3f1ef25e7372a0c1b678f0785320a82375330c720686f432846f821f"
   },
   "dex-code-review": {
     "account_updated_at": "2026-12-09T03:12:57.832267Z",
     "sha256": "9052e1b49b6c6f9f6396dc856d989560b13fc25c99dca9012891d0f989182f59"
+  },
+  "dex-cold-read": {
+    "account_updated_at": "2026-12-14T06:57:14.268127Z",
+    "sha256": "6fc1b004fa6b078cab760906d0b51962f01b3d51eb6d6b604683289aff961eb6"
   },
   "dex-dataviz": {
     "account_updated_at": "2026-12-09T20:01:51.413807Z",
     "sha256": "6e073e65aadb68cab17b86033695bf729e4bfabc3de1e7ee1280145814fb2993"
   },
   "dex-distill-learnings": {
-    "account_updated_at": "2026-12-12T04:46:14.680329Z",
-    "sha256": "ed921551ed95f63a709b2a257a4625fa8bc8fa4f0d946701b59cb2a7d1b29c3f"
+    "account_updated_at": "2026-12-14T06:57:42.693343Z",
+    "sha256": "07bfba955be093401fb585ccda77f1b49c9cc9b8cd1b9ce4af8c4aa1d5acf861"
   },
   "dex-new-issue": {
     "account_updated_at": "2026-12-14T05:19:00.568937Z",
@@ -32,8 +36,8 @@
     "sha256": "35a8f8583a121d301821cf87ce665d942d4281d9a72c8a6486cf3236804ddc9a"
   },
   "distill-spec": {
-    "account_updated_at": "2026-12-14T05:39:33.573650Z",
-    "sha256": "7d388f887b4df552ff6370a01f5922941dc0f3a8d57d35691b895b88c0f28c21"
+    "account_updated_at": "2026-12-14T06:57:53.021944Z",
+    "sha256": "aa613f75ecfefe607312e4868a0510c6929aea9f3baecfee2293ee06f05514b7"
   },
   "fix-escaped-defect": {
     "account_updated_at": "2026-12-05T11:39:18.611327Z",
@@ -52,7 +56,7 @@
     "sha256": "b3e633f65749fc7c6acc1a5114f89c4c71d9edc2160f26bf49a5bc8469c121cf"
   },
   "write-retrospective": {
-    "account_updated_at": "2026-12-07T07:24:40.247830Z",
-    "sha256": "2f02c3734b5b877b3f0168bc8cc605de3b4145f637294030cc16ef2a0b27fd85"
+    "account_updated_at": "2026-12-14T06:58:00.537538Z",
+    "sha256": "7e56bba141407f22ba8fcd464a815c6113b186a738aba87f5b79dcb045b257a7"
   }
 }
