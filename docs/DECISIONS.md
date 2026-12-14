@@ -1119,6 +1119,38 @@ a skill suits it better.
 - **Limit.** An agent must still recognize the situation and load the skill.
   This was not tested in a project.
 
+### E34. Issue 5: what a cold implementer could not plan from a distilled spec
+
+2026-12-13. A session in another project rebuilt software from a spec that
+`distill-spec` produced, with no access to the original code. Its issue
+reported five kinds of gap that stopped planning, and six suggested checks.
+It is one project and one spec; the gaps are reported, not measured.
+
+- **Premise checked.** The skill has the cold-read step and the software
+  checklist the issue names. The cold read asked for a five-line summary and
+  for guesses, and never asked the reader to plan. A reader can summarize a
+  spec it could not build from.
+- **Adopted.** The cold reader now plans each deliverable and lists what it
+  had to invent, and reports two requirements that meet with no rule for
+  which governs. A check states the failure it must catch, its order and its
+  pass condition. A workaround names the version it was verified on. Every
+  input says whether the implementer makes it or is given it. The software
+  checklist names the lesser interfaces between programs and what crosses a
+  sandbox. "Dangling name" joins the failure modes.
+- **Adopted in a general form, not as written.** The issue proposed bracketed
+  tags for where an asset comes from, and a boundary table for sandbox and
+  redaction rules. Both are one project's vocabulary. The skill serves
+  fabrication and documents as well, and its checklists find gaps; they are
+  not sections to fill. The rule behind each was taken and the format left
+  to the author.
+- **Not testable here.** These are changes to a skill's prose. No script
+  checks them.
+- **On `dex-new-issue`.** This was the first issue filed through the skill, by
+  a different vendor's model, on the day the skill shipped. It carried the
+  installed commit, kept observation and suggestion apart, and showed the
+  search for an existing issue. Whether the agent loaded the skill unprompted
+  is not known.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

@@ -178,12 +178,22 @@ prevents a known failure:
   a formula. Replace them, or define them.
 - **Make it verifiable.** Every MUST that can be checked says how it is checked,
   or points to the Verification section.
+- **A check says what it is for.** State the failure the check must catch, its
+  steps in order where order matters, and the exact condition that counts as a
+  pass. A reader who knows only the command builds a check that passes and
+  catches nothing.
 - **Label examples.** Write "example, not a requirement". Readers otherwise copy
   examples as if they were binding.
 - **Mark volatile facts.** Put "(as of YYYY-MM-DD; re-verify)" on versions,
   prices, products and research claims. Measured facts are labelled measured.
+  A workaround that depends on the internals of a tool or library names the
+  version it was verified on, and states the behaviour needed apart from the
+  internal name, which may change.
 - **Phrase delegated determinations as tasks.** For example: "Determine X, cite
   sources, and check it against Y."
+- **Say where each input comes from.** For every file, fixture or part the work
+  depends on, state whether the implementer makes it from this spec or is
+  given it, and if given, what it holds.
 - **Front-load.** Put the purpose, the priority order and the hardest
   constraints near the top. Long documents lose their middle.
 - **Keep the layers separate.**
@@ -210,9 +220,13 @@ transcripts cannot mask missing requirements. Use this prompt:
 > transcripts**—rely solely on the spec text provided here. Report:
 > (1) every point where you would have to guess, with the guess you would make;
 > (2) every term, quantity or instruction you find ambiguous, quoted;
-> (3) any requirements that conflict;
+> (3) any requirements that conflict, and any two that apply to the same
+> situation where the spec does not say which governs;
 > (4) any MUST you could not verify;
-> (5) a five-line summary of what you would build.
+> (5) a five-line summary of what you would build;
+> (6) for each deliverable, the steps you would take to build it and to check
+> it, and everything you would have to invent to do so: file formats, names,
+> environment, tools.
 > Be specific and terse.
 
 Then compare the report against the ledger:
@@ -224,6 +238,10 @@ Then compare the report against the ledger:
 - **A guess on a genuinely free choice that made the reader hesitate:** add it
   to Latitude.
 - **An ambiguity:** rewrite the wording.
+- **Two requirements that meet with no rule for which governs:** state the
+  rule. If the sources do not give one, the item is `OPEN`.
+- **Something the reader had to invent to plan a deliverable:** treat it as a
+  guess, by the rules above.
 - **A summary that misses the point:** the purpose or overview section is
   defective. Fix it first.
 
@@ -337,7 +355,11 @@ only if it passes the default-delta test.
   materials; tools on hand and tools *not* available; loads and margins;
   environment (heat, moisture); safety; moving-part states; what the builder
   marks from real hardware rather than from the model.
-- **Software:** interfaces and data formats; platforms and versions; error and
+- **Software:** interfaces and data formats, including the lesser ones between
+  programs (file and lock names, directory and tag layouts, helper files, the
+  exact bytes a hash covers); platforms and versions; what runs inside and
+  outside any sandbox, and what passes through it (environment variables,
+  mounts, caches); which values are stored and which are computed; error and
   edge cases; performance limits; security and privacy; what existing code must
   not change.
 - **Visual / document:** audience; medium and dimensions; destination; tone;
@@ -393,3 +415,5 @@ follow these rules:
   the need.
 - **Transcript creep.** Narrative of how the conversation went. The spec states
   outcomes, not history.
+- **Dangling name.** A state, field, option or file that the spec, or
+  instructions that accompany it, names and the spec defines nowhere.
