@@ -222,7 +222,7 @@ to catch.
 ### Taking in a report from a project
 
 Projects report faults and suggestions as GitHub issues
-(`SOFTWARE-ENGINEERING.md` §12, `.github/ISSUE_TEMPLATE/report.md`).
+(the `dex-new-issue` skill, `.github/ISSUE_TEMPLATE/report.md`).
 
 - **Check the premise first:** read the file and its history before accepting
   what the report says happened. *(A report called an output line a regression;

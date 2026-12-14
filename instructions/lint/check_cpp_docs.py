@@ -29,7 +29,7 @@ exist, or Doxygen is not installed or failed to run. Requires Python 3.9 or newe
 Doxygen 1.9 or newer.
 
 Installed by the dexiotites installer and replaced on update: do not edit this copy. To report
-a fault in it, see docs/SOFTWARE-ENGINEERING.md section 12.
+a fault in it, use the dex-new-issue skill.
 """
 
 from __future__ import annotations

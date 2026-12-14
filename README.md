@@ -231,13 +231,15 @@ manifest records them.
 
 ### Reporting a fault or a suggestion
 
-An agent working in a project reports a fault in an installed file, or a
-suggestion, as an issue on this repository. `docs/SOFTWARE-ENGINEERING.md`
-section 12 tells it what to include, what to leave out of a public report, and
-the command: `gh issue create -R daemacles/dexiotites`. It shows you the report
+An agent working in a project reports a fault in an installed file, or
+requests a feature, as an issue on this repository. The `dex-new-issue` skill
+tells it what to include, what to leave out of a public report, and the
+command: `gh issue create -R daemacles/dexiotites`. It shows you the report
 first and files when you agree. That needs the GitHub command-line tool, `gh`,
 signed in on the machine (`gh auth login`). The installed scripts and the
-`AGENTS.md` block point to that section.
+`AGENTS.md` block name the skill. The steps are in a skill, not in a guide,
+because a skill's description stays in an agent's context for the whole
+session, and a guide read long ago does not.
 
 ### Projects that have a `PROJECT_INSTRUCTIONS.md`
 
@@ -732,9 +734,9 @@ ones need `--with-jim`, and `--no-skill` leaves out any other but
 installed, and any agent can load it, but it may stop at the step that needs
 them. The installer prints a note naming those tools whenever it installs or
 updates such a skill; the External requirements column below says the same.
-Seven skills work in any agent: `annotate-code`, `write-retrospective`,
-`dex-baseline-findings`, `dex-distill-learnings`, `fix-escaped-defect`,
-`dex-code-review` and `dex-dataviz`.
+Eight skills work in any agent: `annotate-code`, `write-retrospective`,
+`dex-baseline-findings`, `dex-distill-learnings`, `dex-new-issue`,
+`fix-escaped-defect`, `dex-code-review` and `dex-dataviz`.
 
 ### Portable / project skills
 
@@ -749,6 +751,7 @@ Code, Claude Desktop). Installed in every project:
 
 | `dex-baseline-findings` | Compares how a project came to work against the dexiotites standards installed in it, and writes the differences to `docs/BASELINE-FINDINGS.md` as findings for the dexiotites maintainer: evidence, conditions, what a project needs in order to follow each, and its relation to the installed guides. It reports and does not decide; [Feeding lessons back](#feeding-lessons-back) describes the other half. | The project's `.dexiotites.json` and installed guides (without them, every finding is marked new). Git, to commit the report (optional). |
 | `dex-distill-learnings` | Distills transferable, project- and model-agnostic practices, failure modes, patterns, terms of art, and references from the current project into a shared evergreen `LEARNINGS.md`, updated in place by the rules of `docs/WRITING.md`, with justified restructuring when needed. Several projects can feed one guide: a ledger beside it, `LEARNINGS-SOURCES.md`, records what each project has contributed, so nothing is distilled twice and no project undoes another's item. | Required destination directory (`<dest_dir>`); upward-only ancestor search may suggest an existing `LEARNINGS.md`. Project `docs/WRITING.md` and `./scripts/check_*.py` (optional). |
+| `dex-new-issue` | Reports a fault in an installed dexiotites file, or requests a feature, as an issue on this repository: what was observed, on which installed commit, and what was expected. Shows the user the text first, keeps private things out, and never patches the installed copy. See [Reporting a fault or a suggestion](#reporting-a-fault-or-a-suggestion). | The GitHub command-line tool `gh`, signed in (optional; without it the skill hands the user the text to file). |
 | `fix-escaped-defect` | Handles a bug that got past the project's checks, in a fixed order: reproduce it, classify where it entered and which check missed it, add a check for that class of bug and see it fail, then fix. Carries out `SOFTWARE-ENGINEERING.md` section 7. | The project's own test, build and lint commands. Git, for the record in the commit message (optional). |
 | `dex-code-review` | Reviews a code change against the project's own checks, written standards and stated intent, in three passes that are kept apart. Every finding is verified by a run or a traced read before it is reported, and the report says what was not checked. Read-only; it posts nothing without approval. Also covers acting on a review. See [Code review](#code-review). | `git`. `gh` (optional; to read or comment on a pull request). A subagent tool (optional; the passes then run one after another). The `fix-escaped-defect` skill (optional; for a finding that shows a gap in the checks). |
 | `dex-dataviz` | Draws plots of data, diagrams (data flow, protocols, state machines, processes) and figures of mathematical ideas in one visual language: Paul Tol's colour schemes, Computer Modern type, fixed line weights and diagram shapes. Sets what a figure may not do to its data, and checks colours and typefaces with `scripts/dexviz.py` before the figure is looked at and delivered. See [Figures and diagrams](#figures-and-diagrams). | Python 3.9+ with matplotlib 3.6+ (for plots and mathematical figures). Graphviz `dot` and `rsvg-convert` (optional; for graph and state machine diagrams). Mermaid's `mmdc` (optional; for sequence diagrams). The Latin Modern or CMU typefaces installed (optional; matplotlib carries its own Computer Modern, the diagram programs warn and use another typeface without them). |

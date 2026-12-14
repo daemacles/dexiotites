@@ -131,8 +131,8 @@ AGENTIC_SECTION = Path("instructions") / "AGENTS-agentic-section.md"
 
 BEGIN = ("<!-- dexiotites:begin (managed by dexiotites install.py: rerun it to update; "
          "edits inside this block are overwritten, so write this project's own rules outside "
-         "these markers; to report a fault in it or in an installed file, see "
-         "docs/SOFTWARE-ENGINEERING.md section 12) -->")
+         "these markers; to report a fault in it or in an installed file, use the "
+         "dex-new-issue skill) -->")
 END = "<!-- dexiotites:end -->"
 BEGIN_RE = re.compile(r"^<!-- dexiotites:begin\b.*-->\s*$")
 # The section heading, with any numbering the project gave it ("## 6. Code Comments ...").
@@ -304,6 +304,7 @@ SKILL_RULES = {
     "write-retrospective": SkillRule(),
     "dex-baseline-findings": SkillRule(),
     "dex-distill-learnings": SkillRule(),
+    "dex-new-issue": SkillRule(),
     "fix-escaped-defect": SkillRule(),
     "dex-code-review": SkillRule(),
     "dex-dataviz": SkillRule(),
@@ -540,8 +541,7 @@ def stamp(rel: str, data: bytes) -> bytes:
     text = data.decode("utf-8")
     notice = (f"{MANAGED}. The dexiotites installer owns this file and replaces it on update. An "
               f"edit made here is reported as a conflict and stops the update. {how_to_extend(rel, text)} "
-              "To change this file for every project, report it: see section 12 of "
-              "docs/SOFTWARE-ENGINEERING.md.")
+              "To change this file for every project, report it with the dex-new-issue skill.")
     suffix = Path(rel).suffix
     if suffix == ".json":
         settings = json.loads(text)
@@ -1145,7 +1145,7 @@ def readme_block(changes: list[Change]) -> list[str]:
         *ignores,
         "",
         "To update, rerun `install.py` from a dexiotites checkout. To report a fault",
-        "in an installed file, follow section 12 of `docs/SOFTWARE-ENGINEERING.md`.",
+        "in an installed file, or to request a feature, use the `dex-new-issue` skill.",
         README_END,
     ]
     return lines

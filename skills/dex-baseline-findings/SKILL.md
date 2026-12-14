@@ -81,8 +81,8 @@ form (FORM).
 8. **Tell the user** in a few lines: where the report is, the baseline commit,
    and how many findings of each kind it holds.
 9. **Offer to send it upstream.** The reader takes reports as issues on the
-   dexiotites repository; `docs/SOFTWARE-ENGINEERING.md` section 12 gives the
-   command and what a public issue may hold. The issue carries the report's
+   dexiotites repository; the `dex-new-issue` skill gives the command and what
+   a public issue may hold. The issue carries the report's
    summary and its findings. It links to the report file only when the
    project's repository is public. Ask the user before filing, and file when
    they agree. A report names this project's tools and files (ROLE-3), so if

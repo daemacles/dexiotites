@@ -49,7 +49,7 @@ could not repair; 2 the path does not exist, or is a file that is not `.md`. Req
 when the directory is in a repository.
 
 Installed by the dexiotites installer and replaced on update: do not edit this copy. To report
-a fault in it, see docs/SOFTWARE-ENGINEERING.md section 12.
+a fault in it, use the dex-new-issue skill.
 """
 
 from __future__ import annotations

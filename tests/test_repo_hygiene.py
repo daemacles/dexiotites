@@ -405,22 +405,30 @@ class TestRepoHygiene(unittest.TestCase):
     def test_projects_are_told_how_to_report_upstream(self) -> None:
         """Every installed thing an agent must not edit says where a fault in it is reported.
 
-        The guide's section 12 holds the instructions. They name this repository, give the
-        command that works in a cloud session as well as the usual one, and match the issue
-        template's fields.
+        The `dex-new-issue` skill holds the steps, because a skill's description stays in an
+        agent's context where a guide read long ago does not. The skill names this
+        repository, gives the command that works in a cloud session as well as the usual
+        one, and matches the issue template's fields. The guide's section 12 keeps the
+        standing rule and names the skill.
         """
         guide = " ".join(_logical_lines((REPO_ROOT / "instructions" / "SOFTWARE-ENGINEERING.md")
                                         .read_text(encoding="utf-8").split("\n## 12.", 1)[1].split("\n## ", 1)[0]))
-        repo = "daemacles/dexiotites"
-        self.assertIn(f"gh issue create -R {repo} ", guide)
-        self.assertIn(f"gh api repos/{repo}/issues ", guide)
+        self.assertIn("Do not edit those copies", guide)
+        self.assertIn("`dex-new-issue` skill", guide)
         self.assertIn("Ask before filing", guide)
+        skill = (SKILLS_DIR / "dex-new-issue" / "SKILL.md").read_text(encoding="utf-8")
+        repo = "daemacles/dexiotites"
+        self.assertIn(f"gh issue create -R {repo} ", skill)
+        self.assertIn(f"gh api repos/{repo}/issues ", skill)
+        self.assertIn("stop and wait for the user's reply", " ".join(skill.split()))
+        for field in ("Installed commit", "What was observed", "What was expected", "Suggestion"):
+            self.assertIn(field, skill, f"the skill does not name the template's field {field!r}")
         template = (REPO_ROOT / ".github" / "ISSUE_TEMPLATE" / "report.md").read_text(encoding="utf-8")
         self.assertTrue(template.startswith("---\nname: "), "GitHub ignores a template without frontmatter")
         for field in ("Installed commit", "What was observed", "What was expected", "Suggestion"):
             self.assertIn(field, template)
         self.assertIn("public", template)
-        pointer = "docs/SOFTWARE-ENGINEERING.md section 12"
+        pointer = "dex-new-issue skill"
         sys.path.insert(0, str(REPO_ROOT))
         try:
             import install

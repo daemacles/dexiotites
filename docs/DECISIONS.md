@@ -1094,6 +1094,31 @@ features with the flag that toggles each.
   shown with its own flag, such as `--skill distill-spec`, so the line can be
   copied.
 
+### E33. Reporting upstream moved from the guide to a skill, `dex-new-issue`
+
+2026-12-13. The maintainer observed that section 12 of the engineering guide
+is remembered from a reading that may lie several compactions back, and that
+a skill suits it better.
+
+- **Why a skill holds.** A harness keeps each skill's name and description in
+  context for the whole session and loads the body on use. A guide is text
+  read once; a summary of the conversation keeps what the summarizer chose. A
+  procedure used rarely and late is what a summary drops.
+- **What moved.** The steps: what to report, what a public issue may hold,
+  asking first, the commands, and what to do without `gh`. The skill adds two
+  steps the guide lacked: confirm the file is dexiotites', and look for an
+  existing issue.
+- **What stayed.** The standing rule: do not edit installed copies, and do not
+  silence a gate that an installed file fails. Nothing triggers a standing
+  rule, so it cannot live only in a skill. It stays in section 12 and in the
+  header of every installed file, which is read at the point of the mistake.
+- **Pointers.** The installed scripts, the `AGENTS.md` block, the README block
+  and the managed-file header named section 12. They now name the skill.
+  Section 12 gives the repository's address for a project that left the skill
+  out.
+- **Limit.** An agent must still recognize the situation and load the skill.
+  This was not tested in a project.
+
 ## 4. Open threads
 
 **From issue 2 (E20)**

@@ -444,13 +444,15 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old='    with_references = with_references or bool(manifest.get("with_references"))\n', new=""),
     # ---- reporting upstream -----------------------------------------------------------
     dict(id="report-pointer-missing-from-block", why="the AGENTS.md block no longer says where to report a fault",
-         file=INSTALL, old='         "docs/SOFTWARE-ENGINEERING.md section 12) -->")', new='         "the user) -->")'),
+         file=INSTALL, old='         "dex-new-issue skill) -->")', new='         "user) -->")'),
     dict(id="report-pointer-missing-from-script", why="an installed script no longer says where to report a fault in it",
-         file=PATHS, old="a fault in it, see docs/SOFTWARE-ENGINEERING.md section 12.", new="a fault in it, tell the user."),
-    dict(id="report-command-names-wrong-repo", why="the guide sends reports to a repository that does not exist",
-         file="instructions/SOFTWARE-ENGINEERING.md", old="gh issue create -R daemacles/dexiotites ", new="gh issue create -R daemacles/dexiotites.git "),
-    dict(id="report-cloud-command-missing", why="the guide gives no command that works where `gh issue create` is refused",
-         file="instructions/SOFTWARE-ENGINEERING.md", old="gh api repos/daemacles/dexiotites/issues ", new="gh issue create "),
+         file=PATHS, old="a fault in it, use the dex-new-issue skill.", new="a fault in it, tell the user."),
+    dict(id="report-command-names-wrong-repo", why="the skill sends reports to a repository that does not exist",
+         file="skills/dex-new-issue/SKILL.md", old="gh issue create -R daemacles/dexiotites ", new="gh issue create -R daemacles/dexiotites.git "),
+    dict(id="report-cloud-command-missing", why="the skill gives no command that works where `gh issue create` is refused",
+         file="skills/dex-new-issue/SKILL.md", old="gh api repos/daemacles/dexiotites/issues ", new="gh issue create "),
+    dict(id="report-guide-forgets-the-skill", why="the guide's standing rule no longer names the skill that has the steps",
+         file="instructions/SOFTWARE-ENGINEERING.md", old="`dex-new-issue` skill has the steps", new="maintainer has the steps"),
     # ---- the Markdown width gate ------------------------------------------------------
     dict(id="mdwidth-wraps-tables", why="the Markdown gate reports, and its fix would break, a table row",
          file=MDW, old=r"(#{1,6}\s|\||<|", new=r"(#{1,6}\s|<|"),
@@ -779,6 +781,8 @@ CAUGHT_BY: dict[str, str] = {
     "report-command-names-wrong-repo":
         "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
     "report-cloud-command-missing":
+        "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
+    "report-guide-forgets-the-skill":
         "test_repo_hygiene.TestRepoHygiene.test_projects_are_told_how_to_report_upstream",
     "installed-scripts-make-project-python":
         "test_install.TestCommit.test_dont_add_leaves_everything_uncommitted_until_a_later_run",

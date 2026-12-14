@@ -63,7 +63,7 @@ def imports(*lines: str, begin: str = "") -> str:
 
 
 
-PORTABLE_SKILLS = ["annotate-code", "dex-baseline-findings", "dex-code-review", "dex-dataviz", "dex-distill-learnings", "distill-spec",
+PORTABLE_SKILLS = ["annotate-code", "dex-baseline-findings", "dex-code-review", "dex-dataviz", "dex-distill-learnings", "dex-new-issue", "distill-spec",
                    "fix-escaped-defect", "write-retrospective"]
 
 
@@ -1657,7 +1657,7 @@ class TestExtensionTables(InstallTestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         config = (fresh / ".godoc-lint.yml").read_text()
         self.assertTrue(config.startswith("# dexiotites:managed. "), config)
-        self.assertTrue(config.endswith("docs/SOFTWARE-ENGINEERING.md.\nrules: [exported]\n"), config)
+        self.assertTrue(config.endswith("#   skill.\nrules: [exported]\n"), config)
         self.assertIn(".godoc-lint.yml", json.loads((fresh / ".dexiotites.json").read_text())["files"])
         before = snapshot(fresh)
         self.assertEqual(self.install(fresh).returncode, 0)
