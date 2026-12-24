@@ -375,7 +375,8 @@ class Change:
         detail: Human-readable reason, printed after the path.
         content: New file bytes for `create`/`update` of a regular file.
         executable: Whether the written file gets the executable bit.
-        link: Symlink target for `create`/`update` of a symlink (then `content` is None).
+        link: Symlink target for `create`/`update` of a symlink (then `content` is None), in
+            the form git commits: relative, with `/` on every platform. See `_link_target`.
         managed: Whether the file is recorded in the manifest (copied verbatim from dexiotites).
         staged: Bytes to commit when they must differ from `content`: the installer's edit
             applied to the file's last committed version instead of its working copy.
@@ -1213,6 +1214,29 @@ def plan_readme(project: Path, changes: list[Change]) -> Change:
 # --------------------------------------------------------------------------- other files
 
 
+def _link_target(target: str, folder: str | Path) -> str:
+    """Return the text of a symlink to `target`, in the form git commits on every platform.
+
+    Args:
+        target: Project-relative path the link leads to.
+        folder: Project-relative folder the link is in.
+
+    Returns:
+        The relative path with `/` separators. Git stores a link's text as it is given, and a
+        link holding backslashes resolves only on Windows.
+    """
+    return os.path.relpath(target, folder).replace(os.sep, "/")
+
+
+def _on_disk(link: str) -> str:
+    """Return a committed link text as this platform's file system needs it.
+
+    Windows does not follow a relative link whose text holds `/`. Git converts the separators
+    when it checks a link out there, and so must the installer when it creates one.
+    """
+    return link.replace("/", os.sep)
+
+
 def plan_rules_file(project: Path, harness: Harness, imports: list[str],
                     dropped: list[str] | None = None) -> list[Change]:
     """Plan the file that makes a harness load AGENTS.md, if it does not load it by itself.
@@ -1237,7 +1261,7 @@ def plan_rules_file(project: Path, harness: Harness, imports: list[str],
         if path.exists():
             return [Change(rel, "note", f"exists and is not a symlink to AGENTS.md: left as is; "
                            f"{harness.name} will not load the commenting rules from it")]
-        return [Change(rel, "create", link=os.path.relpath("AGENTS.md", Path(rel).parent))]
+        return [Change(rel, "create", link=_link_target("AGENTS.md", Path(rel).parent))]
 
     wanted = [harness.import_format.format(path=path) for path in imports]
 
@@ -1284,8 +1308,8 @@ def plan_skill_links(project: Path, skills: list[str], harness: Harness) -> list
             changes.append(Change(rel, "unchanged"))
             continue
         link = project / rel
-        target = os.path.relpath(f".agents/skills/{skill}", harness.skills_dir)
-        if link.is_symlink() and os.readlink(link) == target:
+        target = _link_target(f".agents/skills/{skill}", harness.skills_dir)
+        if link.is_symlink() and os.readlink(link) == _on_disk(target):
             changes.append(Change(rel, "unchanged", link=target))
         elif link.exists() and link.resolve() == (canonical / skill).resolve():
             changes.append(Change(rel, "unchanged"))
@@ -1299,8 +1323,10 @@ def plan_skill_links(project: Path, skills: list[str], harness: Harness) -> list
     folder = project / harness.skills_dir
     if not shared and folder.is_dir() and not folder.is_symlink():
         for link in sorted(folder.iterdir()):
-            made_here = os.path.relpath(f".agents/skills/{link.name}", harness.skills_dir)
-            if link.name not in skills and link.is_symlink() and os.readlink(link) == made_here:
+            made_here = _link_target(f".agents/skills/{link.name}", harness.skills_dir)
+            # Either separator: earlier versions committed backslashes when run on Windows.
+            texts = (made_here, made_here.replace("/", "\\"))
+            if link.name not in skills and link.is_symlink() and os.readlink(link) in texts:
                 changes.append(Change(f"{harness.skills_dir}/{link.name}", "remove",
                                       "skill no longer installed"))
     return changes
@@ -1547,7 +1573,7 @@ def apply(project: Path, changes: list[Change]) -> None:
             if c.link:
                 if dst.is_symlink():
                     dst.unlink()
-                dst.symlink_to(c.link)
+                dst.symlink_to(_on_disk(c.link))
             else:
                 if dst.is_symlink():
                     dst = dst.resolve()               # write through, e.g. AGENTS.md -> other file

@@ -18,14 +18,20 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import ntpath
 import os
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 
@@ -90,6 +96,11 @@ def snapshot(root: Path) -> dict[str, tuple]:
         elif path.is_file():
             snap[rel] = (path.read_bytes(), os.access(path, os.X_OK))
     return snap
+
+
+def link_text(link: Path) -> str:
+    """Return a symlink's target with `/` separators, whichever ones the platform puts on disk."""
+    return os.readlink(link).replace(os.sep, "/")
 
 
 class InstallTestCase(unittest.TestCase):
@@ -174,7 +185,7 @@ class TestFreshInstall(InstallTestCase):
             self.assertIn(f"/blob/main/instructions/{Path(rel).name}\n", text)
         checker = proj / ".agents/skills/annotate-code/scripts/comment_diff_check.py"
         self.assertTrue(os.access(checker, os.X_OK), "checker lost its executable bit")
-        self.assertEqual(os.readlink(proj / ".claude/skills/annotate-code"),
+        self.assertEqual(link_text(proj / ".claude/skills/annotate-code"),
                          "../../.agents/skills/annotate-code")
         self.assertTrue((proj / ".claude/skills/annotate-code/SKILL.md").is_file())
         self.assertEqual((proj / "CLAUDE.md").read_text(), imports("@AGENTS.md"))
@@ -586,7 +597,7 @@ class TestAgentsAndClaudeFiles(InstallTestCase):
         shared = self.project("shared")
         (shared / ".claude").mkdir()
         (shared / ".agents/skills").mkdir(parents=True)
-        (shared / ".claude/skills").symlink_to("../.agents/skills")
+        (shared / ".claude/skills").symlink_to(Path("../.agents/skills"))
         self.assertEqual(self.install(shared).returncode, 0)
         self.assertTrue((shared / ".claude/skills/annotate-code/SKILL.md").is_file())
         self.assertFalse((shared / ".agents/skills/annotate-code").is_symlink())
@@ -601,7 +612,7 @@ class TestAgentsAndClaudeFiles(InstallTestCase):
         (wrong / ".claude/skills").mkdir(parents=True)
         (wrong / ".claude/skills/annotate-code").symlink_to("/nonexistent")
         self.assertEqual(self.install(wrong).returncode, 0)
-        self.assertEqual(os.readlink(wrong / ".claude/skills/annotate-code"),
+        self.assertEqual(link_text(wrong / ".claude/skills/annotate-code"),
                          "../../.agents/skills/annotate-code")
 
 
@@ -1168,6 +1179,93 @@ class TestCommit(InstallTestCase):
         self.assertEqual(git(proj, "diff", "--cached", "--name-only"), "", "the user's index must be untouched")
 
 
+class TestLinkSeparators(InstallTestCase):
+    """A symlink's text uses the platform's separator on disk and `/` in every commit.
+
+    Windows does not follow a relative link written with `/`, and no other system follows one
+    written with a backslash. Git stores the text as it is given, so a commit made on either
+    system has to hold the `/` form. The first test runs the installer's functions under both
+    conventions, so that each is checked whatever system runs the suite.
+    """
+
+    SKILL_LINK = ".claude/skills/annotate-code"
+    COMMITTED = "../../.agents/skills/annotate-code"
+    WITH_BACKSLASHES = COMMITTED.replace("/", "\\")
+
+    @contextmanager
+    def platform(self, paths: types.ModuleType) -> Iterator[None]:
+        """Give install.py the path rules of one platform.
+
+        Args:
+            paths: `ntpath` for Windows or `posixpath` for every other system.
+        """
+        stand_in = types.ModuleType("os")
+        stand_in.__dict__.update({**vars(os), "path": paths, "sep": paths.sep})
+        with mock.patch.object(INSTALLER, "os", stand_in):
+            yield
+
+    def link(self, proj: Path, rel: str, text: str) -> None:
+        """Put a symlink holding exactly `text` at `rel`, replacing the link that is there."""
+        path = proj / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.unlink(missing_ok=True)
+        path.symlink_to(text)
+
+    def test_links_are_native_on_disk_and_portable_in_the_commit(self) -> None:
+        claude = INSTALLER.HARNESSES[0]
+        linker = INSTALLER.Harness("Linker", rules_file=".linker/RULES.md")
+        for paths in (ntpath, posixpath):
+            def native(text: str, sep: str = paths.sep) -> str:
+                return text.replace("/", sep)
+
+            with self.subTest(paths=paths.__name__), self.platform(paths):
+                proj = self.project(paths.__name__)
+                changes = [*INSTALLER.plan_skill_links(proj, ["annotate-code"], claude),
+                           *INSTALLER.plan_rules_file(proj, linker, [])]
+                INSTALLER.apply(proj, changes)
+                self.assertEqual(os.readlink(proj / self.SKILL_LINK), native(self.COMMITTED))
+                self.assertEqual(os.readlink(proj / ".linker/RULES.md"), native("../AGENTS.md"))
+                entries, _ = INSTALLER.uncommitted(proj, changes, write=True)
+                self.assertEqual({path: git(proj, "cat-file", "-p", blob) for path, _, blob in entries},
+                                 {self.SKILL_LINK: self.COMMITTED, ".linker/RULES.md": "../AGENTS.md"})
+
+                # A rerun knows its own link, and rewrites one that this platform cannot follow.
+                again = INSTALLER.plan_skill_links(proj, ["annotate-code"], claude)
+                self.assertEqual([c.status for c in again], ["unchanged"])
+                other = "/" if paths is ntpath else "\\"
+                self.link(proj, self.SKILL_LINK, native(self.COMMITTED, other))
+                again = INSTALLER.plan_skill_links(proj, ["annotate-code"], claude)
+                self.assertEqual([c.status for c in again], ["update"])
+
+                # A link for a skill no longer installed is removed, whichever system wrote it.
+                for sep in ("/", "\\"):
+                    self.link(proj, self.SKILL_LINK, native(self.COMMITTED, sep))
+                    gone = INSTALLER.plan_skill_links(proj, [], claude)
+                    self.assertEqual([(c.path, c.status) for c in gone], [(self.SKILL_LINK, "remove")])
+
+    def test_rerun_repairs_links_committed_with_backslashes(self) -> None:
+        proj = self.project()
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        # Put the project in the state an earlier version left it in when run on Windows.
+        text = self.tmp / "link-text"
+        text.write_bytes(self.WITH_BACKSLASHES.encode())
+        blob = git(proj, "hash-object", "-w", "--no-filters", str(text)).strip()
+        git(proj, "update-index", "--cacheinfo", f"120000,{blob},{self.SKILL_LINK}")
+        git(proj, "commit", "-q", "--allow-empty", "-m", "as committed by an earlier version on Windows")
+        self.link(proj, self.SKILL_LINK, self.WITH_BACKSLASHES)
+        self.assertEqual(git(proj, "show", f"HEAD:{self.SKILL_LINK}"), self.WITH_BACKSLASHES)
+        self.assertEqual(self.install(proj, "--check").returncode, 1)
+
+        res = self.install(proj)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(git(proj, "show", f"HEAD:{self.SKILL_LINK}"), self.COMMITTED)
+        self.assertEqual(git(proj, "show", "--format=", "--name-only", "HEAD").split()[0], self.SKILL_LINK)
+        self.assertTrue((proj / self.SKILL_LINK / "SKILL.md").is_file())
+        self.assertEqual(git(proj, "status", "--porcelain"), "")
+        self.assertEqual(self.install(proj, "--check").returncode, 0)
+
+
 class TestLanguages(InstallTestCase):
     """The commenting guide a project gets holds rules for its own languages and no others."""
 
@@ -1724,11 +1822,11 @@ class TestExtensionTables(InstallTestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         # A harness with an import syntax: the line is added, existing content kept, skills linked.
         self.assertEqual((proj / "IMPORTER.md").read_text(), imports("!include AGENTS.md") + "\nHouse rules.\n")
-        self.assertEqual(os.readlink(proj / ".importer/tools/skills/annotate-code"),
+        self.assertEqual(link_text(proj / ".importer/tools/skills/annotate-code"),
                          "../../../.agents/skills/annotate-code")
         self.assertTrue((proj / ".importer/tools/skills/annotate-code/SKILL.md").is_file())
         # A harness without one: its rules file is a symlink that resolves to AGENTS.md.
-        self.assertEqual(os.readlink(proj / ".linker/RULES.md"), "../AGENTS.md")
+        self.assertEqual(link_text(proj / ".linker/RULES.md"), "../AGENTS.md")
         self.assertIn(MARK, (proj / ".linker/RULES.md").read_text())
         # Claude Code's entry still works alongside them.
         self.assertEqual((proj / "CLAUDE.md").read_text(), imports("@AGENTS.md"))

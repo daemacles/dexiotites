@@ -1243,6 +1243,28 @@ said nothing about a check the agent devises that cannot reach the behaviour.
   was measured.
 - **Not verified:** no agent has worked under the rule yet.
 
+### E37. Skill links committed from Windows held backslashes
+
+2026-12-24. An install run on Windows committed each `.claude/skills/<name>`
+symlink with a target such as `..\..\.agents\skills\annotate-code`. Git reads
+the same link from disk with forward slashes, so every link showed as modified
+right after the install. No system but Windows can follow the committed text.
+
+- **The two forms are both needed.** Git stores a link's text as it is given,
+  so the commit must hold `/`. Windows does not open a file through a relative
+  link written with `/`; this was tried on Windows 11 with Python 3.13. The
+  installer therefore plans and commits the `/` form, and converts it to the
+  platform's separator only when it writes the link to disk. Using `/`
+  everywhere would have broken every install on Windows.
+- **A rerun repairs an affected project.** The link on disk is already right on
+  Windows, so the run reports it as unchanged and commits the corrected text. A
+  checkout of such a project on another system has a dead link, which the run
+  rewrites.
+- **Why the suite missed it:** a test already asserted a clean `git status`
+  after an install, and it fails on Windows. Elsewhere the platform's separator
+  is already `/`, so the fault cannot show. The new test runs the link code
+  under both sets of path rules, so it catches the fault on any system.
+
 ## 4. Open threads
 
 **Deferred from the work on writing for a person (E35)**

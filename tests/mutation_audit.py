@@ -103,8 +103,19 @@ MUTATIONS: list[dict] = [
     dict(id="clobber-ruff-config", why="existing ruff configuration shadowed by a new ruff.toml",
          file=INSTALL, old="        if theirs:\n", new="        if False:\n"),
     dict(id="harness-link-ignores-depth", why="skill symlink target wrong for a harness with a deeper skills folder",
-         file=INSTALL, old='target = os.path.relpath(f".agents/skills/{skill}", harness.skills_dir)',
+         file=INSTALL, old='target = _link_target(f".agents/skills/{skill}", harness.skills_dir)',
          new='target = f"../../.agents/skills/{skill}"'),
+    dict(id="link-committed-with-backslashes", why="symlink text committed with the separator of the platform",
+         file=INSTALL, old='return os.path.relpath(target, folder).replace(os.sep, "/")',
+         new="return os.path.relpath(target, folder)"),
+    dict(id="link-written-with-slashes", why="symlink written on Windows with `/`, which it does not follow",
+         file=INSTALL, old="dst.symlink_to(_on_disk(c.link))", new="dst.symlink_to(c.link)"),
+    dict(id="unusable-link-kept", why="a link with the other platform's separator counted as up to date",
+         file=INSTALL, old="if link.is_symlink() and os.readlink(link) == _on_disk(target):",
+         new='if link.is_symlink() and os.readlink(link).replace("\\\\", "/") == target:'),
+    dict(id="stale-backslash-link-kept", why="a left-out skill's link stays if an earlier version made it on Windows",
+         file=INSTALL, old='texts = (made_here, made_here.replace("/", "\\\\"))',
+         new="texts = (_on_disk(made_here),)"),
     dict(id="lint-table-names-missing-template", why="a LINT_CONFIGS entry points at a config file that does not exist",
          file=INSTALL, old='LintConfig("Lua", (".lua",), "luarc-docs.json"', new='LintConfig("Lua", (".lua",), "luarc.json"'),
     dict(id="keep-dropped-files", why="files dexiotites stopped shipping stay in projects",
@@ -607,6 +618,14 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestLinterConfigs.test_cargo_with_its_own_lints_or_a_workspace_is_left_alone",
     "clobber-ruff-config":
         "test_install.TestExtensionTables.test_one_lint_config_entry_supports_a_new_language",
+    "link-committed-with-backslashes":
+        "test_install.TestLinkSeparators.test_links_are_native_on_disk_and_portable_in_the_commit",
+    "link-written-with-slashes":
+        "test_install.TestLinkSeparators.test_links_are_native_on_disk_and_portable_in_the_commit",
+    "unusable-link-kept":
+        "test_install.TestLinkSeparators.test_links_are_native_on_disk_and_portable_in_the_commit",
+    "stale-backslash-link-kept":
+        "test_install.TestLinkSeparators.test_links_are_native_on_disk_and_portable_in_the_commit",
     "harness-link-ignores-depth":
         "test_install.TestExtensionTables.test_one_harness_entry_supports_a_new_harness",
     "lint-table-names-missing-template":
