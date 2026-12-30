@@ -1211,6 +1211,60 @@ def plan_readme(project: Path, changes: list[Change]) -> Change:
     return _set_staged(project, change, lambda head: readme_text(head, block))
 
 
+# --------------------------------------------------------------------------- the reader
+
+# A heading that opens a project's description of who reads its documents: "## Reader",
+# "## Readers" or "### Reader of this project's documents", at any heading level.
+READER_HEADING_RE = re.compile(r"(?im)^#{1,6}[ \t]+readers?\b")
+
+
+def has_reader_section(project: Path) -> bool:
+    """Say whether the project describes its reader in text of its own.
+
+    Looks in `AGENTS.md` outside the dexiotites block, and in the legacy instructions file.
+    The block is left out because it mentions the heading by name when it tells an agent to
+    look for one.
+
+    Args:
+        project: Root of the target project.
+
+    Returns:
+        True if either file has a heading that starts with "Reader" or "Readers".
+    """
+    texts = []
+    agents = project / "AGENTS.md"
+    if agents.is_file():
+        outside, inside = [], False
+        for line in agents.read_text(encoding="utf-8", errors="replace").splitlines():
+            if BEGIN_RE.match(line):
+                inside = True
+            elif line.strip() == END:
+                inside = False
+            elif not inside:
+                outside.append(line)
+        texts.append("\n".join(outside))
+    legacy = project / PROJECT_FILE
+    if legacy.is_file():
+        texts.append(legacy.read_text(encoding="utf-8", errors="replace"))
+    return any(READER_HEADING_RE.search(text) for text in texts)
+
+
+def plan_reader_note(project: Path) -> list[Change]:
+    """Plan a note for a project that has not said who reads its documents.
+
+    Returns:
+        One `note`, or nothing when `has_reader_section` finds a description. The installer
+        writes no such section itself: who reads a project's documents is the project's to say.
+    """
+    if has_reader_section(project):
+        return []
+    return [Change("AGENTS.md", "note",
+                   "has no \"## Reader\" section, so agents write for a capable person who does not "
+                   "know this project; to name the real reader, add that heading outside the "
+                   "dexiotites block with who reads the documents, what they know well and what "
+                   "they do not (docs/WRITING.md section 1)")]
+
+
 # --------------------------------------------------------------------------- other files
 
 
@@ -1517,6 +1571,7 @@ def plan(source: Path, project: Path, skills: list[str] | None, lint: bool | Non
     changes.extend(plan_project_file(project))
     changes.append(plan_agents_md(source, project, sections, ("bug-lints",) if bug_lints else ()))
     changes.append(plan_readme(project, changes))
+    changes.extend(plan_reader_note(project))
     for harness in HARNESSES:
         changes.extend(plan_rules_file(project, harness, imports, dropped_imports))
         changes.extend(plan_skill_links(project, skills, harness))

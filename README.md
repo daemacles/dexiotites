@@ -479,6 +479,12 @@ that carries five code names and two asides is not read.
   every reference, do not compress, and cold-read a document that matters. A
   guide read once is lost when a long session is summarized; these four rules
   are not.
+- **The project's reader:** a project says who reads its documents in a few
+  lines under a `## Reader` heading in its own `AGENTS.md`, outside the
+  dexiotites block: who they are, what they know well and what they do not
+  know. Agents write for that person. With no such section they write for a
+  capable person who does not know the project, and the installer prints a
+  note on each run.
 - **Against compression:** a model's text is often short and hard to read. The
   guide says when to spend words: on a new idea, when a term returns after a
   gap, and before every table, list or code block. A table cell holds a word

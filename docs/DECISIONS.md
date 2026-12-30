@@ -1300,6 +1300,29 @@ block is left out of installed copies, like the rest of the reference list.
 - **"A table cell holds a short phrase" has no source.** It is marked as a
   project default, from the maintainer's reading of `docs/LEARNINGS.md`.
 
+### E40. Issue 6: a project says who reads its documents
+
+2026-12-29. The writing guide told an agent to name its reader, but a project
+had no place to say who that is, so each session guessed.
+
+- **The convention:** a section headed "Reader" in the project's own
+  `AGENTS.md`, outside the dexiotites block. It says who reads the project's
+  documents, what they know well and what they do not know. The guide's
+  section 1 shows an example.
+- **Where an agent learns of it:** a fifth rule in the always-loaded block
+  "Writing for the Person", and section 1 of `docs/WRITING.md`. The
+  `dex-cold-read` skill's first step now uses the same words.
+- **The default with no section:** a capable person who knows the field but
+  not the project. McNamara and others (1996) found that readers with more
+  background learned more deeply from less explicit text. That study measured
+  learning with tests. The documents here are read in order to act, so the
+  explicit text stays the default, and a block an expert can skip is labelled.
+- **The installer prints a note, and writes nothing.** A project without the
+  section gets one `note` line on each run. An empty template was rejected: a
+  placeholder would be read by agents as a real description.
+- **This repository has a Reader section** in its own `AGENTS.md`.
+- **Not verified:** no agent has written a document from a Reader section yet.
+
 ## 4. Open threads
 
 **Deferred from the work on writing for a person (E35)**
@@ -1307,8 +1330,6 @@ block is left out of installed copies, like the rest of the reference list.
 Each is an open issue on the repository, so that it cannot be lost with a
 session. Say "take in issue N" to a session in this repository.
 
-- **Issue 6:** let a project describe its reader, so that agents write for
-  that reader.
 - **Issue 7:** new advisory counts for compressed prose in
   `check_prose_load.py`.
 

@@ -3,6 +3,14 @@
 This repository holds reusable instructions (`instructions/`) and agent skills
 (`skills/`).
 
+## Reader
+
+Documents in this repository are read by its maintainer and by engineers who
+install dexiotites in their own projects. They know software engineering, git
+and the command line well. They have not seen the session that wrote a text,
+and they may not know the names of this repository's files, tests, skills or
+decision-log entries. Many read on a phone.
+
 ## Mandatory Pre-Flight & Verification Gate
 
 - **Before editing `skills/`, `instructions/`, or `README.md`:** read

@@ -1588,6 +1588,39 @@ class TestStopRuleForUnrunnableChecks(InstallTestCase):
                         guide.index("## 3. Fix the cause"))
 
 
+class TestReaderSection(InstallTestCase):
+    """A project can say who reads its documents, and is told when it has not (issue 6)."""
+
+    NOTE = 'has no "## Reader" section'
+
+    def test_a_project_without_a_reader_section_gets_a_note_and_the_rule_to_look_for_one(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n"})
+        first = self.install(proj)
+        self.assertEqual(first.returncode, 0)
+        self.assertIn(self.NOTE, first.stdout)
+        block = " ".join((proj / "AGENTS.md").read_text().split())
+        self.assertIn('section headed "Reader" outside the dexiotites block', block)
+        self.assertIn("Use the project's description of its reader", (proj / "docs/WRITING.md").read_text())
+        # The installed block names the heading; that mention is not a description.
+        self.assertIn(self.NOTE, self.install(proj).stdout)
+
+    def test_a_reader_heading_in_the_projects_own_text_ends_the_note(self) -> None:
+        cases = (("AGENTS.md", "## Reader"), ("AGENTS.md", "### Readers of these documents"),
+                 ("PROJECT_INSTRUCTIONS.md", "# reader"))
+        for number, (name, heading) in enumerate(cases):
+            with self.subTest(file=name, heading=heading):
+                proj = self.project(f"proj{number}", files={
+                    "a.py": "x = 1\n", name: f"# Rules\n\n{heading}\n\nField technicians.\n"})
+                done = self.install(proj)
+                self.assertEqual(done.returncode, 0)
+                self.assertNotIn(self.NOTE, done.stdout)
+                self.assertNotIn(self.NOTE, self.install(proj).stdout)
+
+    def test_a_heading_that_only_contains_the_word_does_not_count(self) -> None:
+        proj = self.project(files={"a.py": "x = 1\n", "AGENTS.md": "# Rules\n\n## Card reader driver\n\nNotes.\n"})
+        self.assertIn(self.NOTE, self.install(proj).stdout)
+
+
 class TestFeatureSummary(InstallTestCase):
     """The table of what is on and off, and the flags that turn features off again."""
 

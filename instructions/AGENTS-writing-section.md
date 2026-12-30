@@ -3,6 +3,11 @@ These rules cover every report, plan and question you write to a person, and
 every document a person will read. Full guide with reasons and examples:
 **`docs/WRITING.md`**. Read it before writing a document, a report of finished
 work or a plan for approval. Core rules:
+- **Write for the project's reader:** if the project's `AGENTS.md` has a
+  section headed "Reader" outside the dexiotites block, write every document
+  and report for the person it describes. If it has none, write for a capable
+  person who knows the field but not this project, its file names or this
+  session (`docs/WRITING.md` §1).
 - **Result first, then context, then detail:** open with the answer or the
   state of the work. Before a table, a list, a code block or a detail, say in
   one sentence what it is and why it is there (`docs/WRITING.md` §2, §12).

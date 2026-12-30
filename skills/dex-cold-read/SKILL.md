@@ -23,9 +23,10 @@ the reader's side (READ) > the repair (FIX).
 
 1. **Settle the document and its reader.** The document is the file the user
    names, or the one you are about to deliver. The reader is the person the
-   document says it is for. If it does not say, look for a description of the
-   reader in the project's `AGENTS.md`. If there is none, ask the user who
-   will read it, in one question, then **stop and wait for the user's reply**.
+   document says it is for. If it does not say, look for a section headed
+   "Reader" in the project's `AGENTS.md`, outside the dexiotites block. If
+   there is none, ask the user who will read it, in one question, then **stop
+   and wait for the user's reply**.
 2. **Run the cold reader** (READ-1 to READ-4) with the prompt under "The
    reader's prompt".
 3. **Sort what comes back** (FIX-1): each item is a gap in the document, or a

@@ -31,9 +31,21 @@ somewhere else.
 A document succeeds when its reader gets what they need, can find it, can
 understand it, and can act on it.
 
+- **Use the project's description of its reader.** Look in the project's
+  `AGENTS.md`, outside the dexiotites block, for a section headed "Reader". It
+  says who reads the project's documents, what they know well and what they do
+  not know. Write for that person. A document that names a reader of its own,
+  such as a runbook for the engineer on call, is written for the reader it
+  names.
 - **Name the primary reader when there are several.** Their needs decide any
   point on which the readers differ. A runbook is written for the engineer who
   runs it at night, not for the manager who audits it later.
+- **When nobody has said, or the readers differ, write for the one who knows
+  less.** Take a capable person who knows the field but not this project: not
+  its file names, its history or the session that produced the text. A text
+  that explains too much costs an expert a little time. A text that explains
+  too little stops a newcomer. Put a label before a block that an expert can
+  skip, so that the expert loses nothing.
 - **Write for a reader with a small working memory.** A person holds about four
   unfamiliar things at once. Every code name, number, path, unexplained term and
   aside in a sentence takes one of those places.
@@ -45,6 +57,18 @@ understand it, and can act on it.
   after the reader has jumped ahead.
 - **Do not carry meaning by bold type or position alone.** Say it in words. A
   link's text names where the link goes.
+
+**Writing the "Reader" section.** The project's owner writes it once, in a few
+lines. It answers the three questions above for the project's usual documents.
+An example:
+
+```markdown
+## Reader
+
+Documents here are read by field technicians who install the sensor.
+They know the hardware and basic networking well. They do not know
+Python, this code base or the names of its modules.
+```
 
 ## 2. Structure
 
@@ -358,10 +382,19 @@ following them is not a claim to conform to one.
     Psychology Review*, 31(2), 261–292.
 14. DeStefano, D., and LeFevre, J.-A. (2007). "Cognitive Load in Hypertext
     Reading: A Review." *Computers in Human Behavior*, 23(3), 1616–1641.
+15. McNamara, D. S., Kintsch, E., Songer, N. B., and Kintsch, W. (1996). "Are
+    Good Texts Always Better? Interactions of Text Coherence, Background
+    Knowledge, and Levels of Understanding in Learning From Text." *Cognition
+    and Instruction*, 14(1), 1–43.
+16. O'Reilly, T., and McNamara, D. S. (2007). "Reversing the Reverse Cohesion
+    Effect: Good Texts Can Be Better for Strategic, High-Knowledge Readers."
+    *Discourse Processes*, 43(2), 121–152.
+17. Kalyuga, S., Ayres, P., Chandler, P., and Sweller, J. (2003). "The
+    Expertise Reversal Effect." *Educational Psychologist*, 38(1), 23–31.
 
 ### Which source supports which rule
 
-The table below covers the rules that were added to this guide on 13 December
+The table below covers the rules that were added to this guide in December
 2026. For each rule it gives the sources, by their numbers in the list above,
 and the kind of evidence. Look in it for how much weight a rule can bear.
 
@@ -381,6 +414,7 @@ at the root of this repository:
 |---|---|---|
 | The reader has only the page (section 1) | 8 | Reasoned |
 | About four unfamiliar things (section 1) | 1, 4, 5 | Tested on memory |
+| Write for the reader who knows less (section 1) | 15, 16, 17 | Tested on readers |
 | Context before every block (section 2) | 6 | Tested on readers |
 | A table cell holds a short phrase (section 2) | none | Project default |
 | Group a long list (section 2) | 1, 5 | Tested on memory |
@@ -402,6 +436,12 @@ Four limits apply to the table.
   and sets one-way writing aside. Source 9 tested people who predicted company
   earnings. Sources 10 and 11 measured how language is produced, not how
   compressed text is read. Applying each to a document goes beyond the paper.
+- **The rule on the reader who knows less has a known cost.** In source 15,
+  readers with little background needed the more explicit text, and readers
+  with more background learned more deeply from the less explicit one. Source
+  16 narrowed that: only one group of skilled readers did better with the
+  sparse text. Both measured learning with tests. A README or a report is read
+  in order to act, so this guide keeps the explicit text as its default.
 - **Two sources were not read in full.** Source 12 was read only through
   another person's summary. Source 14 was read only as an abstract, in two
   attempts, because no free copy was found.

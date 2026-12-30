@@ -540,6 +540,10 @@ MUTATIONS: list[dict] = [
          old="after two failures with the same environmental cause, stop,", new="when a check keeps failing,"),
     dict(id="stop-rule-loses-its-guard", why="the guide's stop rule no longer protects the project's own checks",
          file=ENG_GUIDE, old="- **Never hand off the project's own checks this way.**", new="- **Project checks.**"),
+    dict(id="reader-note-never-planned", why="a project with no Reader section is no longer told",
+         file=INSTALL, old="    changes.extend(plan_reader_note(project))\n", new=""),
+    dict(id="reader-heading-matches-any-mention", why="any heading containing the word counts as a reader description",
+         file=INSTALL, old='r"(?im)^#{1,6}[ \\t]+readers?\\b")', new='r"(?im)^#{1,6}.*readers?\\b")'),
     dict(id="writing-rules-not-installed", why="the rules for writing to a person are left out of AGENTS.md",
          file=INSTALL, old="    sections = (CORE_SECTION, WRITING_SECTION, ", new="    sections = (CORE_SECTION, "),
     dict(id="summary-shows-the-wrong-flag", why="the feature summary shows the flag for the state a feature is already in",
@@ -755,6 +759,10 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestStopRuleForUnrunnableChecks.test_every_install_carries_the_stop_rule_in_the_block_and_in_the_guide",
     "stop-rule-loses-its-guard":
         "test_install.TestStopRuleForUnrunnableChecks.test_every_install_carries_the_stop_rule_in_the_block_and_in_the_guide",
+    "reader-note-never-planned":
+        "test_install.TestReaderSection.test_a_project_without_a_reader_section_gets_a_note_and_the_rule_to_look_for_one",
+    "reader-heading-matches-any-mention":
+        "test_install.TestReaderSection.test_a_heading_that_only_contains_the_word_does_not_count",
     "writing-rules-not-installed":
         "test_install.TestWritingRules.test_every_install_carries_the_writing_rules_after_the_engineering_rules",
     "summary-shows-the-wrong-flag":
