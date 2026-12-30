@@ -497,6 +497,10 @@ that carries five code names and two asides is not read.
   rewrite above, and ideas adapted from the MIT-licensed
   [iso-24495 skills](https://github.com/GaZmagik/iso-24495). The guide makes no
   claim to conform to ISO 24495.
+- **Where the reasons are:** the repository's copy of the guide ends with a
+  table that gives each newer rule its sources and the kind of evidence behind
+  it. `writing-for-humans.md`, at the repository root, holds the full record
+  of that research. Neither is installed in a project.
 
 **The section in a project's README.** A person who opens a project reads its
 README, not `AGENTS.md`. The installer therefore keeps one section in the

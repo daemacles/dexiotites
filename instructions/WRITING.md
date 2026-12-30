@@ -328,4 +328,91 @@ following them is not a claim to conform to one.
    7, 8 and 9 adapt ideas from its skills for parts 1 and 2 of the standard and
    for source code, restated here. The sentence and paragraph limits are that
    project's proxies.)
+4. Miller, G. A. (1956). "The Magical Number Seven, Plus or Minus Two: Some
+   Limits on Our Capacity for Processing Information." *Psychological Review*,
+   63, 81–97.
+5. Cowan, N. (2010). "The Magical Mystery Four: How Is Working Memory Capacity
+   Limited, and Why?" *Current Directions in Psychological Science*, 19(1),
+   51–57.
+6. Bransford, J. D., and Johnson, M. K. (1972). "Contextual Prerequisites for
+   Understanding: Some Investigations of Comprehension and Recall." *Journal of
+   Verbal Learning and Verbal Behavior*, 11(6), 717–726.
+7. Clark, H. H., and Haviland, S. E. (1977). "Comprehension and the Given-New
+   Contract." In R. O. Freedle, editor, *Discourse Production and
+   Comprehension*, pages 1–40. Ablex.
+8. Clark, H. H., and Brennan, S. E. (1991). "Grounding in Communication." In
+   L. B. Resnick, J. M. Levine and S. D. Teasley, editors, *Perspectives on
+   Socially Shared Cognition*, pages 127–149. American Psychological
+   Association.
+9. Camerer, C., Loewenstein, G., and Weber, M. (1989). "The Curse of Knowledge
+   in Economic Settings: An Experimental Analysis." *Journal of Political
+   Economy*, 97(5), 1232–1254.
+10. Shannon, C. E. (1951). "Prediction and Entropy of Printed English." *Bell
+    System Technical Journal*, 30(1), 50–64.
+11. Jaeger, T. F. (2010). "Redundancy and Reduction: Speakers Manage Syntactic
+    Information Density." *Cognitive Psychology*, 61, 23–62.
+12. Ericsson, K. A., and Kintsch, W. (1995). "Long-Term Working Memory."
+    *Psychological Review*, 102(2), 211–245.
+13. Sweller, J., van Merriënboer, J. J. G., and Paas, F. (2019). "Cognitive
+    Architecture and Instructional Design: 20 Years Later." *Educational
+    Psychology Review*, 31(2), 261–292.
+14. DeStefano, D., and LeFevre, J.-A. (2007). "Cognitive Load in Hypertext
+    Reading: A Review." *Computers in Human Behavior*, 23(3), 1616–1641.
+
+### Which source supports which rule
+
+The table below covers the rules that were added to this guide on 13 December
+2026. For each rule it gives the sources, by their numbers in the list above,
+and the kind of evidence. Look in it for how much weight a rule can bear.
+
+The evidence labels are those of `writing-for-humans.md`, the guide for people
+at the root of this repository:
+
+- **Tested on readers:** a study measured people reading or hearing text.
+- **Tested in teaching:** a study measured people learning from lessons, not
+  from prose.
+- **Tested on memory:** a study measured memory for simple items such as
+  digits.
+- **Reasoned:** the rule follows from a finding, but no study in the list
+  tested the rule itself.
+- **Project default:** this project chose the rule from its own experience.
+
+| Rule | Sources | Evidence |
+|---|---|---|
+| The reader has only the page (section 1) | 8 | Reasoned |
+| About four unfamiliar things (section 1) | 1, 4, 5 | Tested on memory |
+| Context before every block (section 2) | 6 | Tested on readers |
+| A table cell holds a short phrase (section 2) | none | Project default |
+| Group a long list (section 2) | 1, 5 | Tested on memory |
+| Start with what the reader has (section 3, rule 8) | 7 | Tested on readers |
+| Spend words where the idea is new (section 3, rule 9) | 10, 11 | Reasoned |
+| Write whole sentences (section 3, rule 10) | 10, 11 | Reasoned |
+| Say it again after a gap (section 4) | 5, 12 | Reasoned |
+| Every reference resolves on the page (section 6) | 7, 8 | Reasoned |
+| Explain in the sentence, link for checking (section 6) | 13, 14 | Tested in teaching |
+| Open with the result (section 12) | 6 | Reasoned |
+| The cold-read check (section 13) | 8, 9 | Reasoned |
+
+Four limits apply to the table.
+
+- **The studies are of people, in laboratories.** They tested students who
+  read, listened or spoke. None studied text that a model wrote, and none
+  studied a README or a report.
+- **Most rules are reasoned.** Source 8 describes two people in conversation
+  and sets one-way writing aside. Source 9 tested people who predicted company
+  earnings. Sources 10 and 11 measured how language is produced, not how
+  compressed text is read. Applying each to a document goes beyond the paper.
+- **Two sources were not read in full.** Source 12 was read only through
+  another person's summary. Source 14 was read only as an abstract, in two
+  attempts, because no free copy was found.
+- **The rule on links is the weakest.** The abstract of source 14 says that
+  the decisions a link demands impaired reading, most of all for readers with
+  little background. Source 13 reports that learners do worse when they must
+  combine information from two places. Neither tested a link beside a full
+  explanation, which is what the rule asks for. Treat the rule as a default
+  that follows from "the reader has only the page".
+
+`writing-for-humans.md` holds the full record: what each study did, its limits,
+how much of it was read, and a link to each source. Its sections A.5 and A.8
+match its practices to the rules here.
 <!-- dexiotites:end-repo-only -->

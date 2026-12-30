@@ -1265,6 +1265,41 @@ right after the install. No system but Windows can follow the committed text.
   is already `/`, so the fault cannot show. The new test runs the link code
   under both sets of path rules, so it catches the fault on any system.
 
+### E38. `writing-for-humans.md` merged, and kept out of the installer
+
+2026-12-29. The branch `writing-for-humans` held one file, written and reviewed
+in another session between 13 and 14 December: a guide for people with 14
+practices for writing about complicated topics, the evidence for each, and how
+much of each source was read. The maintainer asked for it to be merged.
+
+- **It stays at the repository root and is not installed.** It is for a person
+  learning to write. `instructions/WRITING.md` holds the rules an agent
+  follows. The README's file table names it.
+- **Open points from its review were not settled here.** They are the wording
+  "the research does not support every practice equally", the numbering of
+  the practices, and the reading grade of the main text. Its own section A.7
+  says that nobody has cold-read the rewritten text from start to finish.
+
+### E39. Issue 8: the writing guide's newer rules name their sources
+
+2026-12-29. The rules added on 2026-12-13 (E35) gave no sources in the guide.
+The repository's copy of `instructions/WRITING.md` now ends with eleven more
+references and a table: each rule, its sources and the kind of evidence. The
+block is left out of installed copies, like the rest of the reference list.
+
+- **The merged guide supplied the reading.** Its session read Miller (1956),
+  Bransford and Johnson (1972), McNamara and others (1996) and Kalyuga and
+  others (2003) in full, which E35 had seen only in part or not at all.
+- **Most rules are labelled "reasoned".** The studies tested conversation,
+  earnings predictions or speech. None tested a document, and none tested text
+  written by a model. The guide says so under the table.
+- **Still unread:** DeStefano and LeFevre (2007), tried again and found only
+  as an abstract; Ericsson and Kintsch (1995), known through a summary;
+  Sweller (1988), on which no rule rests. The rule "explain in the sentence,
+  and link for checking" is marked as the weakest and as a default.
+- **"A table cell holds a short phrase" has no source.** It is marked as a
+  project default, from the maintainer's reading of `docs/LEARNINGS.md`.
+
 ## 4. Open threads
 
 **Deferred from the work on writing for a person (E35)**
@@ -1276,8 +1311,6 @@ session. Say "take in issue N" to a session in this repository.
   that reader.
 - **Issue 7:** new advisory counts for compressed prose in
   `check_prose_load.py`.
-- **Issue 8:** give the writing guide's new rules their sources, and open the
-  three sources that could not be read.
 
 **From issue 2 (E20)**
 - **An indented paragraph that is not under a list item passes at any length
