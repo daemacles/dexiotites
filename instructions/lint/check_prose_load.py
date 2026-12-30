@@ -5,10 +5,24 @@ script counts the rules a script can count, so a writer knows where to look:
 
     P1  a sentence of more than 30 words
     P2  more than two code names in a sentence; a code name is text between backticks
-    P3  an aside in brackets inside a sentence
+    P3  an aside in brackets inside a sentence; a bracket that holds only an acronym, as in
+        "limit of detection (LOD)", is not an aside
     P4  a paragraph of more than 5 sentences
     P5  a filler phrase, such as "in order to"; one inside emphasis or quotation marks is
         being talked about, and is not counted
+    P6  more than four things to hold in a sentence: code names, numbers, acronyms and
+        identifiers such as E35 or PROC-5, each counted once
+    P7  an acronym whose first use in the file has no expansion in the same sentence;
+        reported once for each acronym
+    P8  shorthand in prose: an arrow, a chain of three or more words joined by slashes,
+        "w/", "w/o" or "vs"
+    P9  a table with a cell of more than 10 words, reported once at the table's first row
+    P10 a phrase that points off the page, such as "as discussed" or "see above"; one inside
+        emphasis or quotation marks is not counted
+
+P6 to P10 look for compressed text: text that is short and still hard to read. They guess
+more than P1 to P5 do. P7 cannot tell an acronym from a word written in capitals, and P10
+cannot tell whether the thing pointed at is on the page.
 
 It also prints each file's number of sentences and their average length in words.
 
@@ -23,8 +37,8 @@ files matching a pattern in `.prose-load-ignore`, one pattern per line. A patter
 When given a single file path, that file is read whatever those two say, because the caller
 chose it.
 
-Text left out of the count: frontmatter, fenced and indented code, tables, headings,
-quotations, HTML lines, and every section headed Records or References. Those hold code
+Text left out of the count: frontmatter, fenced and indented code, tables (except for P9),
+headings, quotations, HTML lines, and every section headed Records or References. Those hold code
 names and long entries for good reason. A sentence ends at a full stop, question mark or
 exclamation mark followed by a space and a capital letter, at the end of a paragraph, and
 at the end of a list item.
@@ -54,12 +68,32 @@ MAX_CODE_NAMES = 2
 MAX_SENTENCES = 5
 FILLER = ("in order to", "due to the fact that", "in the event that", "at this point in time",
           "prior to", "utilise", "utilize", "commence")
+MAX_LOAD = 4
+MAX_CELL_WORDS = 10
+# Phrases that point at the conversation, at the writer's memory or at an unnamed place.
+POINTERS = ("as discussed", "as mentioned", "as agreed", "as noted", "see above",
+            "see below", "mentioned above", "mentioned earlier", "described above", "the above",
+            "aforementioned", "the former", "the latter")
+# Words in capitals that are not acronyms a reader must expand: the requirement words of
+# RFC 2119, labels a tool prints, and abbreviations that general readers of software
+# documents know. A project's own acronyms are not here on purpose.
+NOT_ACRONYMS = frozenset((
+    "MUST", "SHOULD", "MAY", "SHALL", "NOT", "REQUIRED", "RECOMMENDED", "OPTIONAL", "AND", "OR",
+    "WARNING", "NOTE", "TODO", "OK", "FAILED", "CAUGHT", "README", "API", "URL", "HTML", "CSS",
+    "JSON", "YAML", "XML", "CSV", "PDF", "PNG", "SVG", "HTTP", "HTTPS", "SSH", "CPU", "GPU",
+    "RAM", "OS", "ID", "UI", "CLI", "IDE", "SQL", "UTF", "ASCII", "PATH", "HEAD", "MIT", "ISO",
+    "RFC", "USA", "UK", "AI", "LLM", "CI", "PR", "TV", "AM", "PM", "UTC"))
 RULES = {
     "P1": f"sentence of more than {MAX_WORDS} words",
     "P2": f"more than {MAX_CODE_NAMES} code names in a sentence",
     "P3": "aside in brackets inside a sentence",
     "P4": f"paragraph of more than {MAX_SENTENCES} sentences",
     "P5": "filler phrase",
+    "P6": f"more than {MAX_LOAD} things to hold in a sentence",
+    "P7": "acronym never expanded",
+    "P8": "shorthand in prose",
+    "P9": f"table cell of more than {MAX_CELL_WORDS} words",
+    "P10": "phrase that points off the page",
 }
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -70,6 +104,16 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])[\"')\]*_]*\s+(?=[\"'(\[*_`]*[A-Z])")
 _LINK = re.compile(r"\]\([^)\s]*\)")
 _ASIDE = re.compile(r"(?<!\w)\([^)]+\)")
 _MENTIONED = re.compile(r"\*[^*\n]+\*|\"[^\"\n]+\"|_[^_\n]+_")
+# An identifier a document coins: capital letters, then digits, with an optional hyphen.
+_IDENTIFIER = re.compile(r"\b[A-Z]{1,8}-?\d+(?:\.\d+)*\b")
+_ACRONYM = re.compile(r"\b[A-Z]{2,8}s?\b")
+_ACRONYM_IN_BRACKETS = re.compile(r"\([A-Z]{2,8}s?\)")
+# A number, a date, a version or a range, taken as one thing: 311, 2026-12-13, 3.11, 5-16.
+_NUMBER = re.compile(r"(?<![\w.])\d[\d.,:/-]*\d(?!\w)|(?<![\w.])\d(?![\w])")
+_ARROW = re.compile(r"(?<![-<])->|=>|→|⇒")
+_SLASH_CHAIN = re.compile(r"(?<![\w/.~-])[A-Za-z]{2,}(?:/[A-Za-z]{2,}){2,}(?![\w/.-])")
+_ABBREVIATION = re.compile(r"(?<![\w/])w/o?(?=\s|$)|\bvs\b\.?", re.IGNORECASE)
+_TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 
 def paragraphs(text: str) -> list[tuple[int, str, bool]]:
@@ -148,6 +192,74 @@ def sentences(paragraph: str) -> list[tuple[int, str]]:
     return out
 
 
+def tables(text: str) -> list[tuple[int, list[str]]]:
+    """Finds the tables the cell count applies to.
+
+    Args:
+        text: The file's full text.
+
+    Returns:
+        One entry per table: the line of its first row, counted from one, and the text of
+        every cell in its rows, without the line of dashes under the header. Tables inside
+        fenced code and inside a section headed Records or References are not returned.
+    """
+    out: list[tuple[int, list[str]]] = []
+    fenced, skipping, skip_level, start = False, False, 0, None
+    cells: list[str] = []
+    for number, line in enumerate([*text.split("\n"), ""]):
+        if _FENCE.match(line):
+            fenced = not fenced
+        heading = None if fenced else _HEADING.match(line)
+        if heading:
+            # A skipped section lasts until the next heading of its level or above.
+            level = len(heading.group(1))
+            still_inside = skipping and level > skip_level
+            if not still_inside:
+                skipping = _SKIPPED_SECTION.match(heading.group(2)) is not None
+                skip_level = level
+        if line.lstrip().startswith("|") and not fenced and not skipping:
+            if start is None:
+                start, cells = number + 1, []
+            if not _TABLE_RULE.match(line):
+                cells.extend(cell.strip() for cell in line.strip().strip("|").split("|"))
+        elif start is not None:
+            out.append((start, cells))
+            start = None
+    return out
+
+
+def _expanded(acronym: str, sentence: str) -> bool:
+    """Says whether a sentence spells out an acronym that it uses.
+
+    Args:
+        acronym: The acronym in capitals, without a plural "s".
+        sentence: The sentence, with code names removed.
+
+    Returns:
+        True if consecutive words of the sentence start with the acronym's letters in
+        order, in either case. Short joining words such as "of" and "and" may come between
+        them: "limit of detection (LOD)" expands LOD. Also true if the sentence introduces
+        the acronym after its long form in one of the usual ways, "(LOD)" or ", or LOD",
+        because an acronym is not always made of first letters.
+    """
+    if re.search(rf"\({acronym}s?\)|,\s+or\s+{acronym}\b", sentence):
+        return True
+    words = [w for w in re.findall(r"[A-Za-z]+", sentence) if w != acronym and w != acronym + "s"]
+    joining = {"of", "and", "the", "for", "to", "in", "on", "a", "an"}
+    for first in range(len(words)):
+        at = first
+        for letter in acronym:
+            while at < len(words) and at > first and words[at].lower() in joining \
+                    and words[at][0].upper() != letter:
+                at += 1
+            if at >= len(words) or words[at][0].upper() != letter:
+                break
+            at += 1
+        else:
+            return True
+    return False
+
+
 def check_text(text: str, label: str) -> tuple[list[str], int, int]:
     """Counts the rules in one file's text.
 
@@ -161,12 +273,21 @@ def check_text(text: str, label: str) -> tuple[list[str], int, int]:
     """
     found: list[str] = []
     count = words = 0
+    seen_acronyms: set[str] = set()
+    for start, cells in tables(text):
+        long_cells = [c for c in cells if len(_LINK.sub("]", _CODE_NAME.sub("x", c)).split()) > MAX_CELL_WORDS]
+        if long_cells:
+            found.append(f"{label}:{start}: P9 table with {len(long_cells)} "
+                         f"cell{'' if len(long_cells) == 1 else 's'} of more than {MAX_CELL_WORDS} words")
     for start, paragraph, is_item in paragraphs(text):
         parts = sentences(paragraph)
         if not is_item and len(parts) > MAX_SENTENCES:
             found.append(f"{label}:{start}: P4 paragraph of {len(parts)} sentences")
         for offset, sentence in parts:
             line = start + offset
+            # Bold markers are dropped first: left in, a bold label before a phrase in
+            # emphasis pairs its stars wrongly, and the phrase is then counted as used.
+            sentence = sentence.replace("**", "")
             bare = _LINK.sub("]", _CODE_NAME.sub("x", sentence))
             length = len([w for w in bare.split() if re.search(r"\w", w)])
             count, words = count + 1, words + length
@@ -175,12 +296,34 @@ def check_text(text: str, label: str) -> tuple[list[str], int, int]:
             names = len(_CODE_NAME.findall(sentence))
             if names > MAX_CODE_NAMES:
                 found.append(f"{label}:{line}: P2 {names} code names in one sentence")
-            if _ASIDE.search(bare):
+            # A bracket that holds only an acronym gives its long form a short one: not an aside.
+            if _ASIDE.search(_ACRONYM_IN_BRACKETS.sub("", bare)):
                 found.append(f"{label}:{line}: P3 aside in brackets")
             used = _MENTIONED.sub(" ", bare)
             for phrase in FILLER:
                 if re.search(rf"\b{re.escape(phrase)}\b", used, re.IGNORECASE):
                     found.append(f'{label}:{line}: P5 filler phrase "{phrase}"')
+            # P6 to P10 read the sentence without its code names and link addresses.
+            plain = _LINK.sub("]", _CODE_NAME.sub(" ", sentence))
+            identifiers = set(_IDENTIFIER.findall(plain))
+            rest = _IDENTIFIER.sub(" ", plain)
+            acronyms = {a.removesuffix("s") for a in _ACRONYM.findall(rest)} - NOT_ACRONYMS
+            numbers = set(_NUMBER.findall(_ACRONYM.sub(" ", rest)))
+            load = len(set(_CODE_NAME.findall(sentence))) + len(identifiers) + len(acronyms) + len(numbers)
+            if load > MAX_LOAD:
+                found.append(f"{label}:{line}: P6 {load} code names, numbers, acronyms and identifiers "
+                             "in one sentence")
+            for acronym in sorted(acronyms - seen_acronyms):
+                if not _expanded(acronym, plain):
+                    found.append(f'{label}:{line}: P7 acronym "{acronym}" is not expanded at its first use')
+            seen_acronyms |= acronyms
+            short = [m.group(0) for pattern in (_ARROW, _SLASH_CHAIN, _ABBREVIATION)
+                     for m in pattern.finditer(_MENTIONED.sub(" ", plain))]
+            if short:
+                found.append(f'{label}:{line}: P8 shorthand "{short[0]}"')
+            for phrase in POINTERS:
+                if re.search(rf"\b{re.escape(phrase)}\b", _MENTIONED.sub(" ", plain), re.IGNORECASE):
+                    found.append(f'{label}:{line}: P10 phrase that points off the page, "{phrase}"')
     return found, count, words
 
 
@@ -271,7 +414,7 @@ def main(argv: list[str]) -> int:
         if found:
             print("\n".join(found))
         total += len(found)
-        codes = [finding.split(": ", 1)[1][:2] for finding in found]
+        codes = [finding.split(": ", 1)[1].split()[0] for finding in found]
         tally = ", ".join(f"{code} {codes.count(code)}" for code in RULES if code in codes) or "no findings"
         average = f"{words / count:.1f}" if count else "0"
         summaries.append(f"{label}: {count} sentences, average {average} words; {tally}")

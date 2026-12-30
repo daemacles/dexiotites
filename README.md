@@ -492,8 +492,12 @@ that carries five code names and two asides is not read.
 - **The cold-read check:** the `dex-cold-read` skill gives the document alone
   to a fresh agent, which lists what it cannot resolve. A writer cannot find
   those gaps by trying harder, so the check does not rely on the writer.
-- **The advisory score:** `python3 scripts/check_prose_load.py .` counts five
-  rules a script can count and prints each file's average sentence length. It
+- **The advisory score:** `python3 scripts/check_prose_load.py .` counts ten
+  rules a script can count and prints each file's average sentence length.
+  Five of them look for compressed text: too many names and numbers in one
+  sentence, an acronym never spelled out, arrows and other shorthand, a table
+  cell that holds a sentence, and a phrase such as "as discussed" that points
+  off the page. It
   reads `README.md` and the Markdown files directly in `docs/`. It always exits
   with status 0, because a records list or a reference table breaks the rules
   for good reason. Files to leave out go in `.prose-load-ignore`.

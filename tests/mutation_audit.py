@@ -544,6 +544,24 @@ MUTATIONS: list[dict] = [
          file=INSTALL, old="    changes.extend(plan_reader_note(project))\n", new=""),
     dict(id="reader-heading-matches-any-mention", why="any heading containing the word counts as a reader description",
          file=INSTALL, old='r"(?im)^#{1,6}[ \\t]+readers?\\b")', new='r"(?im)^#{1,6}.*readers?\\b")'),
+    dict(id="prose-load-total-not-counted", why="a sentence may hold any number of names and numbers",
+         file=PROSE, old="            if load > MAX_LOAD:", new="            if False:"),
+    dict(id="prose-acronym-never-reported", why="an acronym with no long form is not reported",
+         file=PROSE, old="                if not _expanded(acronym, plain):", new="                if False:"),
+    dict(id="prose-acronym-reported-every-time", why="an acronym is reported at every use, not once",
+         file=PROSE, old="            seen_acronyms |= acronyms\n", new=""),
+    dict(id="prose-shorthand-not-counted", why="arrows and slash chains in prose are not reported",
+         file=PROSE, old="            if short:", new="            if False:"),
+    dict(id="prose-comment-end-is-an-arrow", why="the end of an HTML comment is reported as an arrow",
+         file=PROSE, old='r"(?<![-<])->|=>', new='r"->|=>'),
+    dict(id="prose-long-cells-not-counted", why="a table of sentences is not reported",
+         file=PROSE, old="        if long_cells:", new="        if False:"),
+    dict(id="prose-pointers-not-counted", why="a phrase that points off the page is not reported",
+         file=PROSE, old='POINTERS = ("as discussed",', new='POINTERS = ("as was discussed",'),
+    dict(id="prose-bold-label-hides-emphasis", why="a phrase in emphasis after a bold label is counted as used",
+         file=PROSE, old='            sentence = sentence.replace("**", "")\n', new=""),
+    dict(id="prose-summary-merges-p1-and-p10", why="the summary line counts P10 findings as P1",
+         file=PROSE, old="[1].split()[0] for finding in found]", new="[1][:2] for finding in found]"),
     dict(id="writing-rules-not-installed", why="the rules for writing to a person are left out of AGENTS.md",
          file=INSTALL, old="    sections = (CORE_SECTION, WRITING_SECTION, ", new="    sections = (CORE_SECTION, "),
     dict(id="summary-shows-the-wrong-flag", why="the feature summary shows the flag for the state a feature is already in",
@@ -763,6 +781,24 @@ CAUGHT_BY: dict[str, str] = {
         "test_install.TestReaderSection.test_a_project_without_a_reader_section_gets_a_note_and_the_rule_to_look_for_one",
     "reader-heading-matches-any-mention":
         "test_install.TestReaderSection.test_a_heading_that_only_contains_the_word_does_not_count",
+    "prose-load-total-not-counted":
+        "test_check_prose_load.TestCompressedProse.test_things_to_hold_in_a_sentence",
+    "prose-acronym-never-reported":
+        "test_check_prose_load.TestCompressedProse.test_an_acronym_is_reported_once_where_it_is_first_used_without_its_long_form",
+    "prose-acronym-reported-every-time":
+        "test_check_prose_load.TestCompressedProse.test_an_acronym_is_reported_once_where_it_is_first_used_without_its_long_form",
+    "prose-shorthand-not-counted":
+        "test_check_prose_load.TestCompressedProse.test_shorthand",
+    "prose-comment-end-is-an-arrow":
+        "test_check_prose_load.TestCompressedProse.test_shorthand",
+    "prose-long-cells-not-counted":
+        "test_check_prose_load.TestCompressedProse.test_a_table_with_long_cells_is_reported_once",
+    "prose-pointers-not-counted":
+        "test_check_prose_load.TestCompressedProse.test_phrases_that_point_off_the_page",
+    "prose-bold-label-hides-emphasis":
+        "test_check_prose_load.TestCompressedProse.test_phrases_that_point_off_the_page",
+    "prose-summary-merges-p1-and-p10":
+        "test_check_prose_load.TestCompressedProse.test_the_summary_line_tells_p1_from_p10",
     "writing-rules-not-installed":
         "test_install.TestWritingRules.test_every_install_carries_the_writing_rules_after_the_engineering_rules",
     "summary-shows-the-wrong-flag":

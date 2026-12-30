@@ -224,13 +224,29 @@ files directly in `docs/`.
 | P3 | Section 3, rule 4 | An aside in brackets inside a sentence |
 | P4 | Section 2 | A paragraph over the sentence limit |
 | P5 | Section 4 | A filler phrase |
+| P6 | Section 1 | Too many things to hold in a sentence |
+| P7 | Section 4 | An acronym with no long form at its first use |
+| P8 | Section 3, rule 10 | An arrow, a slash chain, *w/* or *vs* |
+| P9 | Section 2 | A table with a cell over the word limit |
+| P10 | Section 6 | A phrase that points off the page |
 
 It also prints each file's average sentence length.
 
+P6 to P10 look for compressed text, which is short and still hard to read. They
+guess more than the first five:
+
+- **P6** counts code names, numbers, acronyms and identifiers such as *E35*
+  together, each once, against the limit in the numbers table.
+- **P7** cannot tell an acronym from a word written in capitals. It knows the
+  requirement words and the abbreviations common to all software, and reports
+  the rest once each.
+- **P10** looks for phrases such as *as discussed* and *see above*. It cannot
+  tell whether the thing pointed at is on the page.
+
 - **The score is advice, not a gate.** The script always exits with status 0
   when it could read the folder. A records list, a table and a reference list
-  break these rules for good reason. The script leaves out tables, code,
-  quotations, and sections headed Records or References.
+  break these rules for good reason. The script leaves out code, quotations,
+  and sections headed Records or References. It reads a table only for P9.
 - **Use it to find where to look.** Rewrite the sentences it names, then read
   the result: a text can pass every count and still be unclear.
 - **Files the project did not write** are listed in `.prose-load-ignore`, one
@@ -331,7 +347,9 @@ following them is not a claim to conform to one.
 | Maximum sentence length | 30 words | The same |
 | Sentences in a paragraph | 5 | The same |
 | Code names in a sentence | 2 | A default of this project, from the working-memory limit |
-| Items in a list before it is grouped | about 5 | A default of this project, from the upper end of the same limit |
+| Items in a list before it is grouped | about 5 | A project default, from the upper end of that limit |
+| Code names, numbers, acronyms and identifiers in a sentence | 4 | The working-memory limit in the first row |
+| Words in a table cell | 10 | A default of this project |
 
 <!-- dexiotites:repo-only -->
 ## References (for the human reader)

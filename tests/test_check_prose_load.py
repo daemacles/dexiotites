@@ -29,8 +29,80 @@ WORDS_30 = " ".join(["word"] * 29) + " end."
 
 def codes(text: str) -> list[str]:
     """Return each finding for a text as `line code`, in order."""
-    return [" ".join(finding.split(":", 2)[1:]).split()[0] + " " + finding.split(": ", 1)[1][:2]
+    return [" ".join(finding.split(":", 2)[1:]).split()[0] + " " + finding.split(": ", 1)[1].split()[0]
             for finding in cpl.check_text(text, "f.md")[0]]
+
+
+class TestCompressedProse(unittest.TestCase):
+    """P6 to P10, the counts for text that is short and still hard to read."""
+
+    def test_things_to_hold_in_a_sentence(self) -> None:
+        # Two code names, one identifier and one number are four things: at the limit.
+        self.assertEqual(codes("Run `a` and `b` for E35 on 2026-12-13 here.\n"), [])
+        self.assertEqual(cpl.check_text("Run `a` and `b` for E35 and T22 on 2026-12-13 here.\n", "f.md")[0],
+                         ["f.md:1: P6 5 code names, numbers, acronyms and identifiers in one sentence"])
+        # A thing named twice is held once, and a date or a version is one number.
+        self.assertEqual(codes("Use E35 here, then E35 there, then E35 again in 3.11 or 3.12 today.\n"), [])
+        # Words are not counted, and neither is an acronym every reader knows.
+        self.assertEqual(codes("The README and the API and the URL and the CLI and the JSON file agree.\n"), [])
+
+    def test_an_acronym_is_reported_once_where_it_is_first_used_without_its_long_form(self) -> None:
+        self.assertEqual(cpl.check_text("The LOD was reached early.\n\nThe LOD fell again later.\n", "f.md")[0],
+                         ['f.md:1: P7 acronym "LOD" is not expanded at its first use'])
+        for text in ("The limit of detection (LOD) was reached early.",
+                     "The LOD, the limit of detection, was reached early.",
+                     "We used evolutionary operation, or EVOP, between the batches.",
+                     "It MUST NOT fail, and a WARNING is printed.",
+                     "Plural forms such as limits of detection (LODs) count too."):
+            self.assertEqual(codes(text + "\n"), [], text)
+        # An identifier is not an acronym, and a code name is not read at all.
+        self.assertEqual(codes("See PROC-5 and E35 and `XYZ` for the rule.\n"), [])
+
+    def test_shorthand(self) -> None:
+        for text, mark in (("The parser -> the checker -> the report is the order.", "->"),
+                           ("The input → the output is one step.", "→"),
+                           ("Run the build/test/deploy steps in turn.", "build/test/deploy"),
+                           ("Install it w/ the usual flags here.", "w/"),
+                           ("Compare the old run vs the new run.", "vs")):
+            self.assertEqual(cpl.check_text(text + "\n", "f.md")[0], [f'f.md:1: P8 shorthand "{mark}"'], text)
+        for text in ("Open docs/guides/intro.md and read it.", "The and/or choice is yours here.",
+                     "See [the page](https://example.com/a/b/c) for more.", "Run `a -> b` to see it.",
+                     'The marks "->" and *w/* are shorthand.', "The canvas was repainted twice."):
+            self.assertEqual(codes(text + "\n"), [], text)
+        # The end of an HTML comment is not an arrow.
+        self.assertEqual(codes("Some text here.\n\n<!-- a note\nthat ends here\n-->\n"), [])
+
+    def test_a_table_with_long_cells_is_reported_once(self) -> None:
+        short = "| Name | Use |\n|---|---|\n| `a` | Runs the first check |\n"
+        self.assertEqual(codes(short), [])
+        ten = " ".join(["word"] * 10)
+        self.assertEqual(codes(f"| Name | Use |\n|---|---|\n| `a` | {ten} |\n"), [])
+        long = f"Intro line here.\n\n| Name | Use |\n|:--|--:|\n| `a` | {ten} more |\n| `b` | {ten} more |\n"
+        self.assertEqual(cpl.check_text(long, "f.md")[0], ["f.md:3: P9 table with 2 cells of more than 10 words"])
+        # Left out like other text: a table in fenced code, and one under Records or References.
+        self.assertEqual(codes(f"```\n| a | {ten} more |\n```\n"), [])
+        self.assertEqual(codes(f"## References\n\n| a | {ten} more |\n"), [])
+        # The left-out section ends at the next heading of its level, not at a deeper one.
+        self.assertEqual(codes(f"## Records\n\n### Part\n\n| a | {ten} more |\n"), [])
+        self.assertEqual(codes(f"## Records\n\nText here.\n\n## Next\n\n| a | {ten} more |\n"), ["7 P9"])
+
+    def test_phrases_that_point_off_the_page(self) -> None:
+        self.assertEqual(cpl.check_text("Apply the fix as discussed and stop.\n", "f.md")[0],
+                         ['f.md:1: P10 phrase that points off the page, "as discussed"'])
+        self.assertEqual(codes("Use the table, see above, for the limits.\n"), ["1 P10"])
+        # A bold label before a phrase in emphasis does not hide the emphasis.
+        self.assertEqual(codes("**Pointers:** phrases such as *as discussed* and *in order to* are named.\n"), [])
+        for text in ('A phrase such as "as discussed" points at nothing.', "The page renders the same as before.",
+                     "The discussion was short and clear."):
+            self.assertEqual(codes(text + "\n"), [], text)
+
+    def test_the_summary_line_tells_p1_from_p10(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.md"
+            path.write_text("Apply the fix as discussed and stop.\n")
+            done = subprocess.run([sys.executable, str(SCRIPT_PATH), str(path)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("; P10 1\n", done.stdout)
 
 
 class TestRules(unittest.TestCase):
@@ -87,11 +159,12 @@ class TestTextLeftOut(unittest.TestCase):
         for text in ("---\ntitle: " + self.BAD + "\n---\n",
                      "```\n" + self.BAD + "\n```\n",
                      "    " + self.BAD + "\n",
-                     "| " + self.BAD + " | x |\n",
                      "> " + self.BAD + "\n",
                      "<!-- " + self.BAD + " -->\n",
                      "## " + self.BAD + "\n"):
             self.assertEqual(codes(text), [], text)
+        # A table row is not read as a sentence. Only the count for long cells, P9, sees it.
+        self.assertEqual(codes("| " + self.BAD + " | x |\n"), ["1 P9"])
 
     def test_records_and_references_sections(self) -> None:
         for name in ("Records", "References (for the human reader)", "records"):

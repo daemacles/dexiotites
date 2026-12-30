@@ -1323,15 +1323,64 @@ had no place to say who that is, so each session guessed.
 - **This repository has a Reader section** in its own `AGENTS.md`.
 - **Not verified:** no agent has written a document from a Reader section yet.
 
+### E41. Issue 7: five advisory counts for compressed prose
+
+2026-12-29. `check_prose_load.py`, the advisory score for documents, counted
+five rules and none of them saw compression: text that is short and still hard
+to read. It now counts five more, P6 to P10. It still exits with status 0.
+
+- **P6, things to hold in a sentence.** Code names, numbers, acronyms and
+  identifiers such as E35 are counted together, each once. More than four is
+  reported.
+- **P7, an acronym with no long form at its first use.** Reported once for
+  each acronym. A fixed list holds the requirement words and the abbreviations
+  common to all software.
+- **P8, shorthand.** An arrow, three or more words joined by slashes, "w/"
+  and "vs".
+- **P9, a table with a cell of more than 10 words.** Reported once for each
+  table. The script skipped tables before.
+- **P10, a phrase that points off the page,** from a list of thirteen such as
+  "as discussed" and "see above".
+- **One change to an old count.** P3 no longer reports a bracket that holds
+  only an acronym, as in "limit of detection (LOD)". P7 asks for that form, so
+  the two counts would have contradicted each other.
+
+What the new counts found on this repository, on 2026-12-29. The numbers were
+taken before this entry was written; its own lists of counts add a few P6
+findings.
+
+- **`README.md`:** P6 3, P7 3, P8 1, P9 15, P10 1. The fifteen tables are the
+  file and skill tables, whose cells are sentences. By the guide's own rule they
+  should be labelled paragraphs. They were left as they are.
+- **`docs/DECISIONS.md`:** P6 7, P7 1, P9 8. The P6 findings are sentences
+  that list section numbers, file extensions or measurements.
+- **`docs/LEARNINGS.md`:** P7 3 and P9 2. The acronyms are `UAT`, `UX` and
+  `NUMA`.
+- **`writing-for-humans.md`:** one P6 finding in 565 sentences.
+
+False positives that were found there and fixed before shipping:
+
+- The end of an HTML comment, `-->`, was read as an arrow.
+- "The same as before" was read as pointing off the page. "As before" was
+  taken out of the list.
+- A phrase in emphasis that followed a bold label was counted as used. The
+  bold stars paired with the stars of the emphasis. This also removed six
+  false P5 findings from `instructions/WRITING.md`.
+- An acronym that is not made of first letters, introduced as "long form, or
+  `ACRONYM`", was not accepted as expanded. The forms "(X)" and ", or X" now
+  count as an expansion.
+
+What the counts cannot do:
+
+- **P10 is the weakest.** It found one true case and no others. It sees a
+  phrase, not whether its target is on the page, and "the earlier fix" has no
+  fixed wording to look for. The cold read (`dex-cold-read`) is the check for
+  that fault.
+- **P7 reads any word in capitals as an acronym,** unless it is in the fixed
+  list. A project cannot add to the list yet.
+- **An identifier written without backticks or digits is not seen by P6.**
+
 ## 4. Open threads
-
-**Deferred from the work on writing for a person (E35)**
-
-Each is an open issue on the repository, so that it cannot be lost with a
-session. Say "take in issue N" to a session in this repository.
-
-- **Issue 7:** new advisory counts for compressed prose in
-  `check_prose_load.py`.
 
 **From issue 2 (E20)**
 - **An indented paragraph that is not under a list item passes at any length
